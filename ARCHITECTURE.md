@@ -1,5 +1,7 @@
 # Edity for iPhone
 
+Follow the [Edity UX/UI plan](https://github.com/Natthaphatpiw/edity/blob/feat/redesign-float/docs/UX_UI_Phone_plan.md) in the web repository for Phase 1 results, the feature audit checklist, sign-in and push setup, and the shared progress log.
+
 SwiftUI, iOS 18 and up, no third-party code. What the app must do and how it must look is decided elsewhere; read these first:
 
 | Read | For |
