@@ -1,0 +1,429 @@
+{
+ "sounds": [
+  {
+   "id": "upbeat-pop",
+   "kind": "music",
+   "label": "อัปบีต ป๊อปสดใส",
+   "duration": 16,
+   "use": "สดใส เร็ว วัยรุ่น รีวิวสนุก ขายของ แฟชั่น",
+   "tags": [
+    "teen",
+    "fun",
+    "sale",
+    "fast"
+   ],
+   "bpm": 120,
+   "category": "upbeat-pop"
+  },
+  {
+   "id": "hype-trap",
+   "kind": "music",
+   "label": "แทร็ปมันส์",
+   "duration": 13.714,
+   "use": "มันส์ ดุดัน แกดเจ็ต สตรีท ทรานสิชันเยอะ",
+   "tags": [
+    "hype",
+    "tech",
+    "street"
+   ],
+   "bpm": 140,
+   "category": "hype-trap"
+  },
+  {
+   "id": "chill-lofi",
+   "kind": "music",
+   "label": "ชิลโลไฟ",
+   "duration": 22.588,
+   "use": "ชิล อบอุ่น รีวิวจริงใจ vlog ชีวิตประจำวัน คาเฟ่",
+   "tags": [
+    "chill",
+    "vlog",
+    "honest",
+    "cafe"
+   ],
+   "bpm": 85,
+   "category": "chill-lofi"
+  },
+  {
+   "id": "luxury-ambient",
+   "kind": "music",
+   "label": "หรูหรา นุ่มลึก",
+   "duration": 20.571,
+   "use": "หรู นุ่ม ช้า น้ำหอม แบรนด์พรีเมียม สกินแคร์ระดับบน",
+   "tags": [
+    "luxury",
+    "perfume",
+    "premium",
+    "calm"
+   ],
+   "bpm": 70,
+   "category": "luxury-ambient"
+  },
+  {
+   "id": "pop-clean",
+   "kind": "sfx",
+   "label": "ป๊อปใสสั้น (Clean Pop)",
+   "duration": 0.19,
+   "use": "เสียงป๊อปสั้นคมใสแบบฟองอากาศ นุ่มหู ไม่กระแทกแรง เข้าได้กับทุกแนวคลิป, ใช้ตอน: คำเน้นเด้งสั้นๆ 1-3 คำ (keyword-pop) ที่ขึ้นบนจอ / อีโมจิหรือสติกเกอร์เล็กๆ โผล่ขึ้นมา / คำเปรียบเทียบสลับซ้าย-ขวา เช่น ขวดขาว / ขวดชมพู",
+   "tags": [
+    "pop",
+    "text",
+    "keyword",
+    "cute",
+    "subtle",
+    "clean"
+   ],
+   "category": "text_pop",
+   "volume": 0.5
+  },
+  {
+   "id": "pop-cute-1",
+   "kind": "sfx",
+   "label": "ป๊อปโน้ตสดใส (Cute Pop Chime)",
+   "duration": 0.837,
+   "use": "เสียงป๊อปมีโน้ตเมโลดี้สองจังหวะน่ารักสดใส สไตล์คลิปบิวตี้/ไลฟ์สไตล์, ใช้ตอน: ขึ้นป้ายโน้ตกลิ่นหรือสรุปจุดเด่นน่ารักๆ (kol-note) / เปิดตัวสินค้าแนวสดใส น่ารัก วัยรุ่น / ไฮไลต์ประโยคที่ทำให้คนดูยิ้มตาม",
+   "tags": [
+    "pop",
+    "cute",
+    "melodic",
+    "beauty",
+    "badge",
+    "cheerful"
+   ],
+   "category": "highlight",
+   "volume": 0.45
+  },
+  {
+   "id": "pop-cute-2",
+   "kind": "sfx",
+   "label": "ป๊อปฟองนุ่ม (Soft Bubble Pop)",
+   "duration": 0.68,
+   "use": "เสียงป๊อปแจ้งเตือนโทนอุ่นนุ่มนวล เบาสบายหู ไม่แย่งความเด่นจากเสียงพูด, ใช้ตอน: ป้ายโน้ตขยายความเบาๆ ระหว่างเล่าเรื่อง / คลิปสไตล์รีวิวจริงใจ, สกินแคร์, Lemon8 มินิมอล / ข้อความเล็กๆ ที่อธิบายรายละเอียดเพิ่มเติม",
+   "tags": [
+    "soft",
+    "pop",
+    "warm",
+    "minimal",
+    "skincare",
+    "lemon8"
+   ],
+   "category": "text_pop",
+   "volume": 0.45
+  },
+  {
+   "id": "tiktok-pop-chime",
+   "kind": "sfx",
+   "label": "ติ๊งป๊อป TikTok (TikTok Pop Chime)",
+   "duration": 1.323,
+   "use": "เสียงแจ้งเตือนป๊อปติ๊งโทนใสแบบคลิปไวรัล TikTok ฟังคุ้นหูและลื่นไหล, ใช้ตอน: ขึ้นหัวข้อสินค้าตัวใหม่ (product-header เช่น 1 Verin / 2 Janua) / ขึ้นเฮดไลน์ฮุกเปิดคลิปหรือป้ายโนสปอน / จุดเริ่มข้อใหม่ในคลิปลิสต์รีวิวหลายตัว",
+   "tags": [
+    "tiktok",
+    "product",
+    "header",
+    "reveal",
+    "chime",
+    "viral"
+   ],
+   "category": "product_reveal",
+   "volume": 0.48
+  },
+  {
+   "id": "tiktok-sparkle-chime",
+   "kind": "sfx",
+   "label": "วิ้งประกายบิวตี้ (Sparkle Chime)",
+   "duration": 0.619,
+   "use": "เสียงกระดิ่งวิ้งใสระยิบระยับแบบละมุน หรูหรา สะอาดตา, ใช้ตอน: ช็อตโชว์ขวดน้ำหอมใกล้กล้อง / ฉีดน้ำหอม / ดมกลิ่น / ช็อตโชว์ผิวโกลว์ ความสะอาด ความหรูหรา / ขึ้นชื่อแบรนด์ฟอนต์หรู (editorial-tag)",
+   "tags": [
+    "sparkle",
+    "beauty",
+    "perfume",
+    "luxury",
+    "glow",
+    "clean",
+    "chime"
+   ],
+   "category": "beauty",
+   "volume": 0.45
+  },
+  {
+   "id": "tiktok-boom-bling",
+   "kind": "sfx",
+   "label": "บูมวิ้งไวรัล (TikTok Boom Bling)",
+   "duration": 1.072,
+   "use": "เสียงเบสทุ้มสั้นตามด้วยประกายวิ้งแบบซิกเนเจอร์ TikTok เฉลยของเด็ด, ใช้ตอน: เฉลยตัวโปรดที่สุด / ตัวที่ซื้อซ้ำ (verdict-yes เช่น ซ้ำ!) / เปิดฮุกแรงๆ ที่ต้องการหยุดนิ้วคนเลื่อน / เฉลยราคาสุดคุ้มหรือผลลัพธ์ว้าวๆ",
+   "tags": [
+    "boom",
+    "bling",
+    "tiktok",
+    "reveal",
+    "verdict",
+    "hook",
+    "favorite"
+   ],
+   "category": "impact",
+   "volume": 0.48
+  },
+  {
+   "id": "ding-crisp",
+   "kind": "sfx",
+   "label": "ติ๊งใสคม (Crisp Ding)",
+   "duration": 0.528,
+   "use": "เสียงกระดิ่งแก้วใสสั้นคมแบบ CapCut มือโปร ฟังสะอาดไม่แหลมบาดหู, ใช้ตอน: เน้นจุดเด่น ข้อดี ตัวเลขสำคัญ (เช่น หอมนาน 12 ชม., ราคาหลักร้อย) / คำยืนยันเชิงบวกหรือเคล็ดลับสำคัญ / คู่คำเน้นเด้งที่อยากให้คนดูจำ",
+   "tags": [
+    "ding",
+    "highlight",
+    "tip",
+    "stat",
+    "positive",
+    "crisp"
+   ],
+   "category": "highlight",
+   "volume": 0.45
+  },
+  {
+   "id": "bell-clear",
+   "kind": "sfx",
+   "label": "กระดิ่งใสชัด (Clear Bell)",
+   "duration": 1.271,
+   "use": "เสียงกระดิ่งเคาน์เตอร์กังวานใส ชัดเจน ให้ความรู้สึกคุ้มค่าและชวนแอ็กชัน, ใช้ตอน: ป้าย CTA ท้ายคลิป (กดตะกร้า / คอมเมนต์บอกกันนะ) / ช่วงบอกราคา โปรโมชัน หรือข้อสรุปสำคัญปิดท้าย",
+   "tags": [
+    "bell",
+    "cta",
+    "price",
+    "deal",
+    "summary",
+    "reminder"
+   ],
+   "category": "highlight",
+   "volume": 0.42
+  },
+  {
+   "id": "point-bloop",
+   "kind": "sfx",
+   "label": "ปุ๊บชี้จุด (Point Bloop)",
+   "duration": 0.9,
+   "use": "เสียงปุ๊บไต่เสียงขึ้นน่ารักๆ แบบคลิปยูทูบเบอร์/KOL ไทยเวลาชี้จุดหรือแซวตัวเอง, ใช้ตอน: ป้ายแซวโมเมนต์น่ารัก/พูดผิด (เช่น พูดผิด วีรินๆ 🙏🏻) / เวลาชี้จุดสังเกตเล็กๆ หรือออกความคิดเห็นขี้เล่น / คำเปรียบเทียบน่ารักๆ เป็นกันเอง",
+   "tags": [
+    "bloop",
+    "cute",
+    "funny",
+    "aside",
+    "commentary",
+    "thai-kol"
+   ],
+   "category": "comedy",
+   "volume": 0.46
+  },
+  {
+   "id": "click-soft",
+   "kind": "sfx",
+   "label": "คลิกนุ่ม (Soft Click)",
+   "duration": 0.486,
+   "use": "เสียงคลิกนุ่มๆ แบบ UI โมเดิร์น เบามาก เหมาะกับงานตัดต่อมินิมอลที่ไม่อยากให้ SFX เด่นเกิน, ใช้ตอน: คลิปที่ผู้ใช้เลือก SFX น้อย/ลื่นหู / เปลี่ยนหัวข้อเลขลำดับแบบเรียบหรู / สไตล์ Lemon8 มินิมอล หรือรีวิวจริงใจ",
+   "tags": [
+    "click",
+    "minimal",
+    "subtle",
+    "ui",
+    "clean",
+    "quiet"
+   ],
+   "category": "ui",
+   "volume": 0.45
+  },
+  {
+   "id": "click-ui",
+   "kind": "sfx",
+   "label": "คลิกปุ่มจิ๋ว (Micro UI Tick)",
+   "duration": 0.19,
+   "use": "เสียงคลิกสั้นมากระดับไมโคร (0.19 วิ) คมสะอาด แทบไม่รบกวนเสียงพูดเลย, ใช้ตอน: การกดเลือก เปลี่ยนตัวเลข หรือจังหวะคำเน้นสั้นๆ ที่ต้องการความเนียนสุดๆ / ปุ่ม CTA กดตะกร้า / แท็กเล็กๆ โผล่",
+   "tags": [
+    "tick",
+    "micro",
+    "click",
+    "ui",
+    "tap",
+    "button"
+   ],
+   "category": "ui",
+   "volume": 0.48
+  },
+  {
+   "id": "whoosh-snap",
+   "kind": "sfx",
+   "label": "วูบสั้นคม (Snappy Whoosh)",
+   "duration": 0.405,
+   "use": "เสียงลมวูบสั้นคมกระชับ เหมาะเป็น Audio Bridge เชื่อมรอยต่อตอนเปลี่ยนสินค้าหรือเปลี่ยนช็อต, ใช้ตอน: เปลี่ยนเข้าสินค้าตัวถัดไปคู่ transition whip / slide / zoom / ข้อความขนาดใหญ่สไลด์เข้ามาบนจอ / ตัดเปลี่ยนหัวข้อหลัก",
+   "tags": [
+    "whoosh",
+    "transition",
+    "cut",
+    "slide",
+    "bridge",
+    "snappy"
+   ],
+   "category": "transition",
+   "volume": 0.5
+  },
+  {
+   "id": "swoosh-fast",
+   "kind": "sfx",
+   "label": "ฟิ้วเร็วปัง (Fast Swoosh)",
+   "duration": 0.197,
+   "use": "เสียงฟิ้วเร็วมาก (0.20 วิ) คมกริบ เหมาะกับคลิปจังหวะเร็วและการปัดภาพไวๆ, ใช้ตอน: คลิปสไตล์วัยรุ่นจังหวะเร็ว (teen-fast / kol-review) / Whip transition แบบไวมาก หรือยิงข้อความปัดข้างเร็วๆ",
+   "tags": [
+    "swoosh",
+    "fast",
+    "whip",
+    "energetic",
+    "teen",
+    "transition"
+   ],
+   "category": "transition",
+   "volume": 0.48
+  },
+  {
+   "id": "swoosh-smooth",
+   "kind": "sfx",
+   "label": "วูบนุ่มลื่น (Smooth Swoosh)",
+   "duration": 0.602,
+   "use": "เสียงลมพัดวูบแบบนุ่มนวลละมุนหู ไม่แข็งกระด้าง เหมาะกับสายบิวตี้ น้ำหอม และไลฟ์สไตล์, ใช้ตอน: เปลี่ยนฉาก/เปลี่ยนขวดน้ำหอมแบบละมุนไม่กระชากอารมณ์ / คู่กับการซูมเข้าช้าๆ หรือข้อความ fade/tracking-in",
+   "tags": [
+    "swoosh",
+    "smooth",
+    "soft",
+    "beauty",
+    "perfume",
+    "elegant"
+   ],
+   "category": "transition",
+   "volume": 0.48
+  },
+  {
+   "id": "zoom-whoosh",
+   "kind": "sfx",
+   "label": "วูบซูมลึก (Zoom Whoosh)",
+   "duration": 1.45,
+   "use": "เสียงวูบไล่ระดับสำหรับจังหวะซูมเข้าลึกๆ ให้ความรู้สึกดึงโฟกัสเข้าหาวัตถุ, ใช้ตอน: จังหวะ zoom-in เน้นสินค้าหรือหน้าคนพูดที่ยาว 1.2-2 วิ / เปลี่ยนเข้าสู่ช่วงสำคัญหรือรีวิวตัวไฮไลต์",
+   "tags": [
+    "zoom",
+    "whoosh",
+    "cinematic",
+    "focus",
+    "reveal"
+   ],
+   "category": "transition",
+   "volume": 0.42
+  },
+  {
+   "id": "camera-flash",
+   "kind": "sfx",
+   "label": "ชัตเตอร์แฟลช (Camera Flash)",
+   "duration": 1.15,
+   "use": "เสียงกดชัตเตอร์กล้องพร้อมแฟลช ชวนนึกถึงการถ่ายภาพสินค้าหรือลุคสวยๆ, ใช้ตอน: ช็อตชูขวดสินค้าโชว์ฉลากใกล้กล้อง / Packshot / ช็อต Before-After หรืออวดลุคแฟชั่น/เมคอัพคู่ effect flash",
+   "tags": [
+    "camera",
+    "shutter",
+    "flash",
+    "packshot",
+    "product",
+    "before-after"
+   ],
+   "category": "product_reveal",
+   "volume": 0.44
+  },
+  {
+   "id": "bass-drop",
+   "kind": "sfx",
+   "label": "เบสดรอปทุ้ม (Sub Bass Drop)",
+   "duration": 1.25,
+   "use": "เสียงซับเบสทุ้มลึกกระชับ ดึงน้ำหนักอารมณ์ลงทันทีอย่างมีพลัง, ใช้ตอน: คำตัดสินเด็ดขาด เช่น 'ไม่ซ้ำ' หรือจุดหักมุมจริงจัง / จังหวะเปลี่ยนอารมณ์จากชมเป็นเล่าข้อเสียตรงๆ",
+   "tags": [
+    "bass",
+    "drop",
+    "impact",
+    "verdict",
+    "twist",
+    "dramatic"
+   ],
+   "category": "impact",
+   "volume": 0.45
+  },
+  {
+   "id": "punch-hit",
+   "kind": "sfx",
+   "label": "ตึ่งกระแทกมุก (Punch Impact)",
+   "duration": 0.715,
+   "use": "เสียงกระแทกสั้นแน่นแบบคอมเมดี้ ใช้ยิงรับมุกหรือคำเปรียบเทียบสุดปัง, ใช้ตอน: มุกหรือคำเปรียบเทียบแรงๆ ที่อยากให้ฮาและจำ (เช่น อาบน้ำวันละ 20 รอบ!) / คำเน้นที่พูดอย่างหนักแน่น",
+   "tags": [
+    "punch",
+    "hit",
+    "comedy",
+    "punchline",
+    "emphasis",
+    "bold"
+   ],
+   "category": "comedy",
+   "volume": 0.42
+  },
+  {
+   "id": "glitch-digital",
+   "kind": "sfx",
+   "label": "กลิตช์สะดุด (Digital Glitch)",
+   "duration": 0.95,
+   "use": "เสียงดิจิทัลสะดุดกึกๆ แบบแผ่นสะดุดยุคใหม่ เหมาะรับโมเมนต์หลุดขำหรือหักมุม, ใช้ตอน: โมเมนต์พูดผิด ลืมชื่อแบรนด์ แล้วขำขอโทษ (blooper น่ารักๆ) / จังหวะหักมุม 'เดี๋ยวนะ!' หรือคอนเทนต์สายเทค/แกดเจ็ต",
+   "tags": [
+    "glitch",
+    "blooper",
+    "twist",
+    "funny",
+    "tech",
+    "mistake"
+   ],
+   "category": "comedy",
+   "volume": 0.36
+  },
+  {
+   "id": "shock-sting",
+   "kind": "sfx",
+   "label": "ช็อกหักมุม (Shock Sting)",
+   "duration": 1.4,
+   "use": "เสียงตึงช็อกสั้นๆ ใช้เปิดคำเตือนหรือเรื่องเซอร์ไพรส์ไม่คาดคิด, ใช้ตอน: ฮุกแนวเตือนภัย/ข้อควรระวัง ('อย่าเพิ่งซื้อถ้ายังไม่รู้สิ่งนี้!') / จุดพลิกล็อกหรือข้อเสียแรงๆ ที่คนดูคาดไม่ถึง",
+   "tags": [
+    "shock",
+    "warning",
+    "twist",
+    "drama",
+    "alert"
+   ],
+   "category": "impact",
+   "volume": 0.38
+  }
+ ],
+ "aliases": {
+  "pop": "pop-clean",
+  "pop-bubble": "pop-cute-2",
+  "bubble": "pop-cute-2",
+  "ding": "ding-crisp",
+  "sparkle": "tiktok-sparkle-chime",
+  "chime": "tiktok-sparkle-chime",
+  "boom": "tiktok-boom-bling",
+  "tiktok-boom-sparkle": "tiktok-boom-bling",
+  "click": "click-ui",
+  "cash": "bell-clear",
+  "cash-register": "bell-clear",
+  "shutter": "camera-flash",
+  "whoosh": "whoosh-snap",
+  "swoosh": "swoosh-smooth",
+  "swoosh-up": "swoosh-smooth",
+  "riser": "zoom-whoosh",
+  "buzz": "shock-sting",
+  "scratch": "glitch-digital",
+  "vinyl-scratch": "glitch-digital",
+  "boing-funny": "point-bloop",
+  "comic-bonk": "punch-hit",
+  "bruh-fail": "bass-drop",
+  "tung": "punch-hit",
+  "heartbeat": "bass-drop"
+ }
+}

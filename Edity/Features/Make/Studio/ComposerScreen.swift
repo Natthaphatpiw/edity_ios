@@ -1,0 +1,161 @@
+import SwiftUI
+
+/// The middle place: น้อง Edity asks what to cut, the answer is a sentence with words to press.
+struct ComposerScreen: View { var body: some View { Composer() } }
+
+struct Composer: View {
+    /// shown in the studio's cover instead of on the tab: a close button, no tab bar below
+    var inCover = false
+    @State private var desk = CutDesk.shared
+    @State private var cut = Cut.shared
+    @State private var session = Session.shared
+    @State private var scrolled = false
+    @State private var replacing = false
+    @FocusState private var typing: Bool
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ScrollViewReader { to in
+            ScrollView {
+                VStack(spacing: 0) {
+                    MascotTop(words: greeting)
+                    sheet
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .onChange(of: desk.asks) { withAnimation(.move) { to.scrollTo(desk.nudge == .reference ? "reference" : "clips", anchor: .center) } }
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 6 } action: { _, now in scrolled = now }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HStack(spacing: 8) { Spacer(); if inCover { RoundButton("xmark", "ปิด") { dismiss() } } else { AccountPills() } }
+                .frame(maxWidth: Metrics.column).padding(.horizontal, Metrics.gutter).padding(.vertical, 6).frame(maxWidth: .infinity)
+                .background { TopFade(on: scrolled, tall: true) }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { bar }
+        .background { SkyTop(tall: true) }
+        .toolbarVisibility(.hidden, for: .navigationBar)
+        .navigationTitle("น้อง Edity")
+        .task(id: session.user?.id) { async let a: Void = AI.shared.load(); async let b: Void = desk.loadMemory(); _ = await (a, b) }
+        .confirmationDialog("มีอีกคลิปกำลังตัดอยู่ หยุดคลิปนั้นแล้วเริ่มคลิปนี้ไหม", isPresented: $replacing, titleVisibility: .visible) {
+            Button("หยุดแล้วเริ่มคลิปนี้", role: .destructive, action: begin)
+            Button("ไม่หยุด", role: .cancel) {}
+        }
+    }
+
+    private var greeting: String { desk.nudge == .reference ? "ใส่คลิปต้นแบบก่อน 1 คลิป" : desk.nudge == .clips ? "ใส่คลิปที่ต้องการตัดต่อก่อน" : desk.order.follows ? "อยากให้ตัดตามคลิปไหน ส่งมาได้เลย" : "วันนี้ตัดอะไรดี เติมคำให้หน่อย" }
+
+    private var sheet: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            if cut.open, !inCover { CutRow() }
+            if !desk.from.isEmpty { FromNote(from: desk.from) { desk.dropFrom() } }
+            Segmented([(StudioStart.Mode.brief, "ให้ Edity คิดให้"), (.reference, "ตัดตามต้นแบบ")], value: $desk.order.mode)
+            CutSentence()
+            if desk.order.follows { ReferencePart().id("reference") }
+            ClipsPart().id("clips")
+            NotePart(typing: $typing)
+            ExtrasPart()
+            MemoryPart()
+            VStack(spacing: 10) {
+                Button("ตัดต่อเองใน Editor") { desk.byHand() }.buttonStyle(.lineLarge)
+                if let status { Text(status).font(.app(.small)).foregroundStyle(.ink2).multilineTextAlignment(.center).frame(maxWidth: .infinity) }
+            }
+        }
+        .frame(maxWidth: Metrics.column, alignment: .leading)
+        .padding(.horizontal, Metrics.gutter).padding(.top, 22).padding(.bottom, 28)
+        .frame(maxWidth: .infinity)
+        .environment(\.inCard, true)
+        .background { UnevenRoundedRectangle(topLeadingRadius: 34, topTrailingRadius: 34, style: .continuous).fill(.white).padding(.bottom, -900) }
+    }
+
+    private var status: String? {
+        let cost = CutCost(order: desk.order)
+        guard let u = session.user else { return session.ready ? "ให้ AI ตัดต้องเข้าสู่ระบบก่อน\(AI.shared.bonus.map { " สมัครใหม่ได้ \($0) เครดิตฟรี" } ?? "") กดตัดได้เลย คลิปที่เลือกไว้จะยังอยู่" : nil }
+        if session.freeAI { return "บัญชีทดลองใช้: ให้ AI ตัดได้โดยไม่หักเครดิต" }
+        return "คุณมี \(Fmt.number(u.credits)) เครดิต ขั้นตอนที่ไม่สำเร็จไม่คิดเครดิต" + (desk.order.tier == .pro && cost.proDiscount > 0 ? " ราคานี้ลดให้สมาชิก Pro \(Int(cost.proDiscount))% แล้ว" : "")
+    }
+
+    // MARK: the one button
+
+    private var bar: some View {
+        VStack(spacing: 0) {
+            Button {
+                typing = false
+                guard desk.ready() else { return }
+                if cut.busy { replacing = true } else { begin() }
+            } label: {
+                HStack(spacing: 10) {
+                    Text(desk.order.missing == .reference ? "เลือกคลิปต้นแบบ" : desk.order.missing == .clips ? "เลือกคลิปของคุณ" : desk.order.follows ? "ตัดตามคลิปต้นแบบ" : "ให้ Edity ตัดให้")
+                    if let note = CutCost(order: desk.order).label { Spacer(minLength: 8); PillNote(note) }
+                }
+            }
+            .buttonStyle(.inkLarge)
+            .frame(maxWidth: Metrics.column).padding(.horizontal, Metrics.gutter).padding(.top, 16).padding(.bottom, 8)
+            if !inCover, !typing { Color.clear.frame(height: Metrics.tabBar) }
+        }
+        .frame(maxWidth: .infinity)
+        .background { LinearGradient(stops: [.init(color: .white.opacity(0), location: 0), .init(color: .white, location: 0.18), .init(color: .white, location: 1)], startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
+    }
+
+    private func begin() {
+        Haptic.tap()
+        cut.start(desk.order)
+        if !inCover { Router.shared.cover = .studio(StudioStart()) }
+    }
+}
+
+/// น้อง Edity behind the edge of the sheet, saying one line.
+struct MascotTop: View {
+    let words: String
+    var size: CGFloat = 158
+    var body: some View {
+        HStack(alignment: .top, spacing: -4) {
+            Text(words).font(.app(.lead, .medium)).foregroundStyle(.ink)
+                .padding(.horizontal, 18).padding(.vertical, 16).frame(maxWidth: 230, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+                .background(.white, in: UnevenRoundedRectangle(topLeadingRadius: 24, bottomLeadingRadius: 24, bottomTrailingRadius: 6, topTrailingRadius: 24, style: .continuous)).lift()
+                .padding(.top, 4).padding(.bottom, 22).contentTransition(.opacity).animation(.easeOut(duration: 0.2), value: words)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            Image(.star).resizable().scaledToFit().frame(width: size).padding(.bottom, -size * 0.17).accessibilityHidden(true)
+        }
+        .frame(maxWidth: Metrics.column, minHeight: size * 0.86, alignment: .top)
+        .padding(.horizontal, Metrics.gutter).padding(.top, 2)
+    }
+}
+
+/// The clip being made, on the desk: how far it is, one press goes back to it.
+struct CutRow: View {
+    @State private var cut = Cut.shared
+    var body: some View {
+        Button { Router.shared.cover = .studio(StudioStart()) } label: {
+            HStack(spacing: 12) {
+                Image(.starSmall).resizable().scaledToFit().frame(width: 40, height: 40)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(title).font(.app(.label, .medium)).monospacedDigit().foregroundStyle(.ink)
+                    if cut.phase == .working || cut.phase == .rendering { Meter(cut.shown, height: 5) } else { Text(sub).font(.app(.small)).foregroundStyle(.ink2) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(.n400)
+            }
+            .multilineTextAlignment(.leading).padding(14).background(.noteSky, in: .rect(cornerRadius: 20, style: .continuous))
+        }
+        .buttonStyle(Press())
+        .accessibilityElement(children: .combine)
+    }
+    private var title: String {
+        switch cut.phase { case .working, .rendering: "กำลังตัดคลิปให้ \(Int(cut.shown * 100))%"; case .asking: "Edity ขอถามก่อนตัด"; case .done: cut.preview ? "ตัวอย่าง 15 วินาทีแรก" : "คลิปพร้อมโพสต์แล้ว"; case .failed: "ตัดคลิปไม่สำเร็จ"; case .signIn: "เข้าสู่ระบบก่อนให้ Edity ตัดคลิป"; case .credits: "เครดิตไม่พอสำหรับคลิปนี้"; case .idle: "" }
+    }
+    private var sub: String { cut.project?.name ?? cut.order?.projectName ?? "" }
+}
+
+private struct FromNote: View {
+    let from: String
+    let drop: () -> Void
+    var body: some View {
+        HStack(spacing: 4) {
+            Text("\(Text(from).fontWeight(.medium)) ใส่ไว้ในช่องคำสั่งแล้ว เลือกคลิปที่ถ่ายได้เลย").font(.app(.small)).foregroundStyle(.ink).frame(maxWidth: .infinity, alignment: .leading)
+            Button(action: drop) { Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(.ink2).frame(width: 44, height: 44).contentShape(.rect) }.accessibilityLabel("ไม่ใช้")
+        }
+        .padding(.leading, 14).padding(.vertical, 4).background(.noteSky, in: .rect(cornerRadius: 16, style: .continuous))
+    }
+}

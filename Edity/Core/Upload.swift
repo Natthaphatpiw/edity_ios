@@ -1,0 +1,135 @@
+import Foundation
+
+/// Sending files to the store: the API gives a token for one path, the bytes go straight to Vercel Blob (MOBILE_API.md 5.3).
+enum Upload {
+    enum Kind {
+        /// a clip for the AI, gone after a day
+        case ai
+        case video, image, preview, doc
+        case order(String)
+
+        fileprivate var payload: String { switch self { case .ai: #"{"kind":"ai"}"#; case .video: #"{"kind":"video"}"#; case .image: #"{"kind":"image"}"#; case .preview: #"{"kind":"preview"}"#; case .doc: #"{"kind":"doc"}"#; case .order(let id): #"{"orderId":"\#(id)"}"# } }
+        @MainActor fileprivate func folder() throws -> String {
+            guard let me = Session.shared.user?.id else { throw APIError(status: 401, message: "เข้าสู่ระบบก่อนใช้งาน", code: "signin") }
+            return switch self { case .ai: "ai"; case .video: "videos/\(me)"; case .image: "images/\(me)"; case .preview: "previews/\(me)"; case .doc: "docs/\(me)"; case .order(let id): "orders/\(id)" }
+        }
+    }
+
+    struct Stored: Decodable, Sendable { var url = ""; var pathname = ""; var contentType = "" }
+    private struct Status: Decodable { var ready: Bool?; var prefix: String?; var access: String? }
+    private struct Token: Decodable { var clientToken: String }
+    private struct Started: Decodable { var key: String; var uploadId: String }
+    private struct Failure: Decodable { struct Why: Decodable { var code: String? }; var error: Why? }
+    private struct Tag: Decodable { var etag: String }
+    private struct Part: Codable { var partNumber: Int; var etag: String }
+
+    /// Sends a file and returns its address. `progress` runs from 0 to 1 on the main actor.
+    static func file(_ file: URL, as kind: Kind, name: String? = nil, type: String? = nil, progress: (@MainActor (Double) -> Void)? = nil) async throws -> Stored {
+        let status: Status = try await API.get("/v1/uploads/status")
+        guard status.ready != false, let prefix = status.prefix else { throw APIError(status: 503, message: "ที่เก็บไฟล์ปิดใช้งานชั่วคราว ลองใหม่ภายหลัง") }
+        let size = (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        guard size > 0 else { throw APIError(status: 400, message: "อ่านไฟล์นี้ไม่ได้ ลองเลือกใหม่") }
+        let path = "\(prefix)/\(try await kind.folder())/\(safe(name ?? file.lastPathComponent))"
+        let parts = size > 50 << 20
+        let token: Token = try await API.send("POST", "/v1/uploads", JSONValue.object(["type": "blob.generate-client-token", "payload": ["pathname": .string(path), "clientPayload": .string(kind.payload), "multipart": .bool(parts)]]))
+        let to = Target(path: path, token: token.clientToken, access: status.access ?? "public", type: type ?? mime(file))
+        let report: @Sendable (Double) -> Void = { p in if let progress { Task { @MainActor in progress(p) } } }
+        let done = try await parts ? sendParts(file, size: size, to: to, report) : sendWhole(file, to: to, report)
+        report(1)
+        return done
+    }
+
+    static func data(_ data: Data, as kind: Kind, name: String, type: String, progress: (@MainActor (Double) -> Void)? = nil) async throws -> Stored {
+        let f = URL.temporaryDirectory.appending(path: UUID().uuidString + "-" + safe(name))
+        try data.write(to: f)
+        defer { try? FileManager.default.removeItem(at: f) }
+        return try await file(f, as: kind, name: name, type: type, progress: progress)
+    }
+
+    static func mime(_ f: URL) -> String {
+        switch f.pathExtension.lowercased() { case "mp4", "m4v": "video/mp4"; case "mov", "qt": "video/quicktime"; case "webm": "video/webm"; case "jpg", "jpeg": "image/jpeg"; case "png": "image/png"; case "webp": "image/webp"; case "pdf": "application/pdf"; case "mp3": "audio/mpeg"; case "m4a": "audio/mp4"; case "wav": "audio/wav"; default: "application/octet-stream" }
+    }
+
+    // MARK: the store's protocol
+
+    private struct Target: Sendable {
+        let path: String, token: String, access: String, type: String
+        func request(_ method: String, _ tail: String = "", attempt: Int, _ headers: [String: String] = [:]) -> URLRequest {
+            let escaped = path.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(.init(charactersIn: "-_."))) ?? path
+            var r = URLRequest(url: URL(string: "https://vercel.com/api/blob\(tail.isEmpty ? "/" : tail)?pathname=\(escaped)")!)
+            if let local = Hosts.blob { r.url = URL(string: "\(local.absoluteString)\(tail.isEmpty ? "/" : tail)?pathname=\(escaped)") }
+            r.httpMethod = method
+            r.timeoutInterval = 300
+            let store = token.split(separator: "_").dropFirst(3).first.map(String.init) ?? ""
+            let own = ["authorization": "Bearer \(token)", "x-api-version": "13", "x-vercel-blob-access": access, "x-vercel-blob-store-id": store, "x-content-type": type,
+                       "x-api-blob-request-id": "\(store):\(Int(Date.now.timeIntervalSince1970 * 1000)):\(String(UInt32.random(in: 0...UInt32.max), radix: 16))", "x-api-blob-request-attempt": "\(attempt)"]
+            for (k, v) in own.merging(headers, uniquingKeysWith: { $1 }) { r.setValue(v, forHTTPHeaderField: k) }
+            return r
+        }
+    }
+
+    private static func sendWhole(_ file: URL, to t: Target, _ report: @escaping @Sendable (Double) -> Void) async throws -> Stored {
+        try await patient { try decode(await API.session.upload(for: t.request("PUT", attempt: $0), fromFile: file, delegate: Watch(report))) }
+    }
+
+    private static func sendParts(_ file: URL, size: Int, to t: Target, _ report: @escaping @Sendable (Double) -> Void) async throws -> Stored {
+        let start: Started = try await patient { try decode(await API.session.upload(for: t.request("POST", "/mpu", attempt: $0, ["x-mpu-action": "create"]), from: Data())) }
+        let chunk = 8 << 20, count = (size + chunk - 1) / chunk
+        let key = start.key.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(.init(charactersIn: "-_."))) ?? start.key
+        @Sendable func part(_ n: Int) async throws -> Part {
+            let h = try FileHandle(forReadingFrom: file)
+            defer { try? h.close() }
+            try h.seek(toOffset: UInt64(n * chunk))
+            let bytes = try h.read(upToCount: chunk) ?? Data()
+            let tag: Tag = try await patient { try decode(await API.session.upload(for: t.request("POST", "/mpu", attempt: $0, ["x-mpu-action": "upload", "x-mpu-key": key, "x-mpu-upload-id": start.uploadId, "x-mpu-part-number": "\(n + 1)"]), from: bytes)) }
+            return Part(partNumber: n + 1, etag: tag.etag)
+        }
+        var done: [Part] = []
+        try await withThrowingTaskGroup(of: Part.self) { group in
+            var next = 0
+            while next < min(4, count) { let n = next; group.addTask { try await part(n) }; next += 1 }
+            while let p = try await group.next() {
+                done.append(p)
+                report(Double(done.count) / Double(count) * 0.98)
+                if next < count { let n = next; group.addTask { try await part(n) }; next += 1 }
+            }
+        }
+        let list = try JSONEncoder().encode(done.sorted { $0.partNumber < $1.partNumber })
+        return try await patient { try decode(await API.session.upload(for: t.request("POST", "/mpu", attempt: $0, ["x-mpu-action": "complete", "x-mpu-key": key, "x-mpu-upload-id": start.uploadId, "content-type": "application/json"]), from: list)) }
+    }
+
+    private static func decode<T: Decodable>(_ answer: (Data, URLResponse)) throws -> T {
+        let status = (answer.1 as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else {
+            let code = (try? JSONDecoder().decode(Failure.self, from: answer.0))?.error?.code
+            throw APIError(status: status, message: code == "file_too_large" ? "ไฟล์ใหญ่เกินที่รับได้" : code == "content_type_not_allowed" ? "ไฟล์ชนิดนี้ใช้ไม่ได้" : "ส่งไฟล์ไม่สำเร็จ ลองใหม่อีกครั้ง", code: code)
+        }
+        return try JSONDecoder().decode(T.self, from: answer.0)
+    }
+
+    /// tries again with a growing pause when the network or the store stumbles
+    private static func patient<T>(_ work: (Int) async throws -> T) async throws -> T {
+        for attempt in 0... {
+            do { return try await work(attempt) } catch {
+                try Task.checkCancellation()
+                let again = error is URLError || ["unknown_error", "service_unavailable", "internal_server_error", "rate_limited"].contains(error.api?.code ?? "") || (error.api?.status ?? 0) >= 500
+                guard again, attempt < 4 else { throw error is URLError ? APIError(status: 0, message: "ส่งไฟล์ไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่") : error }
+                try await Task.sleep(for: .seconds(pow(2, Double(attempt))))
+            }
+        }
+        throw CancellationError()
+    }
+
+    private static func safe(_ name: String) -> String {
+        let dot = name.lastIndex(of: "."), ext = dot.map { String(name[$0...]).lowercased() } ?? ""
+        let stem = (dot.map { String(name[..<$0]) } ?? name).map { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") ? $0 : "-" }
+        let s = String(stem).split(separator: "-").joined(separator: "-").prefix(50)
+        return (s.isEmpty ? "file" : String(s)) + ext
+    }
+
+    private final class Watch: NSObject, URLSessionTaskDelegate {
+        let report: @Sendable (Double) -> Void
+        init(_ report: @escaping @Sendable (Double) -> Void) { self.report = report }
+        func urlSession(_ s: URLSession, task: URLSessionTask, didSendBodyData n: Int64, totalBytesSent sent: Int64, totalBytesExpectedToSend all: Int64) { if all > 0 { report(Double(sent) / Double(all) * 0.98) } }
+    }
+}

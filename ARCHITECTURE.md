@@ -1,0 +1,62 @@
+# Edity for iPhone
+
+SwiftUI, iOS 18 and up, no third-party code. What the app must do and how it must look is decided elsewhere; read these first:
+
+| Read | For |
+|---|---|
+| `../etidy/docs/APPS.md` | the plan: places, screens, editor, hosts, selling flags, writing rules |
+| `../etidy/DESIGN.md` | look and words |
+| `../edity_backend/docs/MOBILE_API.md` | every call; the AI cut; types |
+| `../etidy/docs/EDITOR_FORMAT.md` | the project file, drawing, sound, export |
+| `../etidy/src/` | the web page that does the same job: wording, order, states |
+
+## Folders
+
+| Folder | Holds |
+|---|---|
+| `App` | entry, `RootView`, tab bar, `Router`, `Route` (every pushed screen, cover and sheet), `Destination` (which view draws which route) |
+| `Core` | API, sign-in, keychain, session, config, waiting counts, formats, loader, upload, media files, projects on the device |
+| `Core/Generated` | models and Thai labels written by `npx tsx scripts/build-app-models.mjs` in the web repo. Never edit |
+| `Design` | colours, type, icons, cards, controls, screens. The only place with hex values, font names and corner sizes |
+| `Features/<area>` | one small file per screen or piece |
+| `Editor` | the video editor |
+
+The Xcode project takes every file in `Edity/` by itself: adding a file needs no project change. File names must be unique in the whole app.
+
+`./build.sh <build folder>` compiles and prints only errors.
+
+## How a screen is written
+
+```swift
+struct FinanceScreen: View {
+    @State private var data = Loader<FinanceData> { try await API.get("/v1/hub/finance") }
+    var body: some View {
+        Screen("การเงินและภาษี", refresh: { await data.load() }) {
+            Load(data) { d in
+                Card(.sky) { Pair("สุทธิเดือนนี้", Fmt.baht(d.net), strong: true) }
+                Card { CardHead("ช่องทางรับเงิน"); … }
+            }
+        } trailing: { RoundButton("plus", "เพิ่มรายการ", ink: true) { … } } bottom: { ActionButton("บันทึก") { try await … } }
+    }
+}
+```
+
+- **Moving:** `Router.shared.go(.order(id))`, `.go(to: .chats)`, `.cover = .editor(.project(id: …))`, `.sheet = .checkout(.order, itemId: …)`, `.open(path: "/orders/…")` for addresses in server text. New screens go into `Route` and `Destination`.
+- **Accounts:** `Session.shared.user`; `Router.shared.needAccount { … }` asks a guest to sign in and goes on afterwards. A 401 signs out by itself.
+- **Calls:** `API.get/send/tell`. Errors already carry a Thai sentence: `Problem.show(error)` shows it, or opens sign-in or the top-up sheet. `ActionButton` does both for its own work.
+- **After a change** that moves money, credits or a waiting count: `Session.shared.refresh()`, `Waiting.shared.load(force: true)`.
+- **Numbers and dates:** `Fmt`. Labels: `Labels.<list>[key]`, `Labels.<list>.items` in the website's order.
+- **Pictures:** `Picture(address)`. People: `Avatar`. Files: `.mediaPicker`, `MediaFile`, `Upload.file`.
+- **Words on the way:** `Toast.show("บันทึกแล้ว")`.
+- **Surfaces:** `Card` on the ground, never a card in a card; `Rows` + `Row` for lists inside one card; `plate()` for a quiet block in a card; `Note`, `Tag`, `EmptyNote`, `Trouble`, `RowSkeleton`/`Bone`.
+- **Sheets:** `Panel("หัวข้อ") { … }` inside `.sheet`; for long forms a `Screen(…, closes: true)` in a `NavigationStack`.
+- **Deleting:** `.confirmationDialog` or a `Panel` that names the thing and the consequence, button `.deleteLarge`.
+- Selling flags: `AppConfig.shared.payments`, `.digitalSales`.
+
+All models are forgiving: an unknown value stays as text (`LooseText`), a missing field gets its empty value. Compare with the static members (`order.status == .review`).
+
+`edity://gallery` opens every shared piece on one screen in a debug build; any web address works the same way (`edity://orders/ord_1`).
+
+## Servers
+
+A debug build talks to `localhost:8787` (API), `localhost:3000` (sign-in) and `localhost:8798` (files) on this Mac; a release build to the live ones. See `Core/Hosts.swift`.

@@ -1,0 +1,1285 @@
+{
+ "ANIMATION_GROUPS": [
+  {
+   "id": "basic",
+   "label": "เรียบง่าย",
+   "items": [
+    "none",
+    "fade",
+    "rise-blur",
+    "blur-in",
+    "tracking-in"
+   ]
+  },
+  {
+   "id": "kinetic",
+   "label": "ทีละตัว / ทีละคำ",
+   "items": [
+    "letter-pop",
+    "word-pop",
+    "wave",
+    "typewriter"
+   ]
+  },
+  {
+   "id": "bouncy",
+   "label": "เด้งสนุก / ป้ายยา",
+   "items": [
+    "pop",
+    "elastic",
+    "scale-bounce",
+    "bounce",
+    "swing",
+    "drop"
+   ]
+  },
+  {
+   "id": "slide",
+   "label": "สไลด์ / เปิดม่าน",
+   "items": [
+    "slide-up",
+    "slide-down",
+    "slide-left",
+    "slide-right",
+    "wipe",
+    "split-in",
+    "flip-in"
+   ]
+  },
+  {
+   "id": "impact",
+   "label": "แรง / กระแทก",
+   "items": [
+    "stamp",
+    "zoom-in",
+    "zoom-out",
+    "glitch-in",
+    "shake-in"
+   ]
+  }
+ ],
+ "ANIMATION_LABELS": {
+  "none": "ไม่มี",
+  "fade": "เฟด",
+  "pop": "ป๊อป",
+  "elastic": "ยืดหยุ่นเด้ง",
+  "scale-bounce": "ขยายเด้งใหญ่",
+  "bounce": "เด้งสปริง",
+  "stamp": "ปั๊มกระแทก",
+  "letter-pop": "เด้งทีละตัว",
+  "word-pop": "เด้งทีละคำ",
+  "wave": "คลื่นทีละตัว",
+  "typewriter": "พิมพ์ทีละตัว",
+  "tracking-in": "บีบช่องไฟหรู",
+  "rise-blur": "ลอยชัดขึ้น",
+  "blur-in": "ชัดขึ้นจากเบลอ",
+  "slide-up": "สไลด์ขึ้น",
+  "slide-down": "สไลด์ลง",
+  "slide-left": "สไลด์ซ้าย",
+  "slide-right": "สไลด์ขวา",
+  "zoom-in": "ซูมเข้า",
+  "zoom-out": "ซูมออก",
+  "wipe": "ปาดเข้า",
+  "split-in": "แยกกลางเข้า",
+  "flip-in": "พลิกขึ้น",
+  "swing": "แกว่งเข้า",
+  "drop": "ตกลงมา",
+  "glitch-in": "กลิตช์เข้า",
+  "shake-in": "สั่นกระตุกเข้า"
+ },
+ "BASE_TEXT": {
+  "font": "prompt",
+  "size": 56,
+  "weight": 600,
+  "color": "#ffffff",
+  "strokeColor": "rgba(0,0,0,0.78)",
+  "strokeWidth": 4,
+  "background": null,
+  "backgroundPadding": 14,
+  "backgroundRadius": 16,
+  "shadow": true,
+  "align": "center",
+  "lineHeight": 1.24,
+  "maxWidth": 0.84,
+  "highlightColor": "#ffe34d",
+  "italic": false,
+  "letterSpacing": 0
+ },
+ "DEFAULT_FILTER": {
+  "preset": "none",
+  "brightness": 1,
+  "contrast": 1,
+  "saturation": 1,
+  "temperature": 0,
+  "blur": 0,
+  "vignette": 0
+ },
+ "DEFAULT_TRANSFORM": {
+  "x": 0.5,
+  "y": 0.5,
+  "scale": 1,
+  "rotation": 0,
+  "opacity": 1
+ },
+ "EFFECT_LABELS": {
+  "flash": "แฟลช",
+  "shake": "สั่น",
+  "zoom-pulse": "ซูมเต้น",
+  "vignette": "ขอบมืด",
+  "blur": "เบลอ",
+  "black-white": "ขาวดำ",
+  "glow": "เรืองแสงนุ่ม"
+ },
+ "FILTER_PRESETS": [
+  {
+   "id": "none",
+   "label": "ปกติ",
+   "desc": "ไม่ปรับสี",
+   "values": {
+    "brightness": 1,
+    "contrast": 1,
+    "saturation": 1,
+    "temperature": 0,
+    "blur": 0,
+    "vignette": 0
+   }
+  },
+  {
+   "id": "bright",
+   "label": "สว่างใส",
+   "desc": "สว่าง ใส ผิวดูดี เหมาะบิวตี้/สกินแคร์",
+   "values": {
+    "brightness": 1.1,
+    "contrast": 1.02,
+    "saturation": 1.08,
+    "temperature": 0.05,
+    "blur": 0,
+    "vignette": 0
+   }
+  },
+  {
+   "id": "warm",
+   "label": "อุ่น",
+   "desc": "โทนอุ่น ละมุน อาหาร คาเฟ่ น้ำหอม",
+   "values": {
+    "brightness": 1.04,
+    "contrast": 1.05,
+    "saturation": 1.1,
+    "temperature": 0.35,
+    "blur": 0,
+    "vignette": 0.15
+   }
+  },
+  {
+   "id": "cool",
+   "label": "เย็น",
+   "desc": "โทนเย็น เทค แกดเจ็ต สดชื่น",
+   "values": {
+    "brightness": 1.02,
+    "contrast": 1.08,
+    "saturation": 0.95,
+    "temperature": -0.35,
+    "blur": 0,
+    "vignette": 0.1
+   }
+  },
+  {
+   "id": "vivid",
+   "label": "สีสด",
+   "desc": "สีจัด ป๊อป วัยรุ่น ขายของ",
+   "values": {
+    "brightness": 1.03,
+    "contrast": 1.12,
+    "saturation": 1.35,
+    "temperature": 0.05,
+    "blur": 0,
+    "vignette": 0
+   }
+  },
+  {
+   "id": "pastel",
+   "label": "พาสเทล",
+   "desc": "นุ่ม จาง Lemon8 มินิมอล",
+   "values": {
+    "brightness": 1.1,
+    "contrast": 0.9,
+    "saturation": 0.85,
+    "temperature": 0.1,
+    "blur": 0,
+    "vignette": 0
+   }
+  },
+  {
+   "id": "vintage",
+   "label": "วินเทจ",
+   "desc": "ฟิล์มเก่า อบอุ่น",
+   "values": {
+    "brightness": 1,
+    "contrast": 0.92,
+    "saturation": 0.75,
+    "temperature": 0.3,
+    "blur": 0,
+    "vignette": 0.35
+   }
+  },
+  {
+   "id": "mono",
+   "label": "ขาวดำ",
+   "desc": "ขาวดำ ดราม่า",
+   "values": {
+    "brightness": 1.02,
+    "contrast": 1.15,
+    "saturation": 0,
+    "temperature": 0,
+    "blur": 0,
+    "vignette": 0.25
+   }
+  },
+  {
+   "id": "cinematic",
+   "label": "ซีเนมาติก",
+   "desc": "คอนทราสต์ลึก หรูหรา พรีเมียม",
+   "values": {
+    "brightness": 0.97,
+    "contrast": 1.18,
+    "saturation": 0.9,
+    "temperature": 0.12,
+    "blur": 0,
+    "vignette": 0.4
+   }
+  }
+ ],
+ "FRAME_LABELS": {
+  "none": "ไม่มีกรอบ",
+  "rounded": "มุมโค้งมน (PiP)",
+  "outline": "ขอบขาวไดคัท",
+  "shadow": "เงานุ่ม",
+  "torn": "กระดาษฉีก",
+  "circle": "วงกลม",
+  "polaroid": "โพลารอยด์"
+ },
+ "LEGACY_PRESETS": {
+  "caption-classic": "caption-kol-clean",
+  "caption-bold-yellow": "caption-punchy",
+  "title-luxury": "editorial-title",
+  "title-pastel": "title-tiktok",
+  "title-lime": "kol-hook-yellow",
+  "product-header": "kol-card",
+  "product-luxury": "editorial-tag",
+  "badge-note": "kol-note"
+ },
+ "MOTION_DEFAULTS": [
+  {
+   "id": "none",
+   "amount": 0,
+   "speed": 0
+  },
+  {
+   "id": "float",
+   "amount": 0.35,
+   "speed": 0.55
+  },
+  {
+   "id": "sway",
+   "amount": 0.35,
+   "speed": 0.6
+  },
+  {
+   "id": "pulse",
+   "amount": 0.3,
+   "speed": 1.1
+  },
+  {
+   "id": "heartbeat",
+   "amount": 0.35,
+   "speed": 1
+  },
+  {
+   "id": "wiggle",
+   "amount": 0.4,
+   "speed": 2.2
+  },
+  {
+   "id": "jitter",
+   "amount": 0.35,
+   "speed": 6
+  },
+  {
+   "id": "spin",
+   "amount": 0.3,
+   "speed": 0.12
+  }
+ ],
+ "MOTION_LABELS": {
+  "none": "นิ่ง",
+  "float": "ลอยขึ้นลง",
+  "sway": "โยกซ้ายขวา",
+  "pulse": "ตุ้บ ๆ",
+  "heartbeat": "เต้นเป็นจังหวะ",
+  "wiggle": "ดุ๊กดิ๊ก",
+  "jitter": "สั่นมือวาด",
+  "spin": "หมุนช้า ๆ"
+ },
+ "PRODUCT_PRESET_IDS": [
+  "kol-card",
+  "editorial-tag"
+ ],
+ "STICKER_SET": [
+  "🔥",
+  "✨",
+  "💖",
+  "😍",
+  "😱",
+  "👍",
+  "👀",
+  "💯",
+  "🛒",
+  "⭐",
+  "🌸",
+  "💸",
+  "⚡",
+  "🎉",
+  "✅",
+  "❌",
+  "👉",
+  "💬",
+  "🧴",
+  "🌿"
+ ],
+ "TEXT_PRESETS": [
+  {
+   "id": "caption-kol-clean",
+   "label": "ซับขาวขอบบาง",
+   "role": "caption",
+   "desc": "ซับขาวขอบบาง มีเงานุ่ม อ่านง่าย ไม่รกจอ แบบมือตัดต่อ KOL ไทย",
+   "style": {
+    "font": "prompt",
+    "size": 46,
+    "weight": 500,
+    "color": "#ffffff",
+    "strokeColor": "rgba(0,0,0,0.72)",
+    "strokeWidth": 3,
+    "background": null,
+    "backgroundPadding": 14,
+    "backgroundRadius": 16,
+    "shadow": true,
+    "align": "center",
+    "lineHeight": 1.24,
+    "maxWidth": 0.72,
+    "highlightColor": "#ffe34d",
+    "italic": false,
+    "letterSpacing": 0
+   }
+  },
+  {
+   "id": "caption-minimal",
+   "label": "ซับมินิมอลไร้ขอบ",
+   "role": "caption",
+   "desc": "ตัวขาวบาง ไม่มีขอบ มีแค่เงานุ่ม เหมาะคลิปบิวตี้คลีนและ Lemon8",
+   "style": {
+    "font": "prompt",
+    "size": 42,
+    "weight": 400,
+    "color": "#ffffff",
+    "strokeColor": "rgba(0,0,0,0.78)",
+    "strokeWidth": 0,
+    "background": null,
+    "backgroundPadding": 14,
+    "backgroundRadius": 16,
+    "shadow": true,
+    "align": "center",
+    "lineHeight": 1.24,
+    "maxWidth": 0.72,
+    "highlightColor": "#ffe34d",
+    "italic": false,
+    "letterSpacing": 0
+   }
+  },
+  {
+   "id": "caption-punchy",
+   "label": "ซับสั้นจังหวะเร็ว",
+   "role": "caption",
+   "desc": "ซับคำสั้น ตัวหนาขอบคม เน้นคำสำคัญสีเหลือง เหมาะคลิปสนุกและขายของ",
+   "style": {
+    "font": "kanit",
+    "size": 54,
+    "weight": 700,
+    "color": "#ffffff",
+    "strokeColor": "rgba(0,0,0,0.85)",
+    "strokeWidth": 4.5,
+    "background": null,
+    "backgroundPadding": 14,
+    "backgroundRadius": 16,
+    "shadow": true,
+    "align": "center",
+    "lineHeight": 1.24,
+    "maxWidth": 0.72,
+    "highlightColor": "#ffe34d",
+    "italic": false,
+    "letterSpacing": 0
+   }
+  },
+  {
+   "id": "caption-box",
+   "label": "ซับบนแถบโปร่ง",
+   "role": "caption",
+   "desc": "ตัวขาวบนแถบดำโปร่ง ใช้เมื่อฉากหลังสว่างหรือลายตาจนอ่านยาก",
+   "style": {
+    "font": "prompt",
+    "size": 42,
+    "weight": 500,
+    "color": "#ffffff",
+    "strokeColor": "rgba(0,0,0,0.78)",
+    "strokeWidth": 0,
+    "background": "rgba(15,15,18,0.56)",
+    "backgroundPadding": 12,
+    "backgroundRadius": 12,
+    "shadow": false,
+    "align": "center",
+    "lineHeight": 1.24,
+    "maxWidth": 0.72,
+    "highlightColor": "#ffe34d",
+    "italic": false,
+    "letterSpacing": 0
+   }
+  },
+  {
+   "id": "title-tiktok",
+   "label": "หัวข้อขาวหนา",
+   "role": "title",
+   "desc": "ตัวขาวหนาขอบเข้มบาง ไม่มีกล่อง อ่านทันทีใน 3 วิแรก เช่น 'เปิดกรุคุชชั่น'",
+   "style": {
+    "font": "kanit",
+    "size": 72,
+    "weight": 700,
+    "color": "#ffffff",
+    "strokeColor": "rgba(0,0,0,0.85)",
+    "strokeWidth": 5,
+    "background": null,
+    "backgroundPadding": 14,
+    "backgroundRadius": 16,
+    "shadow": true,
+    "align": "center",
+    "lineHeight": 1.16,
+    "maxWidth": 0.74,
+    "highlightColor": "#ffe34d",
+    "italic": false,
+    "letterSpacing": 0
+   }
+  },
+  {
+   "id": "editorial-title",
+   "label": "หัวข้อมีเชิงคลีน",
+   "role": "title",
+   "desc": "ฟอนต์มีเชิงสีขาว เงานุ่ม ไม่มีกล่องและขอบ เหมาะบิวตี้ น้ำหอม และงานดูแพง เช่น 'Lip combo'",
+   "style": {
+    "font": "pridi",
+    "size": 68,
+    "weight": 600,
+    "color": "#ffffff",
+    "strokeColor": "rgba(0,0,0,0.78)",
+    "strokeWidth": 0,
+    "background": null,
+    "backgroundPadding": 14,
+    "backgroundRadius": 16,
+    "shadow": true,
+    "align": "center",
+    "lineHeight": 1.18,
+    "maxWidth": 0.74,
+    "highlightColor": "#ffe34d",
+    "italic": false,
+    "letterSpacing": 1,
+    "secondLineScale": 0.6
+   }
+  },
+  {
+   "id": "kol-hook-yellow",
+   "label": "คำเน้นสีเหลือง",
+   "role": "title",
+   "desc": "ตัวเหลืองอุ่นขอบดำบาง ใช้กับคำเน้นหรือมุกสั้น 1 ถึง 3 คำ เช่น 'นะคะ' 'โคตรแพง'",
+   "style": {
+    "font": "kanit",
+    "size": 66,
+    "weight": 700,
+    "color": "#ffe34d",
+    "strokeColor": "rgba(0,0,0,0.88)",
+    "strokeWidth": 4.5,
+    "background": null,
+    "backgroundPadding": 14,
+    "backgroundRadius": 16,
+    "shadow": true,
+    "align": "center",
+    "lineHeight": 1.16,
+    "maxWidth": 0.72,
+    "highlightColor": "#ffffff",
+    "italic": false,
+    "letterSpacing": 0
+   }
+  },
+  {
+   "id": "title-handwrite",
+   "label": "ลายมือนุ่มนวล",
+   "role": "title",
+   "desc": "ฟอนต์ลายมือสีครีม เงานุ่ม ไม่มีกล่อง เหมาะโน้ตน่ารักและ Lemon8",
+   "style": {
+    "font": "itim",
+    "size": 62,
+    "weight": 400,
+    "color": "#fffdf5",
+    "strokeColor": "rgba(0,0,0,0.55)",
+    "strokeWidth": 2,
+    "background": null,
+    "backgroundPadding": 14,
+    "backgroundRadius": 16,
+    "shadow": true,
+    "align": "center",
+    "lineHeight": 1.24,
+    "maxWidth": 0.72,
+    "highlightColor": "#ffe34d",
+    "italic": false,
+    "letterSpacing": 0
+   }
+  },
+  {
+   "id": "kol-card",
+   "label": "ป้ายชื่อสินค้า 3 ชั้น",
+   "role": "label",
+   "desc": "ขึ้นด้านบนตอนเปิดตัวสินค้าแต่ละชิ้น: แบรนด์ / *หมวด* สีเหลือง / ชื่อรุ่นและเบอร์สี เช่น 'ชื่อแบรนด์\\n*บลัชออน*\\nชื่อรุ่น #เบอร์สี' ใส่เลขลำดับหน้าแบรนด์เฉพาะคลิปที่มีหลายชิ้น",
+   "style": {
+    "font": "prompt",
+    "size": 56,
+    "weight": 700,
+    "color": "#ffd9e6",
+    "strokeColor": "rgba(0,0,0,0.7)",
+    "strokeWidth": 3,
+    "background": null,
+    "backgroundPadding": 14,
+    "backgroundRadius": 16,
+    "shadow": true,
+    "align": "center",
+    "lineHeight": 1.18,
+    "maxWidth": 0.74,
+    "highlightColor": "#ffe34d",
+    "italic": false,
+    "letterSpacing": 0,
+    "secondLineScale": 0.66,
+    "thirdLineScale": 0.5
+   }
+  },
+  {
+   "id": "editorial-tag",
+   "label": "ป้ายชื่อสินค้ามินิมอล",
+   "role": "label",
+   "desc": "ชื่อแบรนด์และรุ่นตัวขาวบาง เงานุ่ม ไม่มีขอบและกล่อง วางมุมบนซ้ายหรือขวา หรือข้างสินค้า",
+   "style": {
+    "font": "prompt",
+    "size": 40,
+    "weight": 500,
+    "color": "#ffffff",
+    "strokeColor": "rgba(0,0,0,0.78)",
+    "strokeWidth": 0,
+    "background": null,
+    "backgroundPadding": 14,
+    "backgroundRadius": 16,
+    "shadow": true,
+    "align": "center",
+    "lineHeight": 1.24,
+    "maxWidth": 0.6,
+    "highlightColor": "#ffe34d",
+    "italic": false,
+    "letterSpacing": 0.3,
+    "secondLineScale": 0.82
+   }
+  },
+  {
+   "id": "kol-note",
+   "label": "โน้ตสั้นล่างจอ",
+   "role": "label",
+   "desc": "คำสรุปสั้น 2 ถึง 6 คำ ไม่มีกล่อง สีตามรูปคำ: ปกติขาว '#ไม่กวนเมคอัพ' ชมพู '*ควรมี*' '(จะหมดละ)' เหลือง",
+   "style": {
+    "font": "prompt",
+    "size": 44,
+    "weight": 600,
+    "color": "#ffffff",
+    "strokeColor": "rgba(0,0,0,0.7)",
+    "strokeWidth": 3,
+    "background": null,
+    "backgroundPadding": 14,
+    "backgroundRadius": 16,
+    "shadow": true,
+    "align": "center",
+    "lineHeight": 1.22,
+    "maxWidth": 0.7,
+    "highlightColor": "#ff8ab8",
+    "italic": false,
+    "letterSpacing": 0
+   }
+  },
+  {
+   "id": "kol-aside",
+   "label": "โน้ตแซวลายมือ",
+   "role": "label",
+   "desc": "ลายมือเหลืองเอียงนิด ๆ เหมือนเจ้าของคลิปเขียนแซวเอง ใช้กับมุกหรือคำบ่นสั้น เช่น 'หมดเกลี้ยงจ้าา' '(ตุนไว้แล้วด้วย)'",
+   "style": {
+    "font": "sriracha",
+    "size": 58,
+    "weight": 400,
+    "color": "#ffe34d",
+    "strokeColor": "rgba(0,0,0,0.86)",
+    "strokeWidth": 3.5,
+    "background": null,
+    "backgroundPadding": 14,
+    "backgroundRadius": 16,
+    "shadow": true,
+    "align": "center",
+    "lineHeight": 1.24,
+    "maxWidth": 0.7,
+    "highlightColor": "#ff9cc4",
+    "italic": false,
+    "letterSpacing": 0
+   }
+  },
+  {
+   "id": "kol-list",
+   "label": "ลิสต์รันข้อสะสม",
+   "role": "label",
+   "desc": "รายการเลขข้อเรียงลงมา เพิ่มทีละข้อเมื่อพูดถึงชิ้นใหม่ เช่น '1.ดินสอลบขอบปาก\\n2.คอลเลคเตอร์สีสว่าง'",
+   "style": {
+    "font": "kanit",
+    "size": 44,
+    "weight": 500,
+    "color": "#ffffff",
+    "strokeColor": "rgba(0,0,0,0.78)",
+    "strokeWidth": 3.5,
+    "background": null,
+    "backgroundPadding": 14,
+    "backgroundRadius": 16,
+    "shadow": true,
+    "align": "left",
+    "lineHeight": 1.28,
+    "maxWidth": 0.7,
+    "highlightColor": "#ffe34d",
+    "italic": false,
+    "letterSpacing": 0
+   }
+  },
+  {
+   "id": "corner-tag",
+   "label": "ป้ายเล็กค้างทั้งคลิป",
+   "role": "label",
+   "desc": "ข้อความเล็กค้างตลอดคลิป เช่น '#No sponsor' '[fav] [no sponsor]' หรือชื่อผู้พูดสองคน",
+   "style": {
+    "font": "prompt",
+    "size": 32,
+    "weight": 400,
+    "color": "rgba(255,255,255,0.94)",
+    "strokeColor": "rgba(0,0,0,0.78)",
+    "strokeWidth": 0,
+    "background": null,
+    "backgroundPadding": 14,
+    "backgroundRadius": 16,
+    "shadow": true,
+    "align": "center",
+    "lineHeight": 1.24,
+    "maxWidth": 0.6,
+    "highlightColor": "#ffe34d",
+    "italic": true,
+    "letterSpacing": 0
+   }
+  },
+  {
+   "id": "keyword-pop",
+   "label": "คำเน้นสั้นขาว",
+   "role": "label",
+   "desc": "คำสั้น 1 ถึง 3 คำเน้นจังหวะ เช่น 'เริ่ด!!!' 'หอมสะอาด' ตัวขาวขอบบางคม ไม่มีกล่อง",
+   "style": {
+    "font": "kanit",
+    "size": 66,
+    "weight": 700,
+    "color": "#ffffff",
+    "strokeColor": "rgba(0,0,0,0.84)",
+    "strokeWidth": 4.5,
+    "background": null,
+    "backgroundPadding": 14,
+    "backgroundRadius": 16,
+    "shadow": true,
+    "align": "center",
+    "lineHeight": 1.24,
+    "maxWidth": 0.7,
+    "highlightColor": "#ffe34d",
+    "italic": false,
+    "letterSpacing": 0
+   }
+  },
+  {
+   "id": "verdict-yes",
+   "label": "คำตัดสิน: ซ้ำ/ผ่าน",
+   "role": "label",
+   "desc": "คำตัดสินสั้นชัดโทนชมพู เช่น 'ซ้ำแน่นอน' 'ผ่าน!'",
+   "style": {
+    "font": "kanit",
+    "size": 72,
+    "weight": 700,
+    "color": "#fff5f9",
+    "strokeColor": "#b81d58",
+    "strokeWidth": 5,
+    "background": null,
+    "backgroundPadding": 14,
+    "backgroundRadius": 16,
+    "shadow": true,
+    "align": "center",
+    "lineHeight": 1.24,
+    "maxWidth": 0.7,
+    "highlightColor": "#ffe34d",
+    "italic": false,
+    "letterSpacing": 0
+   }
+  },
+  {
+   "id": "verdict-no",
+   "label": "คำตัดสิน: ไม่ซ้ำ/เตือน",
+   "role": "label",
+   "desc": "คำตัดสินสั้นชัดสีเหลืองครีม เช่น 'ไม่ซ้ำ' 'ข้ามก่อน'",
+   "style": {
+    "font": "kanit",
+    "size": 72,
+    "weight": 700,
+    "color": "#fff3b8",
+    "strokeColor": "rgba(24,24,28,0.9)",
+    "strokeWidth": 5,
+    "background": null,
+    "backgroundPadding": 14,
+    "backgroundRadius": 16,
+    "shadow": true,
+    "align": "center",
+    "lineHeight": 1.24,
+    "maxWidth": 0.7,
+    "highlightColor": "#ffe34d",
+    "italic": false,
+    "letterSpacing": 0
+   }
+  },
+  {
+   "id": "label-chip",
+   "label": "ป้ายเล็กสีขาว",
+   "role": "label",
+   "desc": "ป้ายเล็กพื้นขาว เช่น 'ก่อนใช้' 'หลังใช้'",
+   "style": {
+    "font": "prompt",
+    "size": 38,
+    "weight": 600,
+    "color": "#18181b",
+    "strokeColor": "rgba(0,0,0,0.78)",
+    "strokeWidth": 0,
+    "background": "rgba(255,255,255,0.92)",
+    "backgroundPadding": 11,
+    "backgroundRadius": 14,
+    "shadow": true,
+    "align": "center",
+    "lineHeight": 1.24,
+    "maxWidth": 0.84,
+    "highlightColor": "#ffe34d",
+    "italic": false,
+    "letterSpacing": 0
+   }
+  },
+  {
+   "id": "price-tag",
+   "label": "ป้ายราคา",
+   "role": "price",
+   "desc": "ป้ายราคาแดง อ่านง่าย สำหรับคลิปขายของ TikTok Shop",
+   "style": {
+    "font": "kanit",
+    "size": 62,
+    "weight": 700,
+    "color": "#ffffff",
+    "strokeColor": "rgba(0,0,0,0.78)",
+    "strokeWidth": 0,
+    "background": "#e63956",
+    "backgroundPadding": 16,
+    "backgroundRadius": 16,
+    "shadow": true,
+    "align": "center",
+    "lineHeight": 1.24,
+    "maxWidth": 0.84,
+    "highlightColor": "#ffe34d",
+    "italic": false,
+    "letterSpacing": 0
+   }
+  },
+  {
+   "id": "cta-basket",
+   "label": "ปุ่มกดตะกร้า",
+   "role": "cta",
+   "desc": "ปุ่มโทนเหลืองอุ่น ชวนกดตะกร้าท้ายคลิปขายของ",
+   "style": {
+    "font": "kanit",
+    "size": 50,
+    "weight": 700,
+    "color": "#18181b",
+    "strokeColor": "rgba(0,0,0,0.78)",
+    "strokeWidth": 0,
+    "background": "#ffd147",
+    "backgroundPadding": 14,
+    "backgroundRadius": 32,
+    "shadow": true,
+    "align": "center",
+    "lineHeight": 1.24,
+    "maxWidth": 0.84,
+    "highlightColor": "#ffe34d",
+    "italic": false,
+    "letterSpacing": 0
+   }
+  }
+ ],
+ "TRANSITION_LABELS": {
+  "none": "ตัดตรง",
+  "fade": "เฟด",
+  "flash": "แฟลชขาว",
+  "zoom": "ซูมพุ่ง",
+  "slide-left": "สไลด์",
+  "slide-up": "ปัดขึ้น",
+  "whip": "วิป (เบลอเร็ว)",
+  "blur": "เบลอ",
+  "dip-black": "ดำ"
+ },
+ "FONT_META": [
+  {
+   "id": "noto-sans-thai",
+   "label": "Noto Sans Thai",
+   "mood": "อ่านง่าย กลาง ๆ ใช้กับซับได้ทุกแนว"
+  },
+  {
+   "id": "kanit",
+   "label": "Kanit",
+   "mood": "หนา ชัด วัยรุ่น เฮดไลน์ TikTok"
+  },
+  {
+   "id": "prompt",
+   "label": "Prompt",
+   "mood": "โมเดิร์น สะอาด รีวิวสินค้า"
+  },
+  {
+   "id": "mitr",
+   "label": "Mitr",
+   "mood": "กลมมน เป็นมิตร น่ารัก"
+  },
+  {
+   "id": "itim",
+   "label": "Itim",
+   "mood": "ลายมือน่ารัก Lemon8 พาสเทล"
+  },
+  {
+   "id": "sriracha",
+   "label": "Sriracha",
+   "mood": "ลายมือสนุก ขี้เล่น"
+  },
+  {
+   "id": "chakra-petch",
+   "label": "Chakra Petch",
+   "mood": "เทค เกมมิ่ง แกดเจ็ต"
+  },
+  {
+   "id": "pridi",
+   "label": "Pridi",
+   "mood": "หรูหรา มีเชิง น้ำหอม/แบรนด์พรีเมียม"
+  }
+ ],
+ "ASPECT_SIZES": [
+  {
+   "id": "9:16",
+   "w": 1080,
+   "h": 1920,
+   "label": "9:16 TikTok / Reels / Shorts"
+  },
+  {
+   "id": "3:4",
+   "w": 1080,
+   "h": 1440,
+   "label": "3:4 Lemon8"
+  },
+  {
+   "id": "1:1",
+   "w": 1080,
+   "h": 1080,
+   "label": "1:1 โพสต์สี่เหลี่ยม"
+  },
+  {
+   "id": "4:5",
+   "w": 1080,
+   "h": 1350,
+   "label": "4:5 IG Feed"
+  },
+  {
+   "id": "16:9",
+   "w": 1920,
+   "h": 1080,
+   "label": "16:9 YouTube"
+  }
+ ],
+ "HUE_RANGES": [
+  "red",
+  "yellow",
+  "green",
+  "cyan",
+  "blue",
+  "magenta"
+ ],
+ "AI_TIERS": [
+  "pro",
+  "balanced"
+ ],
+ "DEFAULT_AI_TIER": "pro",
+ "IMAGE_FRAMES": [
+  "none",
+  "rounded",
+  "outline",
+  "shadow",
+  "torn",
+  "circle",
+  "polaroid"
+ ],
+ "IMAGE_LOOKS": {
+  "photo-cutout": "ภาพถ่ายจริงแบบไดคัท พื้นหลังโปร่ง เหมือนสติกเกอร์ตัดขอบ",
+  "realistic": "ภาพสมจริงเต็มกรอบ",
+  "cartoon": "การ์ตูนลายเส้นสดใส",
+  "painting": "ภาพวาดสีน้ำ / สีไม้",
+  "3d": "3D น่ารัก แบบของเล่น",
+  "flat-icon": "ไอคอนแบนเรียบง่าย"
+ },
+ "IMAGE_STUDIO_ASPECTS": [
+  "1:1",
+  "3:4",
+  "9:16",
+  "4:3"
+ ],
+ "IMAGE_STUDIO_STYLES": [
+  {
+   "id": "editorial-photo",
+   "label": "ภาพถ่าย Editorial คลีน",
+   "desc": "ภาพถ่ายสมจริง แสงธรรมชาติ โทนมินิมอลเหมือนภาพ Pinterest / นิตยสาร",
+   "look": "realistic",
+   "transparent": false
+  },
+  {
+   "id": "mood-scene",
+   "label": "ภาพบุคคล / ฟีลลิ่ง / ฉาก",
+   "desc": "ภาพคน ฉาก หรือบรรยากาศตามที่เล่าในคลิป เช่น หนุ่มเสื้อลินินริมทะเล",
+   "look": "realistic",
+   "transparent": false
+  },
+  {
+   "id": "product-cutout",
+   "label": "ไดคัทพื้นหลังโปร่ง",
+   "desc": "วัตถุ ส่วนผสม หรือโน้ตกลิ่นถ่ายสตูดิโอชัด พื้นหลังโปร่งพร้อมแปะบนคลิป",
+   "look": "photo-cutout",
+   "transparent": true
+  },
+  {
+   "id": "cute-sticker",
+   "label": "ภาพวาดน่ารัก (ไดคัท)",
+   "desc": "ลายเส้นสะอาดน่ารัก สไตล์สติกเกอร์ครีเอเตอร์ พื้นหลังโปร่ง",
+   "look": "cartoon",
+   "transparent": true
+  },
+  {
+   "id": "3d-clean",
+   "label": "3D คลีน (ไดคัท)",
+   "desc": "โมเดล 3D เงาสวยสไตล์มินิมอล พื้นหลังโปร่ง",
+   "look": "3d",
+   "transparent": true
+  },
+  {
+   "id": "watercolor",
+   "label": "สีน้ำละมุน",
+   "desc": "ภาพวาดสีน้ำโทนอุ่นนุ่มนวล เหมาะคลิปรีวิวบิวตี้/Lemon8",
+   "look": "painting",
+   "transparent": false
+  }
+ ],
+ "IMAGE_SUBJECTS": [
+  "product",
+  "ingredient",
+  "object",
+  "food",
+  "place",
+  "person",
+  "icon",
+  "scene"
+ ],
+ "LIBRARY_LOOKS": [
+  "realistic",
+  "cartoon"
+ ],
+ "LOOK_NAMES": {
+  "photo-cutout": "ภาพจริงไดคัท",
+  "realistic": "ภาพถ่ายเต็มกรอบ",
+  "cartoon": "การ์ตูน",
+  "painting": "ภาพวาดสีน้ำ",
+  "3d": "3D น่ารัก",
+  "flat-icon": "ไอคอนแบน"
+ },
+ "LOOP_MOTIONS": [
+  "none",
+  "float",
+  "sway",
+  "pulse",
+  "heartbeat",
+  "wiggle",
+  "jitter",
+  "spin"
+ ],
+ "MAX_USER_OVERLAYS": 4,
+ "MAX_USER_PICTURES": 6,
+ "OVERLAY_LAYOUTS": [
+  "pip",
+  "cutaway",
+  "split"
+ ],
+ "PATCH_FIELDS": [
+  "text",
+  "start",
+  "end",
+  "x",
+  "y",
+  "scale",
+  "rotation",
+  "opacity",
+  "size",
+  "sizeMul",
+  "color",
+  "font",
+  "weight",
+  "background",
+  "strokeColor",
+  "strokeWidth",
+  "highlightColor",
+  "highlights",
+  "preset",
+  "animationIn",
+  "animationOut",
+  "volume",
+  "volumeMul",
+  "muted",
+  "speed",
+  "emoji",
+  "effect",
+  "intensity",
+  "aspectRatio",
+  "filterPreset",
+  "motion",
+  "underline",
+  "arc",
+  "frame"
+ ],
+ "PICTURE_KINDS": [
+  "product",
+  "screenshot",
+  "chart",
+  "promo",
+  "person",
+  "before-after",
+  "logo",
+  "scenery",
+  "food",
+  "document",
+  "other"
+ ],
+ "PICTURE_LAYOUTS": [
+  "full",
+  "center",
+  "packshot",
+  "pip",
+  "side",
+  "sticker"
+ ],
+ "STYLE_PRESETS": {
+  "kol-review": "รีวิว/ป้ายยาสไตล์ KOL มือโปร — การ์ดชื่อสินค้า 3 ชั้นด้านบน (เลข+แบรนด์+รุ่น), โน้ตสั้นไร้กล่องด้านล่าง (*เนื้อบางเบา* / #ซ้ำแน่นอน), ฮุกเหลืองอุ่น, เสียงพูดชัดนำ เอฟเฟกต์คมเฉพาะจังหวะสำคัญ",
+  "beauty-glam": "บิวตี้/น้ำหอมคลีน Editorial — ตัวหนังสือขาวบางสะอาด เงานุ่ม ไร้กล่อง ไร้ขอบหนา แค่หัวเรื่องและป้ายชื่อแบรนด์/สีแบบไม่บังหน้า เสียงจริงคมชัด ลื่นหู",
+  "teen-fast": "วัยรุ่นจังหวะสนุก — ตัดช่วงเงียบกระชับกำลังดี ฮุกเหลืองคม คำเน้นสั้นเด้งจังหวะมุก ซูมเน้นช็อตเด็ด เอฟเฟกต์พอสนุก",
+  "tiktok-shop": "ขายของ TikTok Shop — ฮุกชัดใน 3 วิแรก หัวข้อสินค้า ป้ายราคา ปุ่ม CTA กดตะกร้า ตรวจคำเคลม อย./TikTok Shop",
+  "honest-review": "รีวิวจริงใจ/ลิสต์รันข้อ — ตัดเฉพาะเดดแอร์ยาว เก็บจังหวะเล่าเรื่องธรรมชาติ ลิสต์รันข้อหรือโน้ตสะอาด ฟังสบายไม่ยัดเอฟเฟกต์",
+  "lemon8-minimal": "มินิมอล Lemon8 — 3:4 ฟอนต์สะอาดบางหรือลายมือ เงานุ่มไร้กล่อง ไม่มีเสียงเอฟเฟกต์รก โทนภาพนุ่มนวล",
+  "custom": "กำหนดเองตามคำสั่ง"
+ },
+ "CAPTION_Y": 0.64,
+ "POSITIONS": {
+  "top": 0.17,
+  "upper": 0.26,
+  "center": 0.5,
+  "lower": 0.67,
+  "bottom": 0.7
+ },
+ "SAFE_AREAS": [
+  {
+   "id": "tiktok",
+   "organic": {
+    "top": 0.073,
+    "left": 0.06,
+    "right": 0.133,
+    "rightFrom": 0.36,
+    "corner": {
+     "x1": 0.09,
+     "y1": 0.24
+    },
+    "bottom": 0.2
+   },
+   "shop": {
+    "top": 0.073,
+    "left": 0.06,
+    "right": 0.133,
+    "rightFrom": 0.36,
+    "corner": {
+     "x1": 0.09,
+     "y1": 0.24
+    },
+    "bottom": 0.27
+   },
+   "ads": {
+    "top": 0.125,
+    "bottom": 0.344,
+    "left": 0.111,
+    "right": 0.167,
+    "rightFrom": 0.4375
+   }
+  },
+  {
+   "id": "reels",
+   "organic": {
+    "top": 0.11,
+    "left": 0.06,
+    "right": 0.13,
+    "rightFrom": 0.45,
+    "bottom": 0.24
+   },
+   "shop": {
+    "top": 0.11,
+    "left": 0.06,
+    "right": 0.13,
+    "rightFrom": 0.45,
+    "bottom": 0.28
+   },
+   "ads": {
+    "top": 0.14,
+    "bottom": 0.35,
+    "left": 0.06,
+    "right": 0.06,
+    "rightFrom": 0
+   }
+  },
+  {
+   "id": "facebook",
+   "organic": {
+    "top": 0.11,
+    "left": 0.06,
+    "right": 0.13,
+    "rightFrom": 0.45,
+    "bottom": 0.25
+   },
+   "shop": {
+    "top": 0.11,
+    "left": 0.06,
+    "right": 0.13,
+    "rightFrom": 0.45,
+    "bottom": 0.28
+   },
+   "ads": {
+    "top": 0.14,
+    "bottom": 0.35,
+    "left": 0.06,
+    "right": 0.06,
+    "rightFrom": 0
+   }
+  },
+  {
+   "id": "shorts",
+   "organic": {
+    "top": 0.1,
+    "left": 0.045,
+    "right": 0.178,
+    "rightFrom": 0.4,
+    "bottom": 0.25
+   },
+   "shop": {
+    "top": 0.1,
+    "left": 0.045,
+    "right": 0.178,
+    "rightFrom": 0.4,
+    "bottom": 0.29
+   },
+   "ads": {
+    "top": 0.15,
+    "left": 0.045,
+    "right": 0.178,
+    "rightFrom": 0,
+    "bottom": 0.35
+   }
+  },
+  {
+   "id": "shopee",
+   "organic": {
+    "top": 0.073,
+    "left": 0.06,
+    "right": 0.133,
+    "rightFrom": 0.36,
+    "corner": {
+     "x1": 0.09,
+     "y1": 0.24
+    },
+    "bottom": 0.25
+   },
+   "shop": {
+    "top": 0.073,
+    "left": 0.06,
+    "right": 0.133,
+    "rightFrom": 0.36,
+    "corner": {
+     "x1": 0.09,
+     "y1": 0.24
+    },
+    "bottom": 0.29
+   },
+   "ads": {
+    "top": 0.073,
+    "left": 0.06,
+    "right": 0.133,
+    "rightFrom": 0.36,
+    "corner": {
+     "x1": 0.09,
+     "y1": 0.24
+    },
+    "bottom": 0.34
+   }
+  },
+  {
+   "id": "lemon8",
+   "organic": {
+    "top": 0.05,
+    "left": 0.05,
+    "right": 0.05,
+    "rightFrom": 0,
+    "bottom": 0.06
+   },
+   "shop": {
+    "top": 0.05,
+    "left": 0.05,
+    "right": 0.05,
+    "rightFrom": 0,
+    "bottom": 0.06
+   },
+   "ads": {
+    "top": 0.05,
+    "left": 0.05,
+    "right": 0.05,
+    "rightFrom": 0,
+    "bottom": 0.06
+   }
+  }
+ ],
+ "SAFE_ZONE": {
+  "yMin": 0.088,
+  "yMax": 0.715,
+  "xMin": 0.075,
+  "xMax": 0.852
+ }
+}

@@ -1,0 +1,77 @@
+import SwiftUI
+
+@main
+struct EdityApp: App {
+    init() {
+        Fonts.register()
+        NoticeTaps.start()
+        UITextField.appearance().clearButtonMode = .never
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .task { async let a: Void = AppConfig.shared.load(); async let b: Void = Session.shared.start(); _ = await (a, b); await Waiting.shared.load() }
+                .onOpenURL { Router.shared.open($0) }
+                .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { if let u = $0.webpageURL { Router.shared.open(u) } }
+        }
+    }
+}
+
+struct RootView: View {
+    @State private var router = Router.shared
+    @State private var config = AppConfig.shared
+    @AppStorage("welcomed") private var welcomed = false
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            TabView(selection: $router.place) {
+                ForEach(Place.allCases) { p in
+                    Tab(value: p) {
+                        NavigationStack(path: router.path(p)) { Root(place: p).navigationDestination(for: Route.self) { Destination(route: $0).id($0) } }
+                            .toolbarVisibility(.hidden, for: .tabBar)
+                    }
+                }
+            }
+            if router.atRoot { TabBar(place: router.place).padding(.bottom, 2).transition(.move(edge: .bottom).combined(with: .opacity)) }
+        }
+        .animation(.move, value: router.atRoot)
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+        .environment(router)
+        .tint(.ink)
+        .fullScreenCover(item: $router.cover) { CoverView(cover: $0).environment(router).overlay(alignment: .top) { ToastView() }.routerSheets(overCover: true) }
+        .routerSheets(overCover: false)
+        .overlay { if !welcomed { WelcomeScreen { withAnimation(.easeInOut(duration: 0.3)) { welcomed = true } }.transition(.opacity) } }
+        .overlay { if config.mustUpdate { UpdateScreen() } }
+        .overlay(alignment: .top) { ToastView() }
+        .preferredColorScheme(.light)
+        .onChange(of: phase) { _, now in if now == .active { Task { await Waiting.shared.load() } } }
+    }
+}
+
+extension View { fileprivate func routerSheets(overCover: Bool) -> some View { modifier(RouterSheets(overCover: overCover)) } }
+
+/// The router's sheets. A sheet can only rise from what is on top, so the root and an open cover each carry them and one of the two answers.
+private struct RouterSheets: ViewModifier {
+    let overCover: Bool
+    @State private var router = Router.shared
+    func body(content: Content) -> some View {
+        content.sheet(item: Binding { (router.cover != nil) == overCover ? router.sheet : nil } set: { if (router.cover != nil) == overCover { router.sheet = $0 } }, onDismiss: { router.dropAfterSignIn() }) {
+            SheetView(sheet: $0).environment(router).overlay(alignment: .top) { ToastView() }
+        }
+    }
+}
+
+private struct Root: View {
+    let place: Place
+    var body: some View {
+        switch place {
+        case .home: HomeScreen()
+        case .work: WorkScreen()
+        case .edity: ComposerScreen()
+        case .chats: ChatsScreen()
+        case .me: MeScreen()
+        }
+    }
+}

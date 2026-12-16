@@ -1,0 +1,140 @@
+import Observation
+import SwiftUI
+
+/// Editing styles by other creators, and the ones this person shares.
+@MainActor @Observable
+final class StyleShelf {
+    struct Mine: Decodable { var made: [StylePack] = []; var bought: [StylePack]?; var earningsNetThb: Double? }
+    let list = Loader<Paged<StylePack>> { try await API.get("/v1/style-packs") }
+    private(set) var mine = Mine()
+
+    func load() async { async let a: Void = list.load(); async let b: Void = loadMine(); _ = await (a, b) }
+    func loadMine() async { mine = Session.shared.signedIn ? (try? await API.get("/v1/style-packs/mine")) ?? mine : Mine() }
+
+    static let price = 99.0...299.0
+    /// what the author keeps of a sale
+    static let share = 75
+
+    func claim(_ p: StylePack) async throws {
+        try await API.tell("POST", "/v1/style-packs/\(p.id)/claim")
+        Haptic.done()
+        Toast.show("เก็บไว้ในสไตล์ของฉันแล้ว")
+        await load()
+        await CutDesk.shared.loadMemory()
+    }
+
+    /// the copy of the pack among the person's own styles goes onto the desk
+    static func use(_ p: StylePack) async {
+        await CutDesk.shared.loadMemory()
+        guard let s = CutDesk.shared.memory?.styles.first(where: { $0.packId == p.id }) else { Router.shared.openStudio(StudioStart()); return }
+        Router.shared.openStudio(StudioStart(mode: .reference, style: s))
+    }
+}
+
+/// The style half of the template shop.
+struct StylePacksPart: View {
+    let shelf: StyleShelf
+    @State private var config = AppConfig.shared
+    @State private var session = Session.shared
+    @State private var shown: StylePack?
+    @State private var editing: Editing?
+    private enum Editing: Identifiable { case new, pack(StylePack); var id: String { if case .pack(let p) = self { p.id } else { "new" } }; var pack: StylePack? { if case .pack(let p) = self { p } else { nil } } }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Metrics.gap) { content }
+            .task(id: session.user?.id) { await shelf.loadMine() }
+            .sheet(item: $shown) { p in PackSheet(pack: p, shelf: shelf).inSheet() }
+            .sheet(item: $editing) { e in PackForm(pack: e.pack) { await shelf.load() }.inSheet() }
+            .onPaid(.stylePack) { await shelf.load(); await CutDesk.shared.loadMemory() }
+    }
+
+    @ViewBuilder private var content: some View {
+        Text("เก็บสไตล์ของครีเอเตอร์คนอื่นไว้ในบัญชี แล้วให้ Edity ตัดคลิปของคุณตามสไตล์นั้น").font(.app(.small)).foregroundStyle(.ink2).padding(.horizontal, 4)
+        if session.signedIn { Card(padding: 0) { Row(.sliders, "สไตล์ของฉัน", sub: "สไตล์ที่ Edity อ่านจากคลิปและที่เก็บมา") { Router.shared.go(.myStyles) }.padding(.horizontal, Metrics.cardPadding).padding(.vertical, 4) } }
+        Load(shelf.list) { page in
+            let others = page.items.filter { $0.authorId != session.user?.id && (config.digitalSales || $0.price <= 0 || $0.owned == true) }
+            if others.isEmpty { EmptyNote(.filter, "ยังไม่มีสไตล์ให้เลือก", "สไตล์ที่ครีเอเตอร์คนอื่นแบ่งปันจะขึ้นที่นี่ ระหว่างนี้ให้ Edity เรียนสไตล์จากคลิปของคุณเองได้ในสตูดิโอ", button: "ตัดตามต้นแบบ") { Router.shared.openStudio(StudioStart(mode: .reference)) } }
+            else { columns { ForEach(others) { p in PackTile(pack: p) { shown = p } } } }
+        } skeleton: { columns { ForEach(0..<4, id: \.self) { _ in Bone().aspectRatio(9 / 16, contentMode: .fit).clipShape(.rect(cornerRadius: 18, style: .continuous)) } } }
+        if session.signedIn { mine }
+    }
+    private func columns(@ViewBuilder _ content: () -> some View) -> some View { LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12, alignment: .top)], spacing: 20, content: content) }
+
+    private var mine: some View {
+        Card {
+            let made = shelf.mine.made, earned = shelf.mine.earningsNetThb ?? 0
+            CardHead("สไตล์ที่ฉันแบ่งปัน", sub: !config.digitalSales ? nil : made.isEmpty ? "แจกฟรี หรือขาย \(Int(StyleShelf.price.lowerBound)) ถึง \(Int(StyleShelf.price.upperBound)) บาท ได้รับ \(StyleShelf.share)% ของทุกยอดขาย" : earned > 0 ? "ได้รับจากการขายแล้ว \(Fmt.baht(earned))" : nil)
+            if !made.isEmpty {
+                Rows(made) { p in
+                    Button { editing = .pack(p) } label: {
+                        HStack(spacing: 14) {
+                            Group { if let s = p.sampleAfter, !s.isEmpty { SampleFace(address: s) } else { Duo(.filter, 24) } }.frame(width: 44, height: 60).background(.n100).clipShape(.rect(cornerRadius: 10, style: .continuous))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(p.title).font(.app(.body, .medium)).foregroundStyle(.ink).lineLimit(1)
+                                Text("\(p.price > 0 ? Fmt.baht(p.price) : "ฟรี") มีคนใช้ \(Fmt.count(p.sales)) คน").font(.app(.small)).monospacedDigit().foregroundStyle(.ink2)
+                                if p.status == "draft" { Tag("ปิดการขายอยู่") }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            Text("แก้ไข").font(.app(.small, .medium)).foregroundStyle(.skyDeep)
+                        }
+                        .multilineTextAlignment(.leading).padding(.vertical, 10).contentShape(.rect)
+                    }
+                    .buttonStyle(RowPress())
+                }
+            }
+            Button(config.digitalSales ? "แบ่งปันหรือขายสไตล์" : "แบ่งปันสไตล์") { editing = .new }.buttonStyle(.line)
+        }
+    }
+}
+
+/// a sample of a style: a clip's first moments or a picture
+struct SampleFace: View {
+    let address: String
+    static func isClip(_ a: String) -> Bool { a.firstMatch(of: /(?i)\.(mp4|mov|webm|m4v)(\?|$)/) != nil }
+    var body: some View { if Self.isClip(address) { ClipCover(CreatorVideo(id: "sample:\(address)", url: address)) } else { Picture(address) } }
+}
+
+private struct PackTile: View {
+    let pack: StylePack
+    let open: () -> Void
+    var body: some View {
+        Button(action: open) {
+            VStack(alignment: .leading, spacing: 3) {
+                PackSamples(pack: pack).aspectRatio(9 / 16, contentMode: .fit).clipShape(.rect(cornerRadius: 18, style: .continuous)).padding(.bottom, 5)
+                Text(pack.title).font(.app(.label, .medium)).foregroundStyle(.ink).lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(pack.authorHandle.isEmpty ? pack.authorName : "@\(pack.authorHandle)").lineLimit(1)
+                    Spacer(minLength: 0)
+                    Text(pack.owned == true ? "มีแล้ว" : pack.price > 0 ? Fmt.baht(pack.price) : "ฟรี").foregroundStyle(pack.price > 0 && pack.owned != true ? .ink : .ink2).fixedSize()
+                }
+                .font(.app(.small)).monospacedDigit().foregroundStyle(.ink2)
+            }
+            .multilineTextAlignment(.leading)
+        }
+        .buttonStyle(Press()).accessibilityElement(children: .ignore).accessibilityLabel("\(pack.title) โดย \(pack.authorName) \(pack.price > 0 ? Fmt.baht(pack.price) : "ฟรี")").accessibilityAddTraits(.isButton)
+    }
+}
+
+/// after the style, beside what the clip was before it
+struct PackSamples: View {
+    let pack: StylePack
+    var play: ((String) -> Void)?
+    var body: some View {
+        let after = pack.sampleAfter ?? "", before = pack.sampleBefore ?? ""
+        HStack(spacing: 2) {
+            if after.isEmpty {
+                VStack(spacing: 12) { Duo(.filter, 34); Text(pack.summary.flatMap { $0.isEmpty ? nil : $0 } ?? "ยังไม่มีคลิปตัวอย่าง").font(.app(.small)).foregroundStyle(.ink2).multilineTextAlignment(.center) }.padding(16).frame(maxWidth: .infinity, maxHeight: .infinity).background(.white)
+            } else {
+                if !before.isEmpty { face(before, "ก่อน") }
+                face(after, before.isEmpty ? nil : "หลัง")
+            }
+        }
+    }
+    @ViewBuilder private func face(_ a: String, _ name: String?) -> some View {
+        let one = SampleFace(address: a).frame(maxWidth: .infinity, maxHeight: .infinity).background(.ink).clipped()
+            .overlay(alignment: .bottomLeading) { if let name { Text(name).font(.app(.tiny)).foregroundStyle(.white).padding(.horizontal, 10).padding(.vertical, 3).background(.ink.opacity(0.75), in: .capsule).padding(8) } }
+        if let play, SampleFace.isClip(a) {
+            Button { play(a) } label: { one.overlay { Image(systemName: "play.fill").font(.system(size: 20)).foregroundStyle(.ink).frame(width: 56, height: 56).background(.white, in: .circle).lift() } }.buttonStyle(Press()).accessibilityLabel("เล่นคลิปตัวอย่าง \(name ?? "")")
+        } else { one }
+    }
+}

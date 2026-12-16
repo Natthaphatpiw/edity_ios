@@ -1,0 +1,30 @@
+import Foundation
+
+/// The two addresses the app talks to. Debug builds use the servers on this Mac; `/v1/app/config` may move them.
+/// A debug build can also be pointed elsewhere: launch with `-EdityAPI https://… -EdityWeb https://…`.
+enum Hosts {
+    #if DEBUG
+    private static let apiDefault = "http://localhost:8787", webDefault = "http://localhost:3000"
+    #else
+    private static let apiDefault = "https://editybackend.vercel.app", webDefault = "https://www.edityaicreate.com"
+    #endif
+
+    static let api = URL(string: UserDefaults.standard.string(forKey: "EdityAPI") ?? apiDefault)!
+    static let web = URL(string: UserDefaults.standard.string(forKey: "EdityWeb") ?? webDefault)!
+    /// where file bytes go; only a debug build on this Mac has its own store
+    #if DEBUG
+    static let blob = (UserDefaults.standard.string(forKey: "EdityBlob") ?? (api.host() == "localhost" ? "http://localhost:8798" : nil)).flatMap { URL(string: $0) }
+    #else
+    static let blob: URL? = nil
+    #endif
+    /// the address people see and share, whatever the build talks to
+    static let site = URL(string: "https://www.edityaicreate.com")!
+
+    /// Pictures and sounds of the site itself arrive as `/brand/…`.
+    static func media(_ address: String?) -> URL? {
+        guard let address, !address.isEmpty else { return nil }
+        if address.hasPrefix("/v1/") { return URL(string: address, relativeTo: api)?.absoluteURL }
+        if address.hasPrefix("/") { return URL(string: address, relativeTo: web)?.absoluteURL }
+        return URL(string: address) ?? address.addingPercentEncoding(withAllowedCharacters: .urlFragmentAllowed).flatMap(URL.init(string:))
+    }
+}
