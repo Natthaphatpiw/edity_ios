@@ -98,7 +98,7 @@ extension EditorModel {
     func addEffect(_ kind: EffectKind) {
         let c = Clip(type: "effect", id: TimelineOps.id("clp"), start: time, duration: kind == .flash ? 0.4 : kind == .zoomPulse ? 0.6 : 1.5, effect: kind, intensity: 0.8)
         commit(select: [c.id]) { TimelineOps.add($0, c) }
-        say("วาง “\(Labels.effectLabels[kind.rawValue] ?? kind.rawValue)” ที่หัวอ่านแล้ว", .good)
+        say("วาง “\(Labels.effectLabels[kind.rawValue])” ที่หัวอ่านแล้ว", .good)
     }
 
     /// how a picture of each look sits on the clip at first

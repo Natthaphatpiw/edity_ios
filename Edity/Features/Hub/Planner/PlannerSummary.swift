@@ -96,7 +96,7 @@ struct DrillSheet: View {
                 }
             }
         }
-        .environment(\.openEntry) { e in if let i = e.item { opened = i } else if let o = e.order { leave { Router.shared.go(.order(o.id)) } } }
+        .onPlannerEntry { e in if let i = e.item { opened = i } else if let o = e.order { leave { Router.shared.go(.order(o.id)) } } }
         .sheet(item: $opened) { PlannerEditorSheet(id: $0.id, leave: leave) }
         .overlay(alignment: .top) { ToastView() }
     }

@@ -1,22 +1,22 @@
 import CoreGraphics
 import Foundation
 import Metal
+import os
 
 /// Pictures for the player. Clips about to come on are opened early, so a cut does not stutter. Lives on the drawing queue.
 final class PreviewFeed: FrameSources {
-    private enum Opened { case waiting, ready(VideoFile), failed }
+    private enum Opened: Sendable { case waiting(UUID), ready(VideoFile), failed }
 
     private let textures: FrameTextures
     let stills: StillStore
-    private let queue: DispatchQueue
-    private var files: [String: Opened] = [:]
+    private let files = OSAllocatedUnfairLock(initialState: [String: Opened]())
     private var streams: [String: ClipStream] = [:]
     private var turn = 0
     /// a frame or a file came in: draw again
     private let arrived: @Sendable () -> Void
 
-    init(_ kit: RenderKit, queue: DispatchQueue, arrived: @escaping @Sendable () -> Void) {
-        (textures, self.queue, self.arrived) = (FrameTextures(kit), queue, arrived)
+    init(_ kit: RenderKit, arrived: @escaping @Sendable () -> Void) {
+        (textures, self.arrived) = (FrameTextures(kit), arrived)
         stills = StillStore(kit, side: 1600, find: AssetFiles.data)
     }
 
@@ -27,7 +27,8 @@ final class PreviewFeed: FrameSources {
         let hidden = Set(p.tracks.filter(\.hidden).map(\.id))
         for c in p.clips where c.isVideo && !hidden.contains(c.trackId) && c.end > t && c.start <= t + (playing ? 1.2 : 0) {
             guard let a = p.asset(c.assetId) else { continue }
-            switch files[a.id] {
+            let opened = files.withLock { $0[a.id] }
+            switch opened {
             case .ready(let file):
                 let need = ExportFeed.need(c, file, side: max(frame.width, frame.height), frame: frame)
                 let now = c.start <= t
@@ -63,13 +64,19 @@ final class PreviewFeed: FrameSources {
     }
 
     private func open(_ a: MediaAsset) {
-        files[a.id] = .waiting
-        Task { [queue, weak self, arrived] in
+        let request = UUID()
+        files.withLock { $0[a.id] = .waiting(request) }
+        Task { [files, arrived] in
             var file: VideoFile?
             if await AssetFiles.fetch(a), let url = AssetFiles.url(a) { file = try? await VideoFile.open(url) }
             let got: Opened = file.map { .ready($0) } ?? .failed
-            queue.async { self?.files[a.id] = got }
-            arrived()
+            // A clip may have been removed or replaced while its file was opening.
+            let current = files.withLock { state in
+                guard case .waiting(request) = state[a.id] else { return false }
+                state[a.id] = got
+                return true
+            }
+            if current { arrived() }
         }
     }
 
@@ -87,7 +94,7 @@ final class PreviewFeed: FrameSources {
     }
 
     func forget(_ ids: Set<String>) {
-        for id in ids { files[id] = nil }
+        files.withLock { state in for id in ids { state[id] = nil } }
         stills.forget()
         close()
     }

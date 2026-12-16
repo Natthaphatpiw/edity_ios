@@ -28,7 +28,7 @@ final class ReviewDesk {
 
     // MARK: the server
 
-    func call<T: Decodable>(_ method: String, _ path: String = "", _ body: JSONValue? = nil) async throws -> T {
+    func call<T: Decodable & Sendable>(_ method: String, _ path: String = "", _ body: JSONValue? = nil) async throws -> T {
         try await API.send(method, "/v1/reviews/\(token)\(path)", body, headers: Self.passes[token].map { ["X-Review-Pass": $0] } ?? [:])
     }
 

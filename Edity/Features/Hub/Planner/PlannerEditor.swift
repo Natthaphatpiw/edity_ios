@@ -105,7 +105,7 @@ struct PlannerNewSheet: View {
                     dismiss()
                 }
             }
-            .environment(\.onClose) { if draft.typed { asking = true } else { dismiss() } }
+            .onScreenClose { if draft.typed { asking = true } else { dismiss() } }
         }
         .interactiveDismissDisabled(draft.typed)
         .confirmationDialog("ปิดโดยไม่เพิ่มรายการนี้ไหม", isPresented: $asking, titleVisibility: .visible) {

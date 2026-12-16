@@ -5,7 +5,7 @@ import UIKit
 /// The small pictures on the clips: frames of a video at round moments, so zooming and trimming find them again, and one picture of a still.
 @MainActor
 final class Filmstrips {
-    static let side = 132.0
+    nonisolated static let side = 132.0
     private struct Strip { var frames: [Int: CGImage] = [:]; var wanted: [Int] = []; var working = false; var maker: AVAssetImageGenerator? }
     private var strips: [String: Strip] = [:]
     private var stills: [String: CGImage?] = [:]

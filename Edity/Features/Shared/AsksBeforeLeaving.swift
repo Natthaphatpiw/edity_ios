@@ -13,7 +13,7 @@ private struct AsksBeforeLeaving: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .environment(\.onClose) { if changed { asking = true } else { dismiss() } }
+            .onScreenClose { if changed { asking = true } else { dismiss() } }
             .onAppear { hold(changed) }
             .onChange(of: changed) { hold($1) }
             .onDisappear { hold(false) }

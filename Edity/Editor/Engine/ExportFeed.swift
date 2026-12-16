@@ -34,7 +34,17 @@ final class ExportFeed: FrameSources {
         stills = StillStore(kit, side: Int(max(1600, side * 1.34)), find: AssetFiles.data)
     }
 
-    /// Opens what the project shows. A video that cannot be opened is left out, as in the player.
+    // Covers may omit unavailable clips. A saved movie must never silently lose a visible video.
+    func validateVideoSources(in p: Project, until end: Double) throws {
+        let hidden = Set(p.tracks.filter(\.hidden).map(\.id))
+        for clip in p.clips where clip.isVideo && !hidden.contains(clip.trackId) && clip.start < end && clip.end > 0 {
+            guard let id = clip.assetId, files[id] != nil else {
+                throw APIError(status: 400, message: "อ่านภาพจากคลิปไม่ได้ ลองเลือกไฟล์ต้นฉบับอีกครั้ง")
+            }
+        }
+    }
+
+    /// Open available video files for the player, covers and movie export.
     static func open(_ p: Project, _ kit: RenderKit, size: CGSize, at first: Double = 0) async -> ExportFeed {
         var files: [String: VideoFile] = [:]
         for id in Set(p.clips.filter(\.isVideo).compactMap(\.assetId)) {

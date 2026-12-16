@@ -30,7 +30,7 @@ struct ScriptStudio: View {
                     ScriptPage(script: script, change: { self.script = $0; kept = false }, rewrite: { withAnimation(.move) { writing = true } }, saveLabel: kept ? nil : saveLabel, save: { try await store(script); Toast.show("เก็บบทแล้ว") }, read: { reading = true }, cut: { try await cut(script) })
                 }
             }
-            .environment(\.onClose) { if unsaved { asking = true } else { dismiss() } }
+            .onScreenClose { if unsaved { asking = true } else { dismiss() } }
         }
         .interactiveDismissDisabled(unsaved)
         .onAppear {

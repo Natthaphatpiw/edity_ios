@@ -116,7 +116,7 @@ private struct CampaignForm: View {
             }
         }
         .id(step)
-        .transformEnvironment(\.onClose) { if !editing, step > 0 { $0 = { go(step - 1) } } }
+        .transformEnvironment(\.onClose) { if !editing, step > 0 { $0 = ScreenCloseAction { go(step - 1) } } }
         .asksBeforeLeaving(editing && d != start)
         .planLimit($limit)
         .onPaid(.employerPro) { await plans.load() }

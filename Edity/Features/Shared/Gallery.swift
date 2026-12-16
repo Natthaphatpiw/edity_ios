@@ -25,7 +25,7 @@ struct GalleryScreen: View {
             OptionBox(title: "ละเอียดระดับโปร", text: "ตรวจงานทุกขั้น เหมาะกับงานลูกค้า", foot: "ประมาณ 39 เครดิต", on: picked == "a") { picked = "a" }
             OptionBox(title: "สมดุล", text: "ตัดไว ประหยัดเครดิต", on: picked == "b") { picked = "b" }
             Card(.sky) { Pair("ค่าจ้าง", "฿3,500"); Pair("ค่าบริการ", "฿175"); Hairline(); Pair("ยอดจ่าย", "฿3,675", strong: true) }
-            Card { Row(.receipt, "ออเดอร์", sub: "รอตรวจร่าง", action: {}) { Tag("รอคุณ", .sky) }; Hairline(); Row("Glow Lab", sub: "ร้านสกินแคร์", action: {}) { Avatar("Glow Lab") } }
+            Card { Row(.receipt, "ออเดอร์", sub: "รอตรวจร่าง", action: {}, trailing: { Tag("รอคุณ", .sky) }); Hairline(); Row("Glow Lab", sub: "ร้านสกินแคร์", action: {}, media: { Avatar("Glow Lab") }) }
             Flow { Tag("ปกติ"); Tag("ฟ้า", .sky); Tag("ผ่าน", .good); Tag("ไม่ผ่าน", .bad); Tag("ระวัง", .warn); Tag("หมึก", .ink); SampleTag() }
             Note("ชอบซับขาวขอบดำ ไม่ใส่กล่อง", icon: .checklist); Note("สลิปนี้ใช้ไปแล้ว ลองรูปอื่น", .bad)
             HStack { Button("บันทึก") { Toast.show("บันทึกแล้ว") }.buttonStyle(.ink); Button("ยกเลิก") { Toast.show("ติดต่อเซิร์ฟเวอร์ไม่ได้", .bad) }.buttonStyle(.line); Button("ลบ") {}.buttonStyle(.danger) }

@@ -115,7 +115,7 @@ final class ExportTask {
                 UIApplication.shared.isIdleTimerDisabled = false
             }
             do {
-                let made = try await VideoExport.run(project: p, size: size, fps: fps, quality: quality) { [weak self] in self?.done = $0 }
+                let made = try await VideoExport.run(project: p, size: size, fps: fps, quality: quality) { done in self.done = done }
                 let name = Self.name(p, short)
                 let named = made.deletingLastPathComponent().appending(path: name)
                 try? FileManager.default.removeItem(at: named)

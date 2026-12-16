@@ -45,6 +45,7 @@ enum VideoExport {
         }
         let mix = SoundMix(project) { sounds[$0] }
         let feed = await ExportFeed.open(project, kit, size: size)
+        try feed.validateVideoSources(in: project, until: length)
 
         let to = FileManager.default.temporaryDirectory.appending(path: "edity-\(UUID().uuidString.prefix(8)).mp4")
         let job = try ExportJob(to, size: size, fps: fps, quality: quality, sound: mix.isSilent ? nil : mix, length: length, kit: kit)

@@ -17,9 +17,9 @@ struct LinksScreen: View {
                         ForEach(linked) { a in Hairline(); row(a, only: all.count < 2) }
                         if let id = config.googleClientId, !linked.contains(where: { $0.providerId == "google" }) {
                             Hairline()
-                            Row(.link, "Google", sub: "ใช้บัญชี Google ที่อีเมลตรงกับบัญชีนี้") {
+                            Row(.link, "Google", sub: "ใช้บัญชี Google ที่อีเมลตรงกับบัญชีนี้", trailing: {
                                 ActionButton("เชื่อม", style: .lineSmall) { try await GoogleSignIn.link(clientId: id); Toast.show("เชื่อม Google แล้ว"); await list.load() }.accessibilityLabel("เชื่อม Google")
-                            }
+                            })
                         }
                     }
                     .padding(.horizontal, Metrics.cardPadding).padding(.vertical, 4)
@@ -34,9 +34,9 @@ struct LinksScreen: View {
     }
 
     private func row(_ a: AuthClient.Account, only: Bool) -> some View {
-        Row(.link, Self.names[a.providerId] ?? a.providerId, sub: "เชื่อมไว้แล้ว") {
+        Row(.link, Self.names[a.providerId] ?? a.providerId, sub: "เชื่อมไว้แล้ว", trailing: {
             if !only { Button("ยกเลิก") { cutting = a }.buttonStyle(.lineSmall).accessibilityLabel("ยกเลิกการเชื่อม \(Self.names[a.providerId] ?? a.providerId)") }
-        }
+        })
     }
 
     private func cut(_ a: AuthClient.Account) async {

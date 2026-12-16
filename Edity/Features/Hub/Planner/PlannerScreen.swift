@@ -31,7 +31,7 @@ struct PlannerScreen: View {
             Button("เพิ่มไอเดียหรืองาน") { sheet = .add }.buttonStyle(.inkLarge).disabled(store.loader.value == nil)
         }
         .onAppear { store.claim() }
-        .environment(\.openEntry) { open($0) }
+        .onPlannerEntry { open($0) }
         .sheet(item: $sheet) { show($0) }
         .shares($share)
         .onChange(of: month) { _, m in if Day.month(day) != m { day = m == Day.month(Day.today) ? Day.today : m + "-01" } }

@@ -76,7 +76,7 @@ struct ClipSheet<Content: View>: View {
     init(_ job: ClipJob, @ViewBuilder content: () -> Content) { self.job = job; self.content = content() }
 
     var body: some View {
-        NavigationStack { content.environment(\.onClose) { if job.busy { asking = true } else { dismiss() } } }
+        NavigationStack { content.onScreenClose { if job.busy { asking = true } else { dismiss() } } }
             .overlay(alignment: .top) { ToastView() }
             .interactiveDismissDisabled(job.busy)
             .presentationDragIndicator(.visible).presentationCornerRadius(32)

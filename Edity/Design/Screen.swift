@@ -15,7 +15,18 @@ struct SkyTop: View {
 }
 
 /// What the close (or back) button of a `Screen` does instead of leaving at once: a form asks first when something would be lost.
-extension EnvironmentValues { @Entry var onClose: (@MainActor () -> Void)? }
+struct ScreenCloseAction {
+    let run: @MainActor () -> Void
+    @MainActor func callAsFunction() { run() }
+}
+
+extension EnvironmentValues { @Entry var onClose: ScreenCloseAction? }
+
+extension View {
+    func onScreenClose(_ action: @escaping @MainActor () -> Void) -> some View {
+        environment(\.onClose, ScreenCloseAction(run: action))
+    }
+}
 
 /// A pushed screen: round back button, centred title, content that scrolls under them, and the main action at the bottom.
 ///

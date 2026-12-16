@@ -42,7 +42,7 @@ final class PreviewEngine: @unchecked Sendable {
         layer.framebufferOnly = true
         layer.isOpaque = false
         layer.maximumDrawableCount = 3
-        feed = PreviewFeed(kit, queue: queue) { [weak self] in self?.onNews?() }
+        feed = PreviewFeed(kit) { [weak self] in self?.onNews?() }
     }
 
     func show(_ w: Wish) {

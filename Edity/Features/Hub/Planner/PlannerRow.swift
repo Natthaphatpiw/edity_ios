@@ -1,8 +1,19 @@
 import SwiftUI
 
+struct OpenPlannerEntry {
+    let run: @MainActor (PlannerEntry) -> Void
+    @MainActor func callAsFunction(_ entry: PlannerEntry) { run(entry) }
+}
+
+extension View {
+    func onPlannerEntry(_ action: @escaping @MainActor (PlannerEntry) -> Void) -> some View {
+        environment(\.openEntry, OpenPlannerEntry(run: action))
+    }
+}
+
 extension EnvironmentValues {
     /// opens an entry: the item's form, or the order's room
-    @Entry var openEntry: @MainActor (PlannerEntry) -> Void = { _ in }
+    @Entry var openEntry = OpenPlannerEntry { _ in }
 }
 
 /// One entry as a list row: what kind it is, its title, where it stands, and the money if there is any.

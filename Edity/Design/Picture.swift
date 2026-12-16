@@ -68,7 +68,16 @@ final class Pictures: @unchecked Sendable {
     /// never decodes a picture larger than a screen needs
     private func thumbnail(_ d: Data) -> UIImage? {
         guard let s = CGImageSourceCreateWithData(d as CFData, nil) else { return nil }
-        let o: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceShouldCacheImmediately: true, kCGImageSourceThumbnailMaxPixelSize: 1400]
+        // Prepare small covers with UIKit, which handles the original EXIF orientation.
+        // Larger images still need ImageIO's bounded transform.
+        let limit = 1400
+        if let props = CGImageSourceCopyPropertiesAtIndex(s, 0, nil) as? [CFString: Any],
+           let width = props[kCGImagePropertyPixelWidth] as? Int,
+           let height = props[kCGImagePropertyPixelHeight] as? Int,
+           max(width, height) <= limit, let image = UIImage(data: d) {
+            return image.preparingForDisplay() ?? image
+        }
+        let o: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceShouldCacheImmediately: true, kCGImageSourceThumbnailMaxPixelSize: limit]
         return CGImageSourceCreateThumbnailAtIndex(s, 0, o as CFDictionary).map { UIImage(cgImage: $0) }
     }
 }
