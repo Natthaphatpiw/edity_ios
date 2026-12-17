@@ -32,7 +32,7 @@ struct CheckoutPanel: View {
     @ViewBuilder private var steps: some View {
         if !session.signedIn {
             Button("เข้าสู่ระบบก่อนชำระเงิน") { let k = kind, i = itemId; Router.shared.signIn { Router.shared.sheet = .checkout(k, itemId: i) } }.buttonStyle(.inkLarge)
-        } else if kind.isDigital, AppConfig.shared.payments, !AppConfig.shared.digitalSales {
+        } else if !AppConfig.shared.payments || (kind.isDigital && !AppConfig.shared.digitalSales) {
             Text("ตอนนี้ยังซื้อรายการนี้ในแอปไม่ได้ งานที่ทำค้างไว้ยังอยู่ครบ").foregroundStyle(.ink2)
             Button("ปิด") { dismiss() }.buttonStyle(.lineLarge)
         } else {

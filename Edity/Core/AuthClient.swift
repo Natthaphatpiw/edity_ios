@@ -24,6 +24,16 @@ enum AuthClient {
         try await enter("/sign-in/social", ["provider": .string(provider), "idToken": .object(token)])
     }
 
+    static func browserGoogleAvailable() async -> Bool {
+        struct Providers: Decodable { let google: Bool }
+        let providers: Providers? = try? await call("/phone/providers", nil)
+        return providers?.google == true
+    }
+
+    static func exchange(code: String, verifier: String) async throws {
+        try await enter("/phone/exchange", ["code": .string(code), "verifier": .string(verifier)])
+    }
+
     // MARK: while signed in
 
     /// extends the session; false when it has ended
@@ -55,27 +65,35 @@ enum AuthClient {
 
     /// a call that ends with a session: keep both strings, then read the account
     private static func enter(_ path: String, _ body: [String: JSONValue]) async throws {
-        let a: Answer = try await call(path, body)
-        guard let token = a.token else { throw APIError(status: 500, message: "เข้าสู่ระบบไม่สำเร็จ ลองใหม่อีกครั้ง") }
+        let a: Answer = try await call(path, body, entering: true)
+        guard let token = a.token, !token.isEmpty else { throw APIError(status: 500, message: "เข้าสู่ระบบไม่สำเร็จ ลองใหม่อีกครั้ง") }
         Keychain.write(.api, token)
         await Session.shared.signedIn()
     }
 
-    private static func call<T: Decodable>(_ path: String, _ body: [String: JSONValue]?) async throws -> T {
-        var r = URLRequest(url: Hosts.web.appending(path: "/api/auth" + path))
+    private static func call<T: Decodable>(_ path: String, _ body: [String: JSONValue]?, entering: Bool = false) async throws -> T {
+        var r = URLRequest(url: Hosts.auth.appending(path: "/api/auth" + path))
         r.httpMethod = body == nil ? "GET" : "POST"
-        if let t = Keychain.read(.auth) { r.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization") }
+        let previous = Keychain.read(.auth)
+        if !entering, let t = previous { r.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization") }
         if let body { r.httpBody = try JSONEncoder().encode(body); r.setValue("application/json", forHTTPHeaderField: "Content-Type") }
         let (data, http) = try await API.load(r)
         guard (200..<300).contains(http.statusCode) else {
             let e = try? JSONDecoder().decode([String: JSONValue].self, from: data)
             throw APIError(status: http.statusCode, message: e?["message"]?.string ?? "ระบบสมาชิกขัดข้องชั่วคราว ลองใหม่อีกครั้ง", code: e?["code"]?.string)
         }
+        let answer = try JSONDecoder().decode(T.self, from: data.isEmpty ? Data("null".utf8) : data)
+        if previous != Keychain.read(.auth) { throw CancellationError() }
+        if entering, let current = Keychain.read(.api), let incoming = (answer as? Answer)?.token, current != incoming {
+            await RemoteAlerts.shared.signOut()
+            guard previous == Keychain.read(.auth) else { throw CancellationError() }
+            await Session.shared.ended()
+        }
         if let t = http.value(forHTTPHeaderField: "set-auth-token"), !t.isEmpty {
             let plain = t.removingPercentEncoding ?? t
             Keychain.write(.auth, plain)
             if let raw = plain.split(separator: ".").first { Keychain.write(.api, String(raw)) }
         }
-        return try JSONDecoder().decode(T.self, from: data.isEmpty ? Data("null".utf8) : data)
+        return answer
     }
 }

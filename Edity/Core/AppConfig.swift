@@ -10,6 +10,8 @@ final class AppConfig {
         struct Google: Codable { var webClientId: String?; var iosClientId: String? }
         struct Features: Codable { var payments: Bool?; var apple: Bool?; var push: Bool?; var styles: Bool?; var digitalSales: Bool? }
         struct Uploads: Codable { var ready: Bool?; var access: String?; var prefix: String?; var maxBytes: Double? }
+        var webOrigin: String?
+        var authOrigin: String?
         var update: String?
         var storeUrl: String?
         var message: String?
@@ -26,13 +28,20 @@ final class AppConfig {
     /// anything can be bought at all
     var payments: Bool { values.features?.payments ?? false }
     /// credits, Pro, paid templates, style packs, boosts (the stores call these digital goods)
-    var digitalSales: Bool { payments && (values.features?.digitalSales ?? true) }
+    var digitalSales: Bool { payments && values.features?.digitalSales == true }
     var googleClientId: String? { values.google?.iosClientId.flatMap { $0.isEmpty ? nil : $0 } }
     var apple: Bool { values.features?.apple ?? false }
 
+    private(set) var googleBrowser = false
+    var google: Bool { googleClientId != nil || googleBrowser }
+
     func load() async {
-        if let v: Values = try? await API.get("/v1/app/config", ["platform": "ios", "version": API.version]) { values = v; return }
-        // older server: the price list still says whether paying is open
-        if let c: PaymentCatalog = try? await API.get("/v1/payments/catalog") { values.features = .init(payments: c.mode != "closed") }
+        if let next: Values = try? await API.get("/v1/app/config", ["platform": "ios", "version": API.version]) {
+            values = next
+            Hosts.update(web: next.webOrigin, auth: next.authOrigin)
+        } else {
+            values.features = .init(payments: false, digitalSales: false)
+        }
+        googleBrowser = await AuthClient.browserGoogleAvailable()
     }
 }

@@ -25,6 +25,7 @@ struct SettingsScreen: View {
                     Hairline()
                     line(.link, "วิธีเข้าสู่ระบบที่เชื่อมไว้", nil, .accountLinks)
                 }
+                group("การแจ้งเตือน") { PushSettings() }
                 group("Edity ของคุณ") {
                     line(.wallet, "เครดิต", creditLabel(u), .credits)
                     Hairline()

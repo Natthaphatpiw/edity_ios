@@ -74,6 +74,7 @@ enum API {
         r.httpMethod = method
         if let timeout { r.timeoutInterval = timeout }
         let token = Keychain.read(.api)
+        r.setValue("ios", forHTTPHeaderField: "X-Edity-Platform")
         if let token { r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         if let body {
             r.httpBody = try JSONEncoder().encode(body)

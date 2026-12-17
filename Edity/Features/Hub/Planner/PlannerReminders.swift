@@ -80,9 +80,21 @@ final class NoticeTaps: NSObject, UNUserNotificationCenterDelegate {
     static let shared = NoticeTaps()
     static func start() { UNUserNotificationCenter.current().delegate = shared }
 
-    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions { [.banner, .sound] }
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        if notification.request.trigger is UNPushNotificationTrigger {
+            let info = notification.request.content.userInfo
+            let device = info["device"] as? String, topic = info["topic"] as? String
+            let event = info["id"] as? String
+            guard await MainActor.run(body: { RemoteAlerts.shared.showOnce(event, registration: device, topic: topic) }) else { return [] }
+        }
+        return [.banner, .sound]
+    }
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         guard let path = response.notification.request.content.userInfo["path"] as? String else { return }
-        await MainActor.run { Router.shared.open(path: path) }
+        if response.notification.request.trigger is UNPushNotificationTrigger {
+            let info = response.notification.request.content.userInfo
+            let device = info["device"] as? String, topic = info["topic"] as? String
+            await MainActor.run { RemoteAlerts.shared.open(path, registration: device, topic: topic) }
+        } else { await MainActor.run { Router.shared.open(path: path) } }
     }
 }

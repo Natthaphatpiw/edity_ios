@@ -20,8 +20,13 @@ final class Projects {
     func open(_ id: String) -> Project? { (try? Data(contentsOf: folder.appending(path: "\(id).json"))).flatMap { try? JSONDecoder().decode(Project.self, from: $0) } }
 
     func save(_ p: Project, cover: Data? = nil) {
-        guard let d = try? JSONEncoder().encode(p) else { return }
-        try? d.write(to: folder.appending(path: "\(p.id).json"), options: .atomic)
+        do {
+            let data = try JSONEncoder().encode(p)
+            try data.write(to: folder.appending(path: "\(p.id).json"), options: [.atomic, .completeFileProtection])
+        } catch {
+            Toast.show("บันทึกร่างไม่สำเร็จ ตรวจพื้นที่ว่างในเครื่องแล้วลองอีกครั้ง", .bad)
+            return
+        }
         let old = cards.first { $0.id == p.id }
         cards.removeAll { $0.id == p.id }
         cards.insert(Card(id: p.id, name: p.name, changed: .now, duration: p.clips.map { $0.start + $0.duration }.max() ?? 0, cover: cover ?? old?.cover), at: 0)
@@ -38,7 +43,10 @@ final class Projects {
         for a in mine.subtracting(others) { if let f = Self.file(a) { try? FileManager.default.removeItem(at: f) } }
     }
 
-    private func writeIndex() { try? JSONEncoder().encode(cards).write(to: index, options: .atomic) }
+    private func writeIndex() {
+        do { try JSONEncoder().encode(cards).write(to: index, options: [.atomic, .completeFileProtection]) }
+        catch { Toast.show("อัปเดตรายการร่างไม่ได้ ตรวจพื้นที่ว่างในเครื่อง", .bad) }
+    }
 
     /// the file behind an asset id, whatever its extension
     nonisolated static func file(_ assetId: String) -> URL? {

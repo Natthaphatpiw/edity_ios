@@ -62,3 +62,9 @@ All models are forgiving: an unknown value stays as text (`LooseText`), a missin
 ## Servers
 
 A debug build talks to `localhost:8787` (API), `localhost:3000` (sign-in) and `localhost:8798` (files) on this Mac; a release build to the live ones. See `Core/Hosts.swift`.
+
+### Mobile login and remote notifications
+
+`GoogleSignIn.browserLogin` uses the web client through ASWebAuthenticationSession when there is no native client ID. A one-time code is bound to a verifier and exchanged on the auth origin. Provider secrets stay on that server. Apple is gated by `features.apple`. Enable Sign in with Apple only on a provisioned team with the corresponding entitlement.
+
+Remote notifications go directly through APNs. `Edity-Push.entitlements` is a development template for the provisioned target. Keep unsigned builds independent. When ready, enable Push Notifications under Signing & Capabilities and merge the entitlement with the target's existing ones. Check the signed build's `aps-environment` against the API environment. APNs keys belong only on the backend. Account settings request permission when the user opts in. `NoticeTaps` also handles the planner's local requests, which do not require APNs. Test foreground, background, cold start, device rotation, permissions and logout on a signed device.

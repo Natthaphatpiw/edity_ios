@@ -32,25 +32,21 @@ private struct SignInForm: View {
     @State private var entered = 0
     @FocusState private var onPassword: Bool
     @State private var config = AppConfig.shared
-    @State private var ai = AI.shared
 
     var body: some View {
         Screen("เข้าสู่ระบบ", closes: true) {
             Standing { VStack(alignment: .leading, spacing: 16) {
-                if config.googleClientId != nil || config.apple { Providers(); OrLine() }
+                if config.google || config.apple { Providers(); OrLine() }
                 EmailInput(email: $email, problem: nil).submitLabel(.next).onSubmit { onPassword = true }
                 PasswordInput("รหัสผ่าน", text: $password, problem: problem).focused($onPassword).submitLabel(.go).onSubmit { entered += 1 }
-                HStack { TextLink("ลืมรหัสผ่าน?") { path.append(.forgot) }; Spacer(); TextLink("ใช้รหัสทางอีเมลแทน") { path.append(.email) } }
+                HStack { Spacer(); TextLink("ลืมรหัสผ่าน?") { path.append(.forgot) }.frame(minHeight: 44) }
                 ActionButton("เข้าสู่ระบบ", busy: "กำลังเข้าสู่ระบบ", press: entered) { try await enter() }.disabled(!Check.email(email) || password.isEmpty)
+                Button("รับรหัสทางอีเมลแทน") { path.append(.email) }.buttonStyle(PillStyle(kind: .line, large: true))
             } }
-            Card(.sky) {
-                Text(ai.bonus.map { "สมัครใหม่ได้ \($0) เครดิตฟรี" } ?? "ยังไม่มีบัญชี?").font(.app(.lead, .semibold))
-                Text("บัญชีเดียวใช้ได้ทั้งตัดคลิป เก็บคลิป ลงแผนโพสต์ รับงาน และจ้างครีเอเตอร์").font(.app(.small)).foregroundStyle(.n700)
-                Button("สมัครสมาชิก") { path.append(.signUp) }.buttonStyle(PillStyle(kind: .line, large: true))
-            }
+            TextLink("ยังไม่มีบัญชี? สมัครสมาชิก") { path.append(.signUp) }
+                .frame(maxWidth: .infinity, minHeight: 44)
             Consent(lead: "เมื่อเข้าสู่ระบบ")
         }
-        .task { await ai.load() }
     }
 
     private func enter() async throws {
@@ -72,7 +68,7 @@ private struct SignUpForm: View {
     var body: some View {
         Screen("สมัครสมาชิก") {
             Standing { VStack(alignment: .leading, spacing: 16) {
-                if config.googleClientId != nil || config.apple { Providers(); OrLine() }
+                if config.google || config.apple { Providers(); OrLine() }
                 TextInput("ชื่อที่แสดง", text: $name, prompt: "เช่น มายด์ รีวิวทุกอย่าง", limit: 60).textContentType(.name)
                 EmailInput(email: $email, problem: nil)
                 PasswordInput("รหัสผ่าน", text: $password, new: true)
@@ -193,7 +189,7 @@ struct PasswordInput: View {
         Field(title, help: new ? "อย่างน้อย 8 ตัวอักษร" : nil, error: problem ?? (new && !text.isEmpty && text.count < 8 ? "รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร" : nil)) {
             HStack {
                 Group { if shown { TextField("", text: $text) } else { SecureField("", text: $text) } }.textContentType(new ? .newPassword : .password).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityLabel(title)
-                Button { shown.toggle() } label: { Image(systemName: shown ? "eye.slash" : "eye").foregroundStyle(.ink2).frame(width: 40, height: 30).contentShape(.rect) }.accessibilityLabel(shown ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน")
+                Button { shown.toggle() } label: { Image(systemName: shown ? "eye.slash" : "eye").foregroundStyle(.ink2).frame(width: 44, height: 44).contentShape(.rect) }.accessibilityLabel(shown ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน")
             }
             .fieldBox(bad: problem != nil)
         }
@@ -245,7 +241,7 @@ struct Standing<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         VStack(spacing: 0) {
-            Image(.star).resizable().scaledToFit().frame(width: 150).padding(.bottom, -34).accessibilityHidden(true)
+            Image(.star).resizable().scaledToFit().frame(width: 108).padding(.bottom, -24).accessibilityHidden(true)
             Card { content }
         }
     }
@@ -254,25 +250,49 @@ struct Standing<Content: View>: View {
 private struct Providers: View {
     @State private var config = AppConfig.shared
     @State private var nonce = UUID().uuidString
+    @State private var opening = false
+    @State private var errorText: String?
     var body: some View {
         VStack(spacing: 10) {
             if config.apple {
-                SignInWithAppleButton(.continue) { $0.requestedScopes = [.fullName, .email]; $0.nonce = nonce } onCompletion: { result in
+                SignInWithAppleButton(.continue) { nonce = UUID().uuidString; $0.requestedScopes = [.fullName, .email]; $0.nonce = nonce } onCompletion: { result in
                     guard case .success(let a) = result, let c = a.credential as? ASAuthorizationAppleIDCredential, let t = c.identityToken.flatMap({ String(data: $0, encoding: .utf8) }) else { return }
                     let person: JSONValue = ["name": ["firstName": .string(c.fullName?.givenName ?? ""), "lastName": .string(c.fullName?.familyName ?? "")], "email": .string(c.email ?? "")]
                     Task { do { try await AuthClient.signIn(provider: "apple", idToken: t, nonce: nonce, user: person); Router.shared.signedIn() } catch { Problem.show(error) } }
                 }
                 .signInWithAppleButtonStyle(.black).frame(height: 56).clipShape(.capsule)
             }
-            if let id = config.googleClientId {
-                ActionButton("ดำเนินการต่อด้วย Google", style: PillStyle(kind: .line, large: true)) { try await GoogleSignIn.run(clientId: id); Router.shared.signedIn() }
+            if config.google {
+                Button {
+                    guard !opening else { return }
+                    errorText = nil
+                    opening = true
+                    Task {
+                        defer { opening = false }
+                        do {
+                            if let id = config.googleClientId { try await GoogleSignIn.run(clientId: id) }
+                            else { try await GoogleSignIn.browserLogin() }
+                            Router.shared.signedIn()
+                        } catch is CancellationError { return }
+                        catch { errorText = error.thai }
+                    }
+                } label: {
+                    HStack(spacing: 12) {
+                        if opening { ProgressView() }
+                        else { Image("GoogleMark").resizable().scaledToFit().frame(width: 22, height: 22).accessibilityHidden(true) }
+                        Text(opening ? "กำลังเปิด Google" : "ดำเนินการต่อด้วย Google")
+                    }
+                }
+                .buttonStyle(PillStyle(kind: .line, large: true))
+                .disabled(opening)
+                if let errorText { Text(errorText).font(.app(.small)).foregroundStyle(.alert) }
             }
         }
     }
 }
 
 private struct OrLine: View {
-    var body: some View { HStack(spacing: 12) { Hairline(); Text("หรือ").font(.app(.small)).foregroundStyle(.ink2); Hairline() } }
+    var body: some View { HStack(spacing: 12) { Hairline(); Text("หรือใช้อีเมล").font(.app(.small)).fixedSize(horizontal: true, vertical: false).foregroundStyle(.ink2); Hairline() } }
 }
 
 private struct Consent: View {

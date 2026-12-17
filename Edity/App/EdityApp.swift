@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct EdityApp: App {
+    @UIApplicationDelegateAdaptor(PushDelegate.self) private var pushDelegate
     init() {
         Fonts.register()
         NoticeTaps.start()
@@ -11,7 +12,7 @@ struct EdityApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
-                .task { async let a: Void = AppConfig.shared.load(); async let b: Void = Session.shared.start(); _ = await (a, b); await Waiting.shared.load() }
+                .task { async let a: Void = AppConfig.shared.load(); async let b: Void = Session.shared.start(); _ = await (a, b); await RemoteAlerts.shared.resume(); await Waiting.shared.load() }
                 .onOpenURL { Router.shared.open($0) }
                 .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { if let u = $0.webpageURL { Router.shared.open(u) } }
         }
@@ -46,7 +47,7 @@ struct RootView: View {
         .overlay { if config.mustUpdate { UpdateScreen() } }
         .overlay(alignment: .top) { ToastView() }
         .preferredColorScheme(.light)
-        .onChange(of: phase) { _, now in if now == .active { Task { await Waiting.shared.load() } } }
+        .onChange(of: phase) { _, now in if now == .active { Task { await AppConfig.shared.load(); await RemoteAlerts.shared.resume(); await Waiting.shared.load() } } }
     }
 }
 

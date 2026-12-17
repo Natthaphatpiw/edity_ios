@@ -59,11 +59,16 @@ enum EditorOpening {
 
     /// A library clip opens as the project it was made from while its footage is on this phone, else as one finished clip.
     private static func clip(_ v: CreatorVideo, _ progress: @escaping @MainActor (Double) -> Void) async throws -> Project {
-        if v.hasProject != false, let full: Answer = try? await API.get("/v1/hub/videos/\(v.id)"), let raw = full.video.projectJson, let p = JSONValue.object(raw).decoded(Project.self), !p.clips.isEmpty {
+        if v.hasProject == true || v.projectJson != nil {
+            let full: Answer = try await API.get("/v1/hub/videos/\(v.id)")
+            guard let raw = full.video.projectJson, let p = JSONValue.object(raw).decoded(Project.self), !p.clips.isEmpty else {
+                throw APIError(status: 409, message: "เปิดไทม์ไลน์ไม่ได้ เก็บร่างต้นฉบับไว้แล้วลองอีกครั้ง")
+            }
             if let here = Projects.shared.open(p.id) { return here }
             if p.assets.allSatisfy({ AssetFiles.has($0) || AssetFiles.address($0) != nil }) { return p }
         }
         let file = try await ClipLibrary.file(v, progress: progress)
+        if v.hasProject == true { Toast.show("เครื่องนี้ไม่มีสื่อต้นฉบับ เปิดวิดีโอเป็นคลิปเดียว", .plain) }
         let f = try await MediaFile.take(file, name: v.title.isEmpty ? "คลิปจาก Edity" : v.title, move: true)
         var p = TimelineOps.create()
         if !v.title.isEmpty { p.name = String(v.title.prefix(80)) }

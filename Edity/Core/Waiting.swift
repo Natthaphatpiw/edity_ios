@@ -20,9 +20,10 @@ final class Waiting {
     func clear() { hub = 0; employerOrders = 0; employerOffers = 0; invites = 0; inquiries = 0; at = .distantPast }
 
     func load(force: Bool = false) async {
-        guard Session.shared.signedIn, force || Date.now.timeIntervalSince(at) > 60 else { return }
+        guard let token = Keychain.read(.api), Session.shared.signedIn, force || Date.now.timeIntervalSince(at) > 60 else { return }
         at = .now
         if let w: WaitingCounts = try? await API.get("/v1/me/waiting") {
+            guard token == Keychain.read(.api) else { return }
             hub = Int(w.hub); employerOrders = Int(w.employerOrders); employerOffers = Int(w.employerOffers); invites = Int(w.invites); inquiries = Int(w.inquiries)
             return
         }
@@ -30,7 +31,9 @@ final class Waiting {
         async let h: HubOverview? = try? API.get("/v1/hub/overview")
         async let e: EmployerOverview? = try? API.get("/v1/employer/overview")
         // a side that could not be read keeps its last number
-        if let h = await h { hub = Int(h.ordersToDo); invites = Int(h.invitesNew); inquiries = Int(h.inquiriesNew) }
-        if let e = await e { employerOrders = Int(e.ordersToDo); employerOffers = Int(e.proposalsNew) }
+        let (creator, employer) = await (h, e)
+        guard token == Keychain.read(.api) else { return }
+        if let h = creator { hub = Int(h.ordersToDo); invites = Int(h.invitesNew); inquiries = Int(h.inquiriesNew) }
+        if let e = employer { employerOrders = Int(e.ordersToDo); employerOffers = Int(e.proposalsNew) }
     }
 }

@@ -31,14 +31,14 @@ final class Session {
         await Invite.claim()
         // a session lives 30 days from the last time the sign-in host saw it
         let last = UserDefaults.standard.double(forKey: "renewed")
-        if Keychain.read(.auth) != nil, Date.now.timeIntervalSince1970 - last > 86_400, let alive = try? await AuthClient.renew() {
+        if let auth = Keychain.read(.auth), Date.now.timeIntervalSince1970 - last > 86_400, let alive = try? await AuthClient.renew(), auth == Keychain.read(.auth) {
             if alive { UserDefaults.standard.set(Date.now.timeIntervalSince1970, forKey: "renewed") } else { ended() }
         }
     }
 
     /// reads the account again: after a purchase, an AI run, a change of profile
     func refresh() async {
-        guard Keychain.read(.api) != nil, let me: Me = try? await API.get("/v1/auth/me") else { return }
+        guard let current = Keychain.read(.api), let me: Me = try? await API.get("/v1/auth/me"), current == Keychain.read(.api) else { return }
         user = me.user
         creator = me.creator
         if let w = me.welcomeCredits, w > 0 { welcomeCredits = Int(w) }
@@ -50,21 +50,25 @@ final class Session {
         await refresh()
         UserDefaults.standard.set(Date.now.timeIntervalSince1970, forKey: "renewed")
         await Invite.claim()
+        await RemoteAlerts.shared.resume()
         await Waiting.shared.load(force: true)
     }
 
     func signOut() async {
+        await RemoteAlerts.shared.signOut()
         await AuthClient.signOut()
         ended()
     }
 
     /// the server no longer knows this session
     func ended() {
+        RemoteAlerts.shared.clear()
         Keychain.write(.api, nil)
         Keychain.write(.auth, nil)
         try? FileManager.default.removeItem(at: Self.copy)
         user = nil
         creator = nil
+        welcomeCredits = nil
         Waiting.shared.clear()
         // reminders name this person's work
         UNUserNotificationCenter.current().removeAllPendingNotificationRequests()

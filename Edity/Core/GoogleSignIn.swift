@@ -3,9 +3,23 @@ import CryptoKit
 import UIKit
 
 /// Google sign-in through the system's browser sheet (OAuth with PKCE): no library needed.
-/// The owner makes an OAuth client of kind "iOS" for com.edity.app and puts its id on the server; until then the button is hidden.
+/// Prefer the iOS OAuth client when configured. Otherwise use the website in the system browser.
 @MainActor
 enum GoogleSignIn {
+    static func browserLogin() async throws {
+        let state = random(), verifier = random()
+        let challenge = Data(SHA256.hash(data: Data(verifier.utf8))).urlSafe
+        let start = Hosts.auth.appending(path: "/api/auth/phone/google").appending(queryItems: [
+            URLQueryItem(name: "state", value: state), URLQueryItem(name: "challenge", value: challenge)
+        ])
+        let response = try await Browser().open(start, scheme: "edity")
+        let query = URLComponents(url: response, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        guard response.scheme == "edity", response.host == "oauth", response.path == "/google",
+              query.first(where: { $0.name == "state" })?.value == state else { throw CancellationError() }
+        guard let code = query.first(where: { $0.name == "code" })?.value, code.count == 43 else { throw CancellationError() }
+        try await AuthClient.exchange(code: code, verifier: verifier)
+    }
+
     static func run(clientId: String) async throws {
         let (token, nonce) = try await ask(clientId: clientId)
         try await AuthClient.signIn(provider: "google", idToken: token, nonce: nonce)
@@ -46,7 +60,7 @@ enum GoogleSignIn {
                 }
                 s.presentationContextProvider = self
                 session = s
-                s.start()
+                if !s.start() { session = nil; done.resume(throwing: APIError(status: 400, message: "เปิดเบราว์เซอร์ไม่ได้ ลองอีกครั้ง")) }
             }
         }
         func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor { UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first ?? ASPresentationAnchor() }

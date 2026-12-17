@@ -5,12 +5,14 @@ import UniformTypeIdentifiers
 
 /// Finished clips on their way into the video library and out of it again.
 enum ClipLibrary {
-    private struct Answer: Decodable { let video: CreatorVideo }
+    private struct Answer: Decodable { let video: CreatorVideo; let projectSaved: Bool? }
     /// the server keeps at most this much project text
-    private static let projectLimit = 1_000_000
+    private static let projectLimit = 3_500_000
 
     /// Sends a finished clip and its poster, and records it. The project goes along without the footage, which stays on this phone.
     static func save(_ file: MediaFile, title: String, project: Project? = nil, aspect: String? = nil, source: String = "edity", parent: String? = nil, label: String? = nil, progress: (@MainActor (Double) -> Void)? = nil) async throws -> CreatorVideo {
+        let archive = project.flatMap(snapshot)
+        if project != nil && archive == nil { throw APIError(status: 413, message: "โปรเจกต์ใหญ่เกิน 3.5 MB ลดจำนวนคลิปหรือแยกเป็นสองโปรเจกต์ก่อนบันทึก") }
         let sent = try await Upload.file(file.url, as: .video, name: file.name, progress: progress)
         var body: [String: JSONValue] = ["url": .string(sent.url), "duration": .number(file.duration), "width": .number(file.width), "height": .number(file.height), "source": .string(source)]
         let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -18,17 +20,18 @@ enum ClipLibrary {
         // a clip without a poster still plays
         if let poster = await file.poster(), let t = try? await Upload.data(poster, as: .image, name: "poster.jpg", type: "image/jpeg") { body["thumb"] = .string(t.url) }
         body["aspectRatio"] = (aspect ?? project?.aspectRatio.rawValue).map { .string($0) }
-        body["projectJson"] = project.flatMap(snapshot)
+        body["projectJson"] = archive
         body["parentVideoId"] = parent.map { .string($0) }
         body["variantLabel"] = label.map { .string($0) }
         let a: Answer = try await API.send("POST", "/v1/hub/videos", JSONValue.object(body), timeout: 60)
+        if archive != nil && (a.projectSaved == false || a.video.hasProject != true) { throw APIError(status: 409, message: "บันทึกวิดีโอแล้ว แต่ยังเก็บไทม์ไลน์ไม่ได้ โปรดเก็บร่างและไฟล์ต้นฉบับในเครื่องไว้") }
         return a.video
     }
 
-    private static func snapshot(_ p: Project) -> JSONValue? {
+    static func snapshot(_ p: Project) -> JSONValue? {
         var p = p
         p.assets = p.assets.map { a in var a = a; a.thumbnail = nil; a.gemini = nil; if a.source == "upload" { a.url = "" }; return a }
-        guard let d = try? JSONEncoder().encode(p), String(decoding: d, as: UTF8.self).utf16.count <= projectLimit else { return nil }
+        guard let d = try? JSONEncoder().encode(p), d.count <= projectLimit else { return nil }
         return try? JSONDecoder().decode(JSONValue.self, from: d)
     }
 
