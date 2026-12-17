@@ -48,7 +48,7 @@ struct VideosScreen: View {
             if store.items.isEmpty {
                 Card { EmptyNote(.video, "ยังไม่มีคลิปในคลัง", "ตัดคลิปเสร็จแล้วกด “เก็บเข้าคลังวิดีโอ” หรืออัปโหลดคลิปที่มีอยู่แล้ว", button: "ตัดคลิปแรก") { Router.shared.openStudio(StudioStart(order: order)) } }
             } else {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 14)], spacing: 20) {
+                TileGrid(gap: 14) {
                     ForEach(store.items) { v in
                         ClipTile(video: v) { Router.shared.go(order.map { .videoFor(v.id, order: $0) } ?? .video(v.id)) }
                             .contextMenu {
@@ -61,7 +61,7 @@ struct VideosScreen: View {
                 .padding(.top, 2)
             }
         } skeleton: {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 14)], spacing: 20) { ForEach(0..<4, id: \.self) { _ in Bone(height: 270, radius: 20) } }
+            TileGrid(gap: 14) { ForEach(0..<4, id: \.self) { _ in Bone(height: 270, radius: 20) } }
         }
     }
 }
@@ -91,14 +91,16 @@ private struct StorageCard: View {
 struct ClipTile: View {
     let video: CreatorVideo
     let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var type
     var body: some View {
+        let big = type.isAccessibilitySize
         Button(action: action) {
             VStack(alignment: .leading, spacing: 2) {
                 ClipCover(video).frame(maxWidth: .infinity).aspectRatio(9 / 16, contentMode: .fit).background(.ink).clipShape(.rect(cornerRadius: 20, style: .continuous))
                     .overlay(alignment: .bottomTrailing) { if video.duration > 0 { Text(Fmt.clock(video.duration)).font(.app(.tiny, .medium)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 9).padding(.vertical, 3).background(.ink.opacity(0.75), in: .capsule).padding(10) } }
-                    .padding(.bottom, 6)
-                Text(video.title).font(.app(.label, .medium)).foregroundStyle(.ink).lineLimit(1)
-                Text((video.variantLabel ?? "").isEmpty ? Fmt.thai(video.createdAt) : video.variantLabel!).font(.app(.small)).foregroundStyle(.ink2).lineLimit(1)
+                    .tileCover(type).padding(.bottom, 6)
+                Text(video.title).font(.app(.label, .medium)).foregroundStyle(.ink).lineLimit(big ? 3 : 1)
+                Text((video.variantLabel ?? "").isEmpty ? Fmt.thai(video.createdAt) : video.variantLabel!).font(.app(.small)).foregroundStyle(.ink2).lineLimit(big ? 2 : 1)
             }
             .multilineTextAlignment(.leading)
         }

@@ -13,13 +13,18 @@ struct ReviewPlayer: View {
                 Color.ink
                 InlinePlayer(player: desk.player)
                 if desk.lost {
-                    VStack(spacing: 10) { Text("เล่นคลิปไม่ได้").font(.app(.small)).foregroundStyle(.white); Button("โหลดใหม่") { Task { await desk.reload() } }.buttonStyle(.line) }.frame(maxWidth: .infinity, maxHeight: .infinity).background(.ink)
+                    // the picture gets narrow when the words around it are large
+                    ViewThatFits { lost; lost.dynamicTypeSize(...DynamicTypeSize.xLarge) }.frame(maxWidth: .infinity, maxHeight: .infinity).background(.ink)
                 }
             }
             .aspectRatio(desk.shape, contentMode: .fit).frame(maxHeight: tall).clipShape(.rect(cornerRadius: 20, style: .continuous))
             if !desk.current.isEmpty, desk.duration > 0 { pins.padding(.horizontal, Metrics.gutter + 8) }
         }
         .frame(maxWidth: Metrics.column)
+    }
+
+    private var lost: some View {
+        VStack(spacing: 10) { Text("เล่นคลิปไม่ได้").font(.app(.small)).foregroundStyle(.white); Button("โหลดใหม่") { Task { await desk.reload() } }.buttonStyle(.line) }.padding(6)
     }
 
     private var pins: some View {

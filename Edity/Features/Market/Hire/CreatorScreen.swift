@@ -41,7 +41,7 @@ struct CreatorScreen: View {
         if !c.platforms.isEmpty { CreatorChannels(creator: c) }
         WorkRecord(creator: c)
         if !d.templates.isEmpty {
-            Card { CardHead("เทมเพลตที่ขาย"); LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 12, alignment: .top)], spacing: 18) { ForEach(d.templates) { TemplateTile(template: $0) } } }
+            Card { CardHead("เทมเพลตที่ขาย"); TileGrid(row: 18) { ForEach(d.templates) { TemplateTile(template: $0) } } }
         }
         ReviewsCard(reviews: d.reviews)
     }
@@ -112,14 +112,13 @@ private struct CreatorPersonCard: View {
     private var numbers: some View {
         VStack(spacing: 0) {
             if let top = creator.platforms.top, top.followers > 0 {
-                HStack(alignment: .firstTextBaseline) {
-                    HStack(spacing: 8) { PlatformMark(top.platform, 18); Text("ผู้ติดตาม \(Labels.platforms[top.platform])") }.font(.app(.small)).foregroundStyle(.ink2)
-                    Spacer(minLength: 8)
+                Beside(alignment: .firstTextBaseline, spacing: 8) {
+                    HStack(spacing: 8) { PlatformMark(top.platform, 18); Text("ผู้ติดตาม \(Labels.platforms[top.platform])") }.font(.app(.small)).foregroundStyle(.ink2).frame(maxWidth: .infinity, alignment: .leading)
                     Text(Fmt.count(top.followers)).font(.app(.title, .semibold)).foregroundStyle(.ink)
                 }
                 if top.avgViews > 0 { Pair("ยอดดูเฉลี่ยต่อคลิป", Fmt.count(top.avgViews)) }
             }
-            HStack { Text("รีวิวจากผู้จ้าง").font(.app(.small)).foregroundStyle(.ink2); Spacer(); Rating(creator.rating, creator.reviewCount) }.padding(.vertical, 9)
+            Beside { Text("รีวิวจากผู้จ้าง").font(.app(.small)).foregroundStyle(.ink2).frame(maxWidth: .infinity, alignment: .leading); Rating(creator.rating, creator.reviewCount) }.padding(.vertical, 9)
         }
         .monospacedDigit().plate()
     }

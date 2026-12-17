@@ -51,7 +51,7 @@ private struct TemplateShop: View {
             .opacity(shelf.waiting ? 0.6 : 1)
         }
     }
-    private func columns(@ViewBuilder _ content: () -> some View) -> some View { LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12, alignment: .top)], spacing: 20, content: content) }
+    private func columns(@ViewBuilder _ content: () -> some View) -> some View { TileGrid(content: content) }
 }
 
 @MainActor @Observable

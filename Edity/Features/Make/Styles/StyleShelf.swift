@@ -58,7 +58,7 @@ struct StylePacksPart: View {
         } skeleton: { columns { ForEach(0..<4, id: \.self) { _ in Bone().aspectRatio(9 / 16, contentMode: .fit).clipShape(.rect(cornerRadius: 18, style: .continuous)) } } }
         if session.signedIn { mine }
     }
-    private func columns(@ViewBuilder _ content: () -> some View) -> some View { LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12, alignment: .top)], spacing: 20, content: content) }
+    private func columns(@ViewBuilder _ content: () -> some View) -> some View { TileGrid(content: content) }
 
     private var mine: some View {
         Card {
@@ -67,10 +67,10 @@ struct StylePacksPart: View {
             if !made.isEmpty {
                 Rows(made) { p in
                     Button { editing = .pack(p) } label: {
-                        HStack(spacing: 14) {
+                        Beside(spacing: 14) {
                             Group { if let s = p.sampleAfter, !s.isEmpty { SampleFace(address: s) } else { Duo(.filter, 24) } }.frame(width: 44, height: 60).background(.n100).clipShape(.rect(cornerRadius: 10, style: .continuous))
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(p.title).font(.app(.body, .medium)).foregroundStyle(.ink).lineLimit(1)
+                                Text(p.title).font(.app(.body, .medium)).foregroundStyle(.ink).lineLimit(2)
                                 Text("\(p.price > 0 ? Fmt.baht(p.price) : "ฟรี") มีคนใช้ \(Fmt.count(p.sales)) คน").font(.app(.small)).monospacedDigit().foregroundStyle(.ink2)
                                 if p.status == "draft" { Tag("ปิดการขายอยู่") }
                             }
@@ -97,14 +97,16 @@ struct SampleFace: View {
 private struct PackTile: View {
     let pack: StylePack
     let open: () -> Void
+    @Environment(\.dynamicTypeSize) private var type
     var body: some View {
+        let big = type.isAccessibilitySize
         Button(action: open) {
             VStack(alignment: .leading, spacing: 3) {
-                PackSamples(pack: pack).aspectRatio(9 / 16, contentMode: .fit).clipShape(.rect(cornerRadius: 18, style: .continuous)).padding(.bottom, 5)
-                Text(pack.title).font(.app(.label, .medium)).foregroundStyle(.ink).lineLimit(1)
-                HStack(spacing: 6) {
-                    Text(pack.authorHandle.isEmpty ? pack.authorName : "@\(pack.authorHandle)").lineLimit(1)
-                    Spacer(minLength: 0)
+                PackSamples(pack: pack).aspectRatio(9 / 16, contentMode: .fit).clipShape(.rect(cornerRadius: 18, style: .continuous)).tileCover(type).padding(.bottom, 5)
+                Text(pack.title).font(.app(.label, .medium)).foregroundStyle(.ink).lineLimit(big ? 3 : 1)
+                Beside(spacing: 6) {
+                    Text(pack.authorHandle.isEmpty ? pack.authorName : "@\(pack.authorHandle)").lineLimit(big ? 2 : 1)
+                    if !big { Spacer(minLength: 0) }
                     Text(pack.owned == true ? "มีแล้ว" : pack.price > 0 ? Fmt.baht(pack.price) : "ฟรี").foregroundStyle(pack.price > 0 && pack.owned != true ? .ink : .ink2).fixedSize()
                 }
                 .font(.app(.small)).monospacedDigit().foregroundStyle(.ink2)

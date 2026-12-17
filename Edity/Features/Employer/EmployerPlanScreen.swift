@@ -58,9 +58,9 @@ struct EmployerPlanScreen: View {
 
     private func figure(_ name: String, _ value: String, _ sub: String?) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Beside(alignment: .firstTextBaseline, spacing: 12) {
                 Text(name).font(.app(.label)).foregroundStyle(.ink2).frame(maxWidth: .infinity, alignment: .leading)
-                Text(value).font(.app(.lead, .semibold)).foregroundStyle(.ink).monospacedDigit().multilineTextAlignment(.trailing)
+                Text(value).font(.app(.lead, .semibold)).foregroundStyle(.ink).monospacedDigit()
             }
             if let sub { Text(sub).font(.app(.small)).foregroundStyle(.ink2) }
         }

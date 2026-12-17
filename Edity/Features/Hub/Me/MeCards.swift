@@ -4,6 +4,7 @@ import SwiftUI
 struct MeHead: View {
     let user: User
     let creator: CreatorProfile?
+    @Environment(\.dynamicTypeSize) private var type
     private var open: Bool { creator?.status == "published" }
     private var plan: String { user.plan == .pro ? "Pro" + ((user.planUntil ?? "").isEmpty ? "" : " ถึง \(Fmt.thai(user.planUntil))") : "แพ็กเกจฟรี" }
 
@@ -13,7 +14,7 @@ struct MeHead: View {
                 Avatar(creator?.name ?? user.name, image: creator?.avatar ?? user.image, size: 64)
                 VStack(alignment: .leading, spacing: 3) {
                     PersonName(creator?.name ?? user.name, verified: creator?.verified ?? false, step: .heading)
-                    Text(creator == nil ? user.email : open ? "ดูแบบที่นายจ้างเห็น" : "ฉบับร่าง ยังไม่มีใครเห็น").font(.app(.small)).foregroundStyle(.n700).lineLimit(1)
+                    Text(creator == nil ? user.email : open ? "ดูแบบที่นายจ้างเห็น" : "ฉบับร่าง ยังไม่มีใครเห็น").font(.app(.small)).foregroundStyle(.n700).lineLimit(type.isAccessibilitySize ? 3 : 1)
                     Text(plan).font(.app(.small)).foregroundStyle(.n700)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

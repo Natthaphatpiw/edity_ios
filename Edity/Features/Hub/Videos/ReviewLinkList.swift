@@ -143,8 +143,8 @@ struct ClipPicker: View {
             Screen(title, closes: true, refresh: { await store.clips.load() }) {
                 Load(store.clips) { page in
                     if page.items.isEmpty { Card { EmptyNote(.video, "ยังไม่มีคลิปในคลัง", "อัปโหลดหรือตัดคลิปก่อน แล้วกลับมาเลือกที่นี่") } }
-                    else { LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 14)], spacing: 20) { ForEach(page.items) { v in ClipTile(video: v) { pick(v) } } } }
-                } skeleton: { LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 14)], spacing: 20) { ForEach(0..<4, id: \.self) { _ in Bone(height: 270, radius: 20) } } }
+                    else { TileGrid(gap: 14) { ForEach(page.items) { v in ClipTile(video: v) { pick(v) } } } }
+                } skeleton: { TileGrid(gap: 14) { ForEach(0..<4, id: \.self) { _ in Bone(height: 270, radius: 20) } } }
             }
         }
         .presentationDragIndicator(.visible).presentationCornerRadius(32)

@@ -80,7 +80,7 @@ private struct OrderHead: View {
                         ForEach(o.path.indices, id: \.self) { i in Capsule().fill(i < at || o.status == .completed ? Color.ink : i == at ? .sky : Color.n300).frame(height: 6) }
                     }
                 }
-                Text(Labels.orderStatus[o.status]).font(.app(.small, .medium)).foregroundStyle(o.status == .disputed ? .bad : .ink).lineLimit(1).fixedSize()
+                Text(Labels.orderStatus[o.status]).font(.app(.small, .medium)).foregroundStyle(o.status == .disputed ? .bad : .ink).lineLimit(type.isAccessibilitySize ? 3 : 1).fixedSize(horizontal: !type.isAccessibilitySize, vertical: true)
                 if o.stage == nil, !type.isAccessibilitySize { Spacer(minLength: 0) }
             }
             .accessibilityElement(children: .ignore)

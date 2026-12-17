@@ -228,7 +228,7 @@ struct Segmented<T: Hashable>: View {
             GridRow {
             ForEach(options[start..<min(start + rows, options.count)], id: \.0) { key, title in
                 Button { Haptic.pick(); withAnimation(.move) { value = key } } label: {
-                    Text(title).font(.app(.body, key == value ? .semibold : .medium)).foregroundStyle(key == value ? .ink : .ink2).lineLimit(big ? 2 : 1).minimumScaleFactor(0.75).multilineTextAlignment(.center).padding(.horizontal, 6)
+                    Text(title).font(.app(.body, key == value ? .semibold : .medium)).foregroundStyle(key == value ? .ink : .ink2).lineLimit(big ? 3 : 1).minimumScaleFactor(0.75).multilineTextAlignment(.center).padding(.horizontal, 6)
                         .frame(maxWidth: .infinity, minHeight: Metrics.touch + 4).contentShape(face)
                         .background { if key == value { face.fill(.white).shadow(color: Color(hex: 0x1e2a3c, 0.14), radius: 3, y: 2).matchedGeometryEffect(id: "knob", in: knob) } }
                 }

@@ -75,7 +75,7 @@ struct Screen<Content: View, Trailing: View, Bottom: View>: View {
     private var bar: some View {
         ZStack {
             VStack(spacing: 0) {
-                Text(title).font(.app(.lead, .semibold)).foregroundStyle(.ink).lineLimit(type >= .xxLarge ? 2 : 1).minimumScaleFactor(0.8).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
+                Text(title).font(.app(.lead, .semibold)).foregroundStyle(.ink).lineLimit(type.isAccessibilitySize ? 4 : type >= .xxLarge ? 2 : 1).minimumScaleFactor(0.8).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
                 if let sub { Text(sub).font(.app(.tiny)).foregroundStyle(.n700) }
             }
             .padding(.horizontal, 64)

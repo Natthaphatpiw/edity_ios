@@ -36,7 +36,7 @@ struct MyTemplatesScreen: View {
 
     @ViewBuilder private func tiles(_ items: [ClipTemplate], owned: Bool, _ empty: String) -> some View {
         if items.isEmpty { none(empty, nil, "ดูเทมเพลต") { Router.shared.go(.templates(category: nil)) } }
-        else { LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12, alignment: .top)], spacing: 18) { ForEach(items) { TemplateTile(template: $0, owned: owned) } } }
+        else { TileGrid(row: 18) { ForEach(items) { TemplateTile(template: $0, owned: owned) } } }
     }
 
     /// one of their own: how it is doing, and the menu to publish, take back or delete it

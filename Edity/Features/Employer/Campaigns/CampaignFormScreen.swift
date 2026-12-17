@@ -200,5 +200,7 @@ private struct StepChips: View {
             }
             .onAppear { reader.scrollTo(step, anchor: .center) }
         }
+        // past this the longest step is wider than a small phone
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 }

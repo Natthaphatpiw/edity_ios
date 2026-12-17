@@ -1,21 +1,40 @@
 import SwiftUI
 
+/// Covers side by side, two on a phone. At the accessibility sizes one to a row, so that a name can be read.
+struct TileGrid<Content: View>: View {
+    var gap: CGFloat = 12
+    var row: CGFloat = 20
+    @ViewBuilder var content: Content
+    @Environment(\.dynamicTypeSize) private var type
+    init(gap: CGFloat = 12, row: CGFloat = 20, @ViewBuilder content: () -> Content) { self.gap = gap; self.row = row; self.content = content() }
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: type.isAccessibilitySize ? 300 : 140), spacing: gap, alignment: .topLeading)], alignment: .leading, spacing: row) { content }
+    }
+}
+
+extension View {
+    /// a tall cover keeps to a part of the row when it has one to itself
+    func tileCover(_ type: DynamicTypeSize) -> some View { frame(maxWidth: type.isAccessibilitySize ? 200 : .infinity, alignment: .leading) }
+}
+
 /// A template's cover with its name, length and price. One frame for every ratio, so a row keeps one edge.
 struct TemplateTile: View {
     let template: ClipTemplate
     var owned = false
+    @Environment(\.dynamicTypeSize) private var type
     var body: some View {
+        let big = type.isAccessibilitySize
         Button { Router.shared.go(.template(template.id)) } label: {
             VStack(alignment: .leading, spacing: 3) {
-                Picture(template.cover).aspectRatio(9 / 16, contentMode: .fit).background(.ink).clipShape(.rect(cornerRadius: 18, style: .continuous)).padding(.bottom, 5)
-                Text(template.title).font(.app(.label, .medium)).foregroundStyle(.ink).lineLimit(1)
-                HStack(spacing: 6) {
-                    Text("\(Int(template.slotCount)) ช่อง \(Int(template.duration.rounded())) วินาที").lineLimit(1)
-                    Spacer(minLength: 0)
-                    Text(price).foregroundStyle(template.price > 0 ? .ink : .ink2).fixedSize()
+                Picture(template.cover).aspectRatio(9 / 16, contentMode: .fit).background(.ink).clipShape(.rect(cornerRadius: 18, style: .continuous)).tileCover(type).padding(.bottom, 5)
+                Text(template.title).font(.app(.label, .medium)).foregroundStyle(.ink).lineLimit(big ? 3 : 1)
+                Beside(spacing: 6) {
+                    Text("\(Int(template.slotCount)) ช่อง \(Int(template.duration.rounded())) วินาที").lineLimit(big ? 2 : 1)
+                    if !big { Spacer(minLength: 0) }
+                    Text(price).foregroundStyle(template.price > 0 ? .ink : .ink2).fixedSize(horizontal: !big, vertical: true)
                 }
                 .font(.app(.small)).monospacedDigit().foregroundStyle(.ink2)
-                if template.source == .community { HStack(spacing: 6) { Text("@\(template.author.handle)").font(.app(.tiny)).foregroundStyle(.ink2).lineLimit(1); SampleTag() } }
+                if template.source == .community { Beside(spacing: 6) { Text("@\(template.author.handle)").font(.app(.tiny)).foregroundStyle(.ink2).lineLimit(big ? 2 : 1); SampleTag() } }
             }
             .multilineTextAlignment(.leading)
         }
@@ -27,13 +46,14 @@ struct TemplateTile: View {
 /// One job post in a list inside a card.
 struct JobRow: View {
     let job: JobPost
+    @Environment(\.dynamicTypeSize) private var type
     var body: some View {
         Button { Router.shared.go(.job(job.id)) } label: {
             Beside(alignment: .top, spacing: 14) {
                 Avatar(job.brandName)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(job.title).font(.app(.body, .medium)).foregroundStyle(.ink).lineLimit(2)
-                    Text("\(job.brandName) ส่งงาน \(Fmt.thai(job.due))").font(.app(.small)).foregroundStyle(.ink2).lineLimit(1)
+                    Text(job.title).font(.app(.body, .medium)).foregroundStyle(.ink).lineLimit(type.isAccessibilitySize ? 4 : 2)
+                    Text("\(job.brandName) ส่งงาน \(Fmt.thai(job.due))").font(.app(.small)).foregroundStyle(.ink2).lineLimit(type.isAccessibilitySize ? 4 : 1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Text(Fmt.baht(job.budgetMax)).oneLine().font(.app(.lead, .semibold)).monospacedDigit().foregroundStyle(.ink)
