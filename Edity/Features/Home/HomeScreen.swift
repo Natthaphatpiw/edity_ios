@@ -9,6 +9,7 @@ struct HomeScreen: View {
     @State private var next: PlannerItem?
     @State private var scrolled = false
     @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.horizontalSizeClass) private var width
     private var router: Router { .shared }
 
     var body: some View {
@@ -51,32 +52,36 @@ struct HomeScreen: View {
 
     // MARK: hero
 
-    private var big: Bool { type.isAccessibilitySize }
+    /// with large type the words need the whole width of a phone, so น้อง Edity steps aside
+    private var big: Bool { type.isAccessibilitySize || type >= .xxLarge && width != .regular }
 
     private var hero: some View {
-        (big ? AnyLayout(VStackLayout(alignment: .leading, spacing: 18)) : AnyLayout(ZStackLayout(alignment: .bottom))) {
+        VStack(spacing: 18) {
             HStack(alignment: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("วันนี้ตัดคลิป\nอะไรดี").font(.app(.hero, .semibold)).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
                     if let next {
                         Button { router.go(to: .me, .planner) } label: {
                             HStack(alignment: .firstTextBaseline, spacing: 6) { Text("\(when(next)) \(next.title)").lineLimit(2).multilineTextAlignment(.leading); Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)) }
-                                .font(.app(.small, .medium)).foregroundStyle(.n700).frame(minHeight: 32).contentShape(.rect)
+                                .font(.app(.small, .medium)).foregroundStyle(.n700).frame(minHeight: Metrics.touch).contentShape(.rect)
                         }
                         .buttonStyle(.plain)
                     } else { Text("ใส่คลิปแล้วให้ Edity ตัด\nหรือเลือกเครื่องมือด้านล่าง").font(.app(.small)).foregroundStyle(.n700) }
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.leading, 8).padding(.top, big ? 12 : 26).frame(maxWidth: .infinity, alignment: .leading)
-                // with large type the words need the whole width, so น้อง Edity steps aside
-                if !big { Image(.star).resizable().scaledToFit().frame(width: 176).padding(.top, 6).accessibilityHidden(true) }
+                if !big { Color.clear.frame(width: 160, height: 1) }
             }
-            .frame(height: big ? nil : 262, alignment: .top)
-            HStack(spacing: 10) {
+            // the words may grow; the tiles are always under them
+            .frame(minHeight: big ? nil : 152, alignment: .top)
+            // side by side there is no room left for a whole word at the largest sizes
+            (type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))) {
                 BigTile(.scissors, "ตัดคลิป", "เริ่มใหม่") { router.openStudio(.init()) }
                 BigTile(.briefcase, "หางาน", "จากแบรนด์") { router.workSide = .take; router.go(to: .work) }
             }
         }
+        // her feet stand behind the tiles
+        .background(alignment: .topTrailing) { if !big { Image(.star).resizable().scaledToFit().frame(width: 176).padding(.top, 6).accessibilityHidden(true) } }
     }
 
     private func when(_ i: PlannerItem) -> String {

@@ -10,7 +10,7 @@ final class FrameRenderer {
     let pool: TexturePool
     let frames: FrameTextures
     /// text, stickers, cut-outs and torn paper, drawn once and used until they change
-    let drawn = Keep<MTLTexture>(bytes: 120 << 20)
+    let drawn = Keep<MTLTexture>(bytes: PictureRoom.here.drawn)
     let texts = Keep<TextLayout>(bytes: 4 << 20)
 
     // the frame being drawn
@@ -32,6 +32,7 @@ final class FrameRenderer {
         guard w > 1, h > 1, let canvas = pool.take(w, h) else { return nil }
         (W, H, t, self.buffer, self.canvas) = (Double(w), Double(h), time, buffer, canvas)
         k = min(W, H) / 1080
+        drawn.next()
         boxes = []
         held = []
         open = Painter(kit, buffer, canvas, clear: p.background == "blur" ? .black : InkColour(p.background) ?? .black)

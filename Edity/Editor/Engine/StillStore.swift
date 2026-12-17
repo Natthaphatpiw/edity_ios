@@ -2,18 +2,37 @@ import CoreGraphics
 import Foundation
 import ImageIO
 import Metal
+import UIKit
 
 /// Pictures of a project as textures: read at the size they are shown, turned the right way up, kept while they are used.
 final class StillStore: @unchecked Sendable {
     private let kit: RenderKit
-    private let kept = Keep<PictureSource>(bytes: 220 << 20)
+    private let kept = Keep<PictureSource>(bytes: PictureRoom.here.stills)
     private let lock = NSLock()
     /// the longest side a picture is read at
     var side: Int
     /// where an asset's bytes are: a file on the phone, or inside its address
     var find: (MediaAsset) -> Data?
 
-    init(_ kit: RenderKit, side: Int = 2560, find: @escaping (MediaAsset) -> Data?) { (self.kit, self.side, self.find) = (kit, side, find) }
+    private var warning: (any NSObjectProtocol)?
+
+    init(_ kit: RenderKit, side: Int = 2560, find: @escaping (MediaAsset) -> Data?) {
+        (self.kit, self.side, self.find) = (kit, side, find)
+        // the phone runs out of memory: pictures can be read again, a closed app loses the export
+        warning = NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: nil) { [weak self] _ in
+            // a picture may just be being read, and the screen must not wait for it
+            DispatchQueue.global(qos: .utility).async { self?.forget() }
+        }
+    }
+
+    deinit { if let warning { NotificationCenter.default.removeObserver(warning) } }
+
+    /// a new frame begins
+    func next() {
+        lock.lock()
+        kept.next()
+        lock.unlock()
+    }
 
     func picture(_ a: MediaAsset) -> PictureSource? {
         var h = Hasher()

@@ -121,26 +121,30 @@ final class TexturePool {
 
 /// Keeps what was used last, up to a size.
 final class Keep<Value> {
-    private var items: [Int: (value: Value, bytes: Int, used: Int)] = [:]
-    private var total = 0, clock = 0
+    private var items: [Int: (value: Value, bytes: Int, used: Int, frame: Int)] = [:]
+    private var total = 0, clock = 0, frame = 0
     private let limit: Int
 
     init(bytes: Int) { limit = bytes }
+
+    /// A new frame begins. What this one and the one before it showed stays whatever it weighs, or it would be read anew for every frame.
+    func next() { frame += 1 }
 
     subscript(key: Int) -> Value? {
         guard let hit = items[key] else { return nil }
         clock += 1
         items[key]!.used = clock
+        items[key]!.frame = frame
         return hit.value
     }
 
     func set(_ key: Int, _ value: Value, bytes: Int) {
         clock += 1
         if let old = items[key] { total -= old.bytes }
-        items[key] = (value, bytes, clock)
+        items[key] = (value, bytes, clock, frame)
         total += bytes
         guard total > limit, items.count > 1 else { return }
-        for (k, v) in items.sorted(by: { $0.value.used < $1.value.used }) where total > limit * 3 / 4 && k != key {
+        for (k, v) in items.sorted(by: { $0.value.used < $1.value.used }) where total > limit * 3 / 4 && k != key && v.frame < frame - 1 {
             total -= v.bytes
             items[k] = nil
         }

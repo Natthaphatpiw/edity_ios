@@ -5,29 +5,37 @@ struct WelcomeScreen: View {
     let done: () -> Void
     @State private var ai = AI.shared
     @State private var bob = false
+    @State private var sheetHeight = 0.0
     @Environment(\.accessibilityReduceMotion) private var still
-    @Environment(\.verticalSizeClass) private var height
 
     var body: some View {
-        let low = height == .compact
-        ZStack(alignment: .bottom) {
-            LinearGradient(colors: [.sky, .sky2, Color(hex: 0xe9f2fd)], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
-            Hills().ignoresSafeArea()
-            VStack(spacing: 0) {
-                if !low { Image(.wordmark).resizable().scaledToFit().frame(height: 34).padding(.top, 24).accessibilityLabel("Edity") }
-                Spacer(minLength: 0)
-                Image(.star).resizable().scaledToFit().frame(maxWidth: 310).offset(y: bob ? -5 : 5).padding(.bottom, low ? -90 : -34).accessibilityHidden(true)
-                sheet
+        GeometryReader { g in
+            // the words and the two ways in come first; น้อง Edity gets the height they leave, and steps aside when that is too little
+            let left = g.size.height - sheetHeight, wordmark = left > 150
+            ZStack(alignment: .bottom) {
+                LinearGradient(colors: [.sky, .sky2, Color(hex: 0xe9f2fd)], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+                Hills().ignoresSafeArea()
+                VStack(spacing: 0) {
+                    if wordmark { Image(.wordmark).resizable().scaledToFit().frame(height: left > 240 ? 34 : 28).padding(.top, left > 240 ? 24 : 12).accessibilityLabel("Edity") }
+                    Spacer(minLength: 10)
+                    // her feet stand behind the sheet
+                    if left > 90 { Image(.star).resizable().scaledToFit().frame(maxWidth: 310).offset(y: bob ? -5 : 5).padding(.bottom, -34).accessibilityHidden(true) }
+                    // rises to just under the clock and scrolls from there: with the largest letters it is taller than the phone
+                    ScrollView { words.onGeometryChange(for: Double.self) { $0.size.height } action: { sheetHeight = $0 } }
+                        .scrollBounceBehavior(.basedOnSize).scrollIndicators(.hidden)
+                        .frame(height: min(max(sheetHeight, 1), g.size.height - 12))
+                        .background { UnevenRoundedRectangle(topLeadingRadius: 40, topTrailingRadius: 40, style: .continuous).fill(.white).ignoresSafeArea(edges: .bottom) }
+                }
             }
         }
         .task { await ai.load() }
         .onAppear { if !still { withAnimation(.easeInOut(duration: 2.2).repeatForever()) { bob = true } } }
     }
 
-    private var sheet: some View {
+    private var words: some View {
         VStack(spacing: 12) {
-            Text("มีคลิปที่ชอบ\nให้ Edity ตัดตามได้เลย").font(.app(.hero, .semibold)).foregroundStyle(.ink)
-            Text("ได้คลิปพร้อมโพสต์ แล้วแก้ต่อได้ทุกชิ้น").font(.app(.body)).foregroundStyle(.ink2).padding(.bottom, 12)
+            Text("มีคลิปที่ชอบ\nให้ Edity ตัดตามได้เลย").font(.app(.hero, .semibold)).foregroundStyle(.ink).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+            Text("ได้คลิปพร้อมโพสต์ แล้วแก้ต่อได้ทุกชิ้น").font(.app(.body)).foregroundStyle(.ink2).fixedSize(horizontal: false, vertical: true).padding(.bottom, 12)
             Button("เข้าสู่ระบบหรือสมัคร") { done(); Task { try? await Task.sleep(for: .milliseconds(320)); Router.shared.signIn() } }.buttonStyle(.inkLarge)
             Button("ลองดูก่อน", action: done).buttonStyle(.lineLarge)
             Text(ai.bonus.map { "สมัครใหม่ได้ \($0) เครดิตฟรี" } ?? "เริ่มใช้ได้ฟรี").font(.app(.small)).foregroundStyle(.ink2).padding(.top, 6)
@@ -35,7 +43,6 @@ struct WelcomeScreen: View {
         .multilineTextAlignment(.center)
         .environment(\.inCard, true)
         .frame(maxWidth: 480).padding(.horizontal, 24).padding(.top, 32).padding(.bottom, 12).frame(maxWidth: .infinity)
-        .background { UnevenRoundedRectangle(topLeadingRadius: 40, topTrailingRadius: 40, style: .continuous).fill(.white).ignoresSafeArea(edges: .bottom) }
     }
 }
 

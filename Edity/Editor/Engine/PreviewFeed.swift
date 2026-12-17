@@ -23,6 +23,7 @@ final class PreviewFeed: FrameSources {
     /// Points every clip around `t` at its moment. True when all that show now have their frame.
     func aim(_ p: Project, at t: Double, playing: Bool, frame: CGSize) -> Bool {
         turn += 1
+        stills.next()
         var all = true
         let hidden = Set(p.tracks.filter(\.hidden).map(\.id))
         for c in p.clips where c.isVideo && !hidden.contains(c.trackId) && c.end > t && c.start <= t + (playing ? 1.2 : 0) {

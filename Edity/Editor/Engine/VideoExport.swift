@@ -28,6 +28,18 @@ enum VideoExport {
         return (pictureRate(size, fps: fps, q) + sound) * p.length / 8
     }
 
+    /// The phone cannot hold the file. While it is closed the writer keeps a second copy of it; a phone that does not say what is free is believed.
+    static func isTooBig(_ bytes: Double, free: Int64?) -> Bool { free.map { $0 > 0 && Double($0) < bytes * 2 + 30_000_000 } ?? false }
+
+    /// what the system would clear for something the person asked for
+    static func freeSpace(at folder: URL = FileManager.default.temporaryDirectory) -> Int64? {
+        let v = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey])
+        if let n = v?.volumeAvailableCapacityForImportantUsage, n > 0 { return n }
+        return v?.volumeAvailableCapacity.map(Int64.init)
+    }
+
+    private static let full = "พื้นที่ในเครื่องไม่พอสำหรับไฟล์นี้ ลบไฟล์ที่ไม่ใช้แล้วลองใหม่ หรือเลือก 720p"
+
     /// `size` nil means 1080p for the project's shape. `progress` runs from 0 to 1 on the main actor. Cancel the task to stop; no file is left then.
     static func run(project: Project, size: CGSize? = nil, fps: Int = 30, quality: Quality = .high, limit: Double? = nil, watermark: String? = nil,
                     progress: (@MainActor @Sendable (Double) -> Void)? = nil) async throws -> URL {
@@ -36,6 +48,8 @@ enum VideoExport {
         let length = min(project.length, limit ?? .infinity)
         guard length > 0.01 else { throw APIError(status: 0, message: "ไทม์ไลน์ว่าง ยังไม่มีอะไรให้ส่งออก") }
         guard let kit = RenderKit.shared, let renderer = FrameRenderer(kit) else { throw APIError(status: 0, message: "เครื่องนี้ส่งออกวิดีโอไม่ได้") }
+        // said before minutes of work, not after them
+        if isTooBig(bytes(project, size: size, fps: fps, quality), free: freeSpace()) { throw APIError(status: 0, message: full) }
         for a in project.assets { _ = await AssetFiles.fetch(a) }
 
         var sounds: [String: SoundFile] = [:]
@@ -61,6 +75,7 @@ enum VideoExport {
             try? FileManager.default.removeItem(at: to)
             if error is CancellationError { throw error }
             if let e = error as? APIError { throw e }
+            if (error as NSError).code == AVError.Code.diskFull.rawValue { throw APIError(status: 0, message: full) }
             throw APIError(status: 0, message: interrupted.contains((error as NSError).code) ? "การส่งออกหยุดลงเพราะออกจากแอป เปิดแอปค้างไว้แล้วลองอีกครั้ง" : "สร้างไฟล์วิดีโอไม่สำเร็จ ลองอีกครั้ง หรือเลือก 720p")
         }
     }

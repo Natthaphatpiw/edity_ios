@@ -86,5 +86,6 @@ final class ExportFeed: FrameSources {
     func close(before t: Double, _ p: Project) {
         for id in runs.keys where (p.clip(id)?.end ?? 0) <= t { runs[id] = nil }
         textures.flush()
+        stills.next()
     }
 }
