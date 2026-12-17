@@ -19,7 +19,7 @@ struct TabBar: View {
                     }
                     .padding(.horizontal, on ? 18 : 0).frame(minWidth: 52).frame(height: 52)
                     .background { if on { Capsule().fill(.ink).matchedGeometryEffect(id: "pill", in: pill) } else { Circle().fill(.white).shadow(color: Color(hex: 0x1e2a3c, 0.08), radius: 2.5, y: 1) } }
-                    .overlay(alignment: .topTrailing) { if p == .chats, waiting.orders > 0 { Count(waiting.orders).offset(x: 4, y: -4) } }
+                    .overlay(alignment: .topTrailing) { if p == .chats, waiting.orders > 0 { Count(waiting.orders, onIcon: true).offset(x: 4, y: -4) } }
                     .contentShape(.capsule)
                 }
                 .buttonStyle(Press())
@@ -40,7 +40,10 @@ struct TabBar: View {
 /// a red waiting count
 struct Count: View {
     let n: Int
-    @ScaledMetric(relativeTo: .caption) private var size: CGFloat = 12
-    init(_ n: Int) { self.n = n }
-    var body: some View { Text(n > 9 ? "9+" : "\(n)").font(.fixed(min(size, 20), .semibold)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 5).frame(minWidth: min(size, 20) + 8, minHeight: min(size, 20) + 8).background(.alert, in: .capsule).overlay(Capsule().strokeBorder(.white, lineWidth: 2).padding(-2)).accessibilityHidden(true) }
+    /// on a picture that keeps its size the number stops early, or it would cover what it counts
+    let onIcon: Bool
+    @ScaledMetric(relativeTo: .caption) private var grown: CGFloat = 12
+    private var size: CGFloat { min(grown, onIcon ? 13 : 20) }
+    init(_ n: Int, onIcon: Bool = false) { self.n = n; self.onIcon = onIcon }
+    var body: some View { Text(n > 9 ? "9+" : "\(n)").font(.fixed(size, .semibold)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 5).frame(minWidth: size + 8, minHeight: size + 8).background(.alert, in: .capsule).overlay(Capsule().strokeBorder(.white, lineWidth: 2).padding(-2)).accessibilityHidden(true) }
 }

@@ -53,7 +53,7 @@ struct AccountPills: View {
         HStack(spacing: 8) {
             if let u = session.user {
                 Button { Router.shared.go(.credits) } label: { Text(type.isAccessibilitySize && creditLabel(u).hasSuffix("เครดิต") ? Fmt.number(u.credits) : creditLabel(u)).font(.app(.small, .medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(.ink).padding(.horizontal, 18).frame(minHeight: 48).background(.white.opacity(0.72), in: .capsule).overlay(Capsule().strokeBorder(.white, lineWidth: 1)) }.buttonStyle(Press()).accessibilityLabel(creditLabel(u))
-                Button { Router.shared.sheet = .waiting } label: { Duo(.bell, 22).frame(width: 48, height: 48).background(.white, in: .circle).lift().overlay(alignment: .topTrailing) { if waiting.total > 0 { Count(waiting.total).offset(x: 3, y: -3) } } }
+                Button { Router.shared.sheet = .waiting } label: { Duo(.bell, 22).frame(width: 48, height: 48).background(.white, in: .circle).lift().overlay(alignment: .topTrailing) { if waiting.total > 0 { Count(waiting.total, onIcon: true).offset(x: 3, y: -3) } } }
                     .buttonStyle(Press()).accessibilityLabel(waiting.total > 0 ? "การแจ้งเตือน มี \(waiting.total) เรื่องรอคุณ" : "การแจ้งเตือน")
             } else if session.ready {
                 Button("เข้าสู่ระบบ") { Router.shared.signIn() }.buttonStyle(.line)
