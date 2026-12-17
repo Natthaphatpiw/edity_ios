@@ -189,21 +189,28 @@ struct Tag: View {
 /// every seeded item says so
 struct SampleTag: View { var body: some View { Tag("ตัวอย่าง") } }
 
-/// name left, value right: prices, a summary
+/// name left, value right: prices, a summary. At the accessibility text sizes the value goes under its name
 struct Pair: View {
     let name: String
     let value: String
     var strong = false
+    @Environment(\.dynamicTypeSize) private var type
     init(_ name: String, _ value: String, strong: Bool = false) { self.name = name; self.value = value; self.strong = strong }
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 16) {
+        let big = type.isAccessibilitySize
+        let row = big ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 16))
+        row {
             Text(name).font(.app(strong ? .body : .label, strong ? .medium : .regular)).foregroundStyle(strong ? .ink : .ink2)
-            Spacer(minLength: 0)
-            Text(value).font(.app(strong ? .heading : .label, strong ? .semibold : .medium)).monospacedDigit().foregroundStyle(.ink).multilineTextAlignment(.trailing).lineLimit(value.contains(" ") ? nil : 1).minimumScaleFactor(0.6).layoutPriority(value.hasPrefix("฿") ? 1 : 0)
+            if !big { Spacer(minLength: 0) }
+            Text(value).font(.app(strong ? .heading : .label, strong ? .semibold : .medium)).monospacedDigit().foregroundStyle(.ink)
+                .multilineTextAlignment(big ? .leading : .trailing).lineLimit(isFigure ? 1 : nil).minimumScaleFactor(isFigure ? 0.6 : 1).layoutPriority(value.hasPrefix("฿") ? 1 : 0)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 5)
         .accessibilityElement(children: .combine)
     }
+    /// an amount stays on one line and shrinks; words wrap, since Thai has no spaces to tell the two apart by
+    private var isFigure: Bool { !value.contains(" ") && value.contains(where: \.isNumber) }
 }
 
 /// A tinted slip: a tip, a remembered habit, what went wrong.
