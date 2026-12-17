@@ -24,7 +24,7 @@ struct WelcomeScreen: View {
                     ScrollView { words.onGeometryChange(for: Double.self) { $0.size.height } action: { sheetHeight = $0 } }
                         .scrollBounceBehavior(.basedOnSize).scrollIndicators(.hidden)
                         .frame(height: min(max(sheetHeight, 1), g.size.height - 12))
-                        .background { UnevenRoundedRectangle(topLeadingRadius: 40, topTrailingRadius: 40, style: .continuous).fill(.white).ignoresSafeArea(edges: .bottom) }
+                        .background { UnevenRoundedRectangle(topLeadingRadius: 40, topTrailingRadius: 40, style: .continuous).fill(.white).ignoresSafeArea(edges: [.bottom, .horizontal]) }
                 }
             }
         }

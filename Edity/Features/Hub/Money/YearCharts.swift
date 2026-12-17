@@ -23,13 +23,13 @@ struct MonthsCard: View {
             VStack(spacing: 0) {
                 ForEach(months, id: \.month) { m in
                     if m.month != months.first?.month { Hairline() }
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Beside(alignment: .firstTextBaseline, spacing: 12) {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(Books.monthName(m.month)).font(.app(.body, .medium)).foregroundStyle(.ink)
                             FactLine(m.wht > 0 ? "ก่อนหัก \(Fmt.baht(m.gross))" : nil, m.wht > 0 ? "ถูกหัก \(Fmt.baht(m.wht))" : nil)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        Text(Fmt.baht(m.net)).font(.app(.lead, .semibold)).monospacedDigit().foregroundStyle(.ink)
+                        Text(Fmt.baht(m.net)).oneLine().font(.app(.lead, .semibold)).monospacedDigit().foregroundStyle(.ink)
                     }
                     .padding(.vertical, 10).accessibilityElement(children: .combine)
                 }
@@ -61,7 +61,7 @@ struct ClientsCard: View {
                 ForEach(clients, id: \.brand) { b in
                     if b.brand != clients.first?.brand { Hairline() }
                     VStack(alignment: .leading, spacing: 1) {
-                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Beside(alignment: .firstTextBaseline, spacing: 12) {
                             Text(name(b)).font(.app(.body, .medium)).foregroundStyle(.ink).frame(maxWidth: .infinity, alignment: .leading)
                             Text("จ่ายแล้ว \(Fmt.baht(b.paid))").font(.app(.label, .semibold)).monospacedDigit().foregroundStyle(.ink)
                         }

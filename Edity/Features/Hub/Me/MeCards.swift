@@ -53,7 +53,7 @@ struct MeMoney: View {
                 .buttonStyle(Press()).accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityHint("เปิดการเงินและภาษี")
                 Rectangle().fill(.sky2.opacity(0.6)).frame(height: 1)
             }
-            HStack(spacing: 12) {
+            Beside(spacing: 12) {
                 Button { Router.shared.go(.credits) } label: {
                     VStack(alignment: .leading, spacing: 0) { Text("เครดิต AI").font(.app(.small)).foregroundStyle(.n700); Text(creditLabel(user)).font(.app(month ? .lead : .title, .semibold)).monospacedDigit().foregroundStyle(.ink) }
                         .frame(maxWidth: .infinity, minHeight: Metrics.touch, alignment: .leading).contentShape(.rect)

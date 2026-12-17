@@ -30,7 +30,7 @@ struct EditorDock: View {
                             }
                             .foregroundStyle(on ? .white : .ink).padding(.horizontal, 6).frame(minWidth: 68, minHeight: 56).background(on ? Color.ink : .clear, in: .rect(cornerRadius: 22, style: .continuous)).contentShape(.rect)
                         }
-                        .buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : []).id(t.id)
+                        .buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : []).accessibilityShowsLargeContentViewer { Duo(t.icon, 60); Text(t.label) }.id(t.id)
                     }
                 }
                 .padding(6)

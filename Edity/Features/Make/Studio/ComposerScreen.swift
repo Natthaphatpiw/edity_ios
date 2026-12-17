@@ -12,13 +12,17 @@ struct Composer: View {
     @State private var scrolled = false
     @State private var replacing = false
     @FocusState private var typing: Bool
+    /// the keyboard covers the tab bar. With keys of its own (an iPad's cover, a Mac) the bar stays, and the button above it too
+    @State private var keyboard = false
+    /// a phone on its side: the star is smaller and the button scrolls with the page, or the two would leave no room for the choices
+    @State private var short = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         ScrollViewReader { to in
             ScrollView {
                 VStack(spacing: 0) {
-                    MascotTop(words: greeting)
+                    MascotTop(words: greeting, size: short ? 104 : 158)
                     sheet
                 }
                 .frame(maxWidth: .infinity)
@@ -32,7 +36,9 @@ struct Composer: View {
                 .frame(maxWidth: Metrics.column).padding(.horizontal, Metrics.gutter).padding(.vertical, 6).frame(maxWidth: .infinity)
                 .background { TopFade(on: scrolled, tall: true) }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { bar }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if short { if !inCover, !keyboard { Color.clear.frame(height: Metrics.tabBar) } } else { bar } }
+        .onGeometryChange(for: Bool.self) { $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom < 500 } action: { short = $0 }
+        .followsKeyboard($keyboard)
         .background { SkyTop(tall: true) }
         .toolbarVisibility(.hidden, for: .navigationBar)
         .navigationTitle("น้อง Edity")
@@ -57,6 +63,7 @@ struct Composer: View {
             ExtrasPart()
             MemoryPart()
             VStack(spacing: 10) {
+                if short { go }
                 Button("ตัดต่อเองใน Editor") { desk.byHand() }.buttonStyle(.lineLarge)
                 if let status { Text(status).font(.app(.small)).foregroundStyle(.ink2).multilineTextAlignment(.center).frame(maxWidth: .infinity) }
             }
@@ -65,7 +72,7 @@ struct Composer: View {
         .padding(.horizontal, Metrics.gutter).padding(.top, 22).padding(.bottom, 28)
         .frame(maxWidth: .infinity)
         .environment(\.inCard, true)
-        .background { UnevenRoundedRectangle(topLeadingRadius: 34, topTrailingRadius: 34, style: .continuous).fill(.white).padding(.bottom, -900) }
+        .background { SheetGround() }
     }
 
     private var status: String? {
@@ -77,21 +84,22 @@ struct Composer: View {
 
     // MARK: the one button
 
+    private var go: some View {
+        Button {
+            typing = false
+            guard desk.ready() else { return }
+            if cut.busy { replacing = true } else { begin() }
+        } label: {
+            PillWords(desk.order.missing == .reference ? "เลือกคลิปต้นแบบ" : desk.order.missing == .clips ? "เลือกคลิปของคุณ" : desk.order.follows ? "ตัดตามคลิปต้นแบบ" : "ให้ Edity ตัดให้", note: CutCost(order: desk.order).label)
+        }
+        .buttonStyle(.inkLarge)
+    }
+
     private var bar: some View {
         VStack(spacing: 0) {
-            Button {
-                typing = false
-                guard desk.ready() else { return }
-                if cut.busy { replacing = true } else { begin() }
-            } label: {
-                HStack(spacing: 10) {
-                    Text(desk.order.missing == .reference ? "เลือกคลิปต้นแบบ" : desk.order.missing == .clips ? "เลือกคลิปของคุณ" : desk.order.follows ? "ตัดตามคลิปต้นแบบ" : "ให้ Edity ตัดให้")
-                    if let note = CutCost(order: desk.order).label { Spacer(minLength: 8); PillNote(note) }
-                }
-            }
-            .buttonStyle(.inkLarge)
-            .frame(maxWidth: Metrics.column).padding(.horizontal, Metrics.gutter).padding(.top, 16).padding(.bottom, 8)
-            if !inCover, !typing { Color.clear.frame(height: Metrics.tabBar) }
+            go
+                .frame(maxWidth: Metrics.column).padding(.horizontal, Metrics.gutter).padding(.top, 16).padding(.bottom, 8)
+            if !inCover, !keyboard { Color.clear.frame(height: Metrics.tabBar) }
         }
         .frame(maxWidth: .infinity)
         .background { LinearGradient(stops: [.init(color: .white.opacity(0), location: 0), .init(color: .white, location: 0.18), .init(color: .white, location: 1)], startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
@@ -118,7 +126,8 @@ struct MascotTop: View {
             Spacer(minLength: 0)
             Image(.star).resizable().scaledToFit().frame(width: size).padding(.bottom, -size * 0.17).accessibilityHidden(true)
         }
-        .frame(maxWidth: Metrics.column, minHeight: size * 0.86, alignment: .top)
+        // on a wide screen the two stay together, or the words would hang in the air
+        .frame(maxWidth: 440, minHeight: size * 0.86, alignment: .top)
         .padding(.horizontal, Metrics.gutter).padding(.top, 2)
     }
 }

@@ -24,7 +24,7 @@ struct Lemon8Sheet: View {
                 if !job.busy {
                     if let made { Button("บันทึกคลิป 3:4 ลงเครื่อง") { save(made) }.buttonStyle(.inkLarge) }
                     else if words != nil { Button("ทำคลิปต่อ", action: make).buttonStyle(.inkLarge) }
-                    else { Button(action: make) { HStack { Text("ทำเวอร์ชัน Lemon8"); Spacer(minLength: 8); PillNote("ใช้ \(Self.credits) เครดิต") } }.buttonStyle(.inkLarge) }
+                    else { Button(action: make) { PillWords("ทำเวอร์ชัน Lemon8", note: "ใช้ \(Self.credits) เครดิต") }.buttonStyle(.inkLarge) }
                 }
             }
             .shares($sharing)

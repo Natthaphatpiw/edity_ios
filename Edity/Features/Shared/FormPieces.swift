@@ -60,7 +60,7 @@ struct FieldFace: View {
             Text(text.isEmpty ? empty : text).foregroundStyle(text.isEmpty ? .muted : .ink).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: symbol).font(.system(size: 13, weight: .semibold)).foregroundStyle(.muted)
         }
-        .fieldBox().contentShape(.rect)
+        .fieldBox(face: true).contentShape(.rect)
     }
 }
 

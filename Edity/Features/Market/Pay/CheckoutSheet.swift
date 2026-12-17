@@ -78,7 +78,7 @@ private struct PaidNote: View {
             IconTile(.receipt)
             VStack(alignment: .leading, spacing: 2) {
                 Text(payment.label).font(.app(.body, .medium))
-                Text(Fmt.baht(payment.amountThb)).font(.app(.heading, .semibold)).monospacedDigit()
+                Text(Fmt.baht(payment.amountThb)).oneLine().font(.app(.heading, .semibold)).monospacedDigit()
                 if payment.creditsGrant > 0 { Text("ได้ \(Fmt.number(payment.creditsGrant)) เครดิต" + (user.map { " ตอนนี้มี \(Fmt.number(max(0, $0.credits))) เครดิต" } ?? "")).font(.app(.small)).foregroundStyle(.ink2) }
             }
             .foregroundStyle(.ink).frame(maxWidth: .infinity, alignment: .leading)
@@ -94,7 +94,7 @@ private struct TestPay: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(Fmt.baht(payment.amountThb)).font(.app(.title, .semibold)).monospacedDigit().foregroundStyle(.ink)
+                Text(Fmt.baht(payment.amountThb)).oneLine().font(.app(.title, .semibold)).monospacedDigit().foregroundStyle(.ink)
                 Note("โหมดทดสอบ ไม่มีการเก็บเงินจริง", .warn)
             }
             if let t = pay.trouble { Note(t, .bad) }

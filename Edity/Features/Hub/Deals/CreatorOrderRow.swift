@@ -37,7 +37,7 @@ struct CreatorOrderRow: View {
     var body: some View {
         let next = o.creatorNext
         Button { Router.shared.go(.order(o.id)) } label: {
-            HStack(alignment: .top, spacing: 12) {
+            Beside(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(o.title).font(.app(.body, .medium)).foregroundStyle(.ink)
                     Text(o.buyerName).font(.app(.small)).foregroundStyle(.ink2)
@@ -45,7 +45,7 @@ struct CreatorOrderRow: View {
                     Tag(Labels.orderStatus[o.status], next.mine ? .sky : o.status == .completed ? .good : .plain)
                 }
                 .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .trailing, spacing: 0) { Text(Fmt.baht(o.creatorNet)).font(.app(.lead, .semibold)).monospacedDigit().foregroundStyle(.ink); Text("คุณได้รับ").font(.app(.small)).foregroundStyle(.ink2) }
+                EndColumn(spacing: 0) { Text(Fmt.baht(o.creatorNet)).oneLine().font(.app(.lead, .semibold)).monospacedDigit().foregroundStyle(.ink); Text("คุณได้รับ").font(.app(.small)).foregroundStyle(.ink2) }
             }
             .padding(.vertical, 12).contentShape(.rect)
         }

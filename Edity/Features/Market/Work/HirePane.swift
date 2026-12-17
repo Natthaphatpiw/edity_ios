@@ -37,6 +37,7 @@ struct HirePane: View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 18) { sides; Spacer(minLength: 0); filter }
             VStack(alignment: .leading, spacing: 6) { HStack(spacing: 18) { sides }; filter }.frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 0) { sides; filter }.frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 2)
     }
@@ -61,7 +62,7 @@ struct HirePane: View {
         } label: {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(title).font(.app(.heading, .semibold)).foregroundStyle(on ? .ink : .muted).lineLimit(1).fixedSize()
-                if on, let n = board.list.value?.total { Text("\(n)").font(.app(.small)).monospacedDigit().foregroundStyle(.ink2) }
+                if on, let n = board.list.value?.total { Text("\(n)").font(.app(.small)).monospacedDigit().foregroundStyle(.ink2).fixedSize() }
             }
             .frame(minHeight: Metrics.touch).contentShape(.rect)
         }

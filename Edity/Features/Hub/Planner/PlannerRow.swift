@@ -37,7 +37,7 @@ struct PlannerRow: View {
 
     var body: some View {
         Button { open(entry) } label: {
-            HStack(alignment: .top, spacing: 14) {
+            Beside(alignment: .top, spacing: 14) {
                 PlannerTile(entry: entry)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(entry.title).font(.app(.body, .medium)).foregroundStyle(.ink).lineLimit(2)
@@ -49,8 +49,8 @@ struct PlannerRow: View {
                 }
                 .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 if entry.hasMoney {
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text(Fmt.baht(entry.amount)).font(.app(.body, .semibold)).monospacedDigit().foregroundStyle(.ink)
+                    EndColumn(spacing: 2) {
+                        Text(Fmt.baht(entry.amount)).oneLine().font(.app(.body, .semibold)).monospacedDigit().foregroundStyle(.ink)
                         Text(Labels.payStatus[entry.paid ? "paid" : "waiting"]).font(.app(.small)).foregroundStyle(entry.paid ? .good : entry.late ? .bad : .ink2)
                     }
                     .fixedSize()

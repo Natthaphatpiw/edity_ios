@@ -4,12 +4,13 @@ import SwiftUI
 struct OrderDetails: View {
     let desk: OrderDesk
     let d: OrderRoom
+    var step = true
 
     var body: some View {
         let o = d.order
         ScrollView {
             VStack(spacing: Metrics.gap) {
-                OrderStepCard(desk: desk, d: d)
+                if step { OrderStepCard(desk: desk, d: d) }
                 OrderMoney(d: d)
                 if !o.deliveries.isEmpty { Card { CardHead("งานที่ส่ง"); VStack(spacing: 0) { ForEach(Array(o.deliveries.reversed().enumerated()), id: \.offset) { i, x in if i > 0 { Hairline() }; delivery(x) } } } }
                 scope(o)
@@ -96,7 +97,7 @@ struct OrderMoneyLines: View {
         let o = d.order
         VStack(alignment: .leading, spacing: 2) {
             Text(d.isBuyer ? "ยอดที่คุณจ่าย" : "ยอดที่คุณจะได้รับ").font(.app(.small, .medium)).foregroundStyle(.n700)
-            Text(Fmt.baht(d.isBuyer ? d.payable : d.creatorNet)).font(.app(.title, .semibold)).monospacedDigit().foregroundStyle(.ink).padding(.bottom, 4)
+            Text(Fmt.baht(d.isBuyer ? d.payable : d.creatorNet)).oneLine().font(.app(.title, .semibold)).monospacedDigit().foregroundStyle(.ink).padding(.bottom, 4)
             Pair("ราคางาน", Fmt.baht(o.price))
             if o.editableHandoff == true { Pair("ไฟล์โปรเจกต์ Edity", "+" + Fmt.baht(d.isBuyer ? fees.now.editableHandoffThb : fees.now.editableHandoffCreatorThb)) }
             if d.isBuyer { Pair("ค่าบริการ Safe Pay", o.buyerFee > 0 ? "+" + Fmt.baht(o.buyerFee) : "ไม่มี") }

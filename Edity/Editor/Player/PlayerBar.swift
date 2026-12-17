@@ -7,23 +7,32 @@ struct PlayerBar: View {
     @Environment(\.horizontalSizeClass) private var wide
 
     var body: some View {
+        // what matters least steps aside first: the frame steps (the ruler has them too), then the safe zones
+        ViewThatFits(in: .horizontal) {
+            if wide == .regular { row(steps: true, safe: true) }
+            row(steps: false, safe: true)
+            row(steps: false, safe: false)
+        }
+        .foregroundStyle(full ? .white : .ink)
+        .padding(.horizontal, 12)
+        .frame(height: 56)
+    }
+
+    private func row(steps: Bool, safe: Bool) -> some View {
         HStack(spacing: 8) {
             PlayButton(model: model)
             PlayerClock(model: model)
             Spacer(minLength: 4)
-            if wide == .regular {
+            if steps {
                 bare("backward.frame", "ถอยหนึ่งเฟรม") { model.step(-1) }
                 bare("forward.frame", "ไปข้างหน้าหนึ่งเฟรม") { model.step(1) }
             }
             if !full {
                 shape
-                if model.project.aspectRatio == .n916 { SafePicker(model: model) }
+                if safe, model.project.aspectRatio == .n916 { SafePicker(model: model) }
             }
             bare(full ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right", full ? "ออกจากเต็มจอ" : "ดูเต็มจอ") { withAnimation(.move) { full.toggle() } }
         }
-        .foregroundStyle(full ? .white : .ink)
-        .padding(.horizontal, 12)
-        .frame(height: 56)
     }
 
     private var shape: some View {
@@ -32,13 +41,13 @@ struct PlayerBar: View {
                 ForEach(AspectRatio.shapes, id: \.0) { Text($0.1).tag($0.0) }
             }
         } label: {
-            Text(model.project.aspectRatio.rawValue).font(.app(.label, .medium)).monospacedDigit().foregroundStyle(.ink).padding(.horizontal, 14).frame(height: 40).background(.white, in: .capsule).lift().frame(minHeight: Metrics.touch)
+            Text(model.project.aspectRatio.rawValue).font(.app(.label, .medium)).monospacedDigit().foregroundStyle(.ink).lineLimit(1).fixedSize().padding(.horizontal, 14).frame(height: 40).background(.white, in: .capsule).lift().frame(minHeight: Metrics.touch)
         }
         .accessibilityLabel("สัดส่วนภาพ").accessibilityValue(model.project.aspectRatio.rawValue)
     }
 
     private func bare(_ symbol: String, _ label: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: symbol).font(.fixed(16, .medium)).frame(width: 40, height: Metrics.touch).contentShape(.rect) }.buttonStyle(Press()).accessibilityLabel(label)
+        Button(action: action) { Image(systemName: symbol).font(.fixed(16, .medium)).frame(width: Metrics.touch, height: Metrics.touch).contentShape(.rect) }.buttonStyle(Press()).accessibilityLabel(label)
     }
 }
 

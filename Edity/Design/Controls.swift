@@ -11,15 +11,18 @@ struct PillStyle: ButtonStyle {
     var small = false
     @Environment(\.isEnabled) private var enabled
     @Environment(\.inCard) private var inCard
+    @Environment(\.dynamicTypeSize) private var type
 
     func makeBody(configuration: Configuration) -> some View {
+        // at the largest sizes a name may take a second line rather than lose its end
+        let big = type.isAccessibilitySize
         configuration.label
             .font(.app(large ? .lead : small ? .small : .label, large ? .semibold : .medium))
-            .lineLimit(1).minimumScaleFactor(0.8)
-            .padding(.horizontal, large ? 24 : small ? 14 : 20)
+            .lineLimit(big ? 3 : 1).minimumScaleFactor(0.8).multilineTextAlignment(.center)
+            .padding(.horizontal, large ? (big ? 18 : 24) : small ? 14 : 20).padding(.vertical, big ? 6 : 0)
             .frame(maxWidth: large ? .infinity : nil, minHeight: large ? 56 : Metrics.touch)
             .foregroundStyle(ink)
-            .background(ground, in: .capsule)
+            .background(ground, in: .rect(cornerRadius: big ? 28 : 100, style: big ? .continuous : .circular))
             .modifier(Lifted(on: kind == .line && !inCard))
             .opacity(enabled || solid ? 1 : 0.42)
             .scaleEffect(configuration.isPressed ? 0.975 : 1)
@@ -55,6 +58,21 @@ struct PillNote: View {
     var body: some View { Text(text).font(.app(.small)).foregroundStyle(enabled ? .sky2 : .muted) }
 }
 
+/// The words of an ink pill with its note at the right end, or under them where the two do not fit in one line.
+struct PillWords: View {
+    let title: String
+    let note: String?
+    init(_ title: String, note: String?) { self.title = title; self.note = note }
+    var body: some View {
+        if let note {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { Text(title); Spacer(minLength: 8); PillNote(note) }
+                VStack(spacing: 0) { Text(title); PillNote(note) }
+            }
+        } else { Text(title) }
+    }
+}
+
 /// The main action of a screen or sheet: runs the work, shows it is running, shows what went wrong.
 struct ActionButton: View {
     let title: String
@@ -86,8 +104,7 @@ struct ActionButton: View {
         Button(action: run) {
             HStack(spacing: 10) {
                 if busy { ProgressView().tint(style.kind == .ink || style.kind == .delete ? .white : .ink) }
-                Text(busy ? busyTitle ?? title : title)
-                if let note, !busy { Spacer(minLength: 8); PillNote(note) }
+                PillWords(busy ? busyTitle ?? title : title, note: busy ? nil : note)
             }
         }
         .buttonStyle(style)
@@ -147,7 +164,7 @@ struct Chip: View {
                 if let icon { Duo(icon, 18, onInk: on) }
                 Text(title).font(.app(.small, on ? .medium : .regular)).lineLimit(1)
             }
-            .foregroundStyle(on ? .white : .n700).padding(.horizontal, 16).frame(minHeight: Metrics.touch)
+            .foregroundStyle(on ? .white : .n700).padding(.horizontal, 16).frame(minWidth: Metrics.touch, minHeight: Metrics.touch)
             .background(on ? Color.ink : inCard ? .n100 : .white, in: .capsule)
             .modifier(Lifted(on: !on && !inCard))
         }
@@ -180,7 +197,10 @@ struct Flow: Layout {
     private func place(_ width: CGFloat, _ subviews: Subviews) -> (size: CGSize, points: [CGPoint]) {
         var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, widest: CGFloat = 0, points: [CGPoint] = []
         for v in subviews {
-            let s = v.sizeThatFits(.unspecified), w = min(s.width, width)
+            var s = v.sizeThatFits(.unspecified)
+            // wider than a whole row: it takes more lines, and the next row starts under them
+            if s.width > width { s = v.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
+            let w = min(s.width, width)
             // the width comes back as the widest row: a hair of rounding must not break that row again
             if x > 0, x + w > width + 0.5 { x = 0; y += row + spacing; row = 0 }
             points.append(CGPoint(x: x, y: y))
@@ -196,20 +216,28 @@ struct Segmented<T: Hashable>: View {
     @Binding var value: T
     @Namespace private var knob
     @Environment(\.inCard) private var inCard
+    @Environment(\.dynamicTypeSize) private var type
     init(_ options: [(T, String)], value: Binding<T>) { self.options = options; _value = value }
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(options, id: \.0) { key, title in
+        // at the largest sizes three names stand under each other and four in two pairs
+        let big = type.isAccessibilitySize, rows = big && options.count > 2 ? options.count == 4 ? 2 : 1 : options.count
+        let track = RoundedRectangle(cornerRadius: big ? 30 : 100, style: .continuous), face = RoundedRectangle(cornerRadius: big ? 26 : 100, style: .continuous)
+        Grid(horizontalSpacing: 0, verticalSpacing: 0) {
+            ForEach(Array(stride(from: 0, to: options.count, by: max(1, rows))), id: \.self) { start in
+            GridRow {
+            ForEach(options[start..<min(start + rows, options.count)], id: \.0) { key, title in
                 Button { Haptic.pick(); withAnimation(.move) { value = key } } label: {
-                    Text(title).font(.app(.body, key == value ? .semibold : .medium)).foregroundStyle(key == value ? .ink : .ink2).lineLimit(1).minimumScaleFactor(0.8)
-                        .frame(maxWidth: .infinity, minHeight: Metrics.touch + 4).contentShape(.capsule)
-                        .background { if key == value { Capsule().fill(.white).shadow(color: Color(hex: 0x1e2a3c, 0.14), radius: 3, y: 2).matchedGeometryEffect(id: "knob", in: knob) } }
+                    Text(title).font(.app(.body, key == value ? .semibold : .medium)).foregroundStyle(key == value ? .ink : .ink2).lineLimit(big ? 2 : 1).minimumScaleFactor(0.75).multilineTextAlignment(.center).padding(.horizontal, 6)
+                        .frame(maxWidth: .infinity, minHeight: Metrics.touch + 4).contentShape(face)
+                        .background { if key == value { face.fill(.white).shadow(color: Color(hex: 0x1e2a3c, 0.14), radius: 3, y: 2).matchedGeometryEffect(id: "knob", in: knob) } }
                 }
                 .buttonStyle(.plain).accessibilityAddTraits(key == value ? .isSelected : [])
             }
+            }
+            }
         }
-        .padding(4).background(inCard ? Color.n100 : Color(hex: 0xe4e9f0), in: .capsule)
+        .padding(4).background(inCard ? Color.n100 : Color(hex: 0xe4e9f0), in: track)
     }
 }
 
@@ -287,7 +315,16 @@ struct FieldBox: ViewModifier {
             .modifier(Lifted(on: !inCard))
     }
 }
-extension View { func fieldBox(bad: Bool = false) -> some View { modifier(FieldBox(bad: bad)) } }
+/// The line of text in a box is 25 points high, the box is what a finger aims at: a tap anywhere in it starts the typing.
+struct TapToType: ViewModifier {
+    @FocusState private var typing: Bool
+    func body(content: Content) -> some View { content.focused($typing).contentShape(.rect).onTapGesture { typing = true } }
+}
+extension View {
+    func tapToType() -> some View { modifier(TapToType()) }
+    /// `face` for a button that only looks like a field
+    @ViewBuilder func fieldBox(bad: Bool = false, face: Bool = false) -> some View { if face { modifier(FieldBox(bad: bad)) } else { modifier(FieldBox(bad: bad)).tapToType() } }
+}
 
 /// The common text field: name, box, help.
 struct TextInput: View {
@@ -342,7 +379,7 @@ struct SearchField: View {
         HStack(spacing: 10) {
             Duo(.search, 20)
             TextField("", text: $text, prompt: Text(prompt).foregroundStyle(.muted)).submitLabel(.search).autocorrectionDisabled()
-            if !text.isEmpty { Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.n400).frame(width: 32, height: 32) }.accessibilityLabel("ล้างคำค้น") }
+            if !text.isEmpty { Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.muted).frame(width: 32, height: 32) }.accessibilityLabel("ล้างคำค้น") }
         }
         .fieldBox()
     }
@@ -357,12 +394,18 @@ struct Avatar: View {
     var size: CGFloat = 44
     init(_ name: String, image: String? = nil, size: CGFloat = 44) { self.name = name; self.image = image; self.size = size }
 
-    private static let tints: [UInt32] = [0xcfe4fa, 0xfbe3c4, 0xf9d5dd, 0xdfe9d2, 0xe3dcf5, 0xd4ecec]
+    private static let tints: [UInt32] = [0xcfe3f8, 0xdfd9f5, 0xf6e3c8, 0xd9ecdf, 0xf6d9e1]
+    /// "แพรว" goes by พ, because the vowel written in front of it says nothing alone
+    static func initial(of name: String) -> String {
+        let points = name.trimmingCharacters(in: .whitespaces).unicodeScalars
+        return (points.first { CharacterSet.alphanumerics.subtracting(.nonBaseCharacters).contains($0) && !(0xe40...0xe44).contains($0.value) } ?? points.first).map { String($0).uppercased() } ?? "?"
+    }
     var body: some View {
-        let tint = Self.tints[name.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xffff } % Self.tints.count]
+        // the same sum as on the web, so a person has the same colour in both places
+        let tint = Self.tints[name.trimmingCharacters(in: .whitespaces).unicodeScalars.reduce(0) { $0 + Int($1.value) } % Self.tints.count]
         ZStack {
             Circle().fill(Color(hex: tint))
-            Text(String(name.trimmingCharacters(in: .whitespaces).first { !"เแโใไ".contains($0) } ?? "E").uppercased()).font(.fixed(size * 0.4, .semibold)).foregroundStyle(.ink)
+            Text(Self.initial(of: name)).font(.fixed(size * 0.4, .semibold)).foregroundStyle(.ink)
             if let url = image, !url.isEmpty { Picture(url) }
         }
         .frame(width: size, height: size).clipShape(.circle).accessibilityHidden(true)

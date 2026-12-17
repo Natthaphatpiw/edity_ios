@@ -85,7 +85,9 @@ struct ClipCover: View {
     private static let kept = NSCache<NSString, UIImage>()
     init(_ video: CreatorVideo) { self.video = video; _frame = State(initialValue: Self.kept.object(forKey: video.id as NSString)) }
 
-    var body: some View {
+    var body: some View { face.accessibilityHidden(true) }
+
+    @ViewBuilder private var face: some View {
         if let t = video.thumb, !t.isEmpty { Picture(t, fit: .fit) } else {
             Color.clear.overlay { if let frame { Image(uiImage: frame).resizable().scaledToFit() } }.task(id: video.id) {
                 guard frame == nil, let url = Hosts.media(video.url) else { return }

@@ -58,7 +58,7 @@ struct PacksScreen: View {
             Card {
                 Text(p.name).font(.app(.heading, .semibold)).foregroundStyle(.ink)
                 Flow(spacing: 10) {
-                    Text(Fmt.baht(p.priceThb)).font(.app(.hero, .semibold)).foregroundStyle(.ink)
+                    Text(Fmt.baht(p.priceThb)).oneLine().font(.app(.hero, .semibold)).foregroundStyle(.ink)
                     Text("ตกคลิปละ \(Fmt.baht(p.perClipThb))").font(.app(.body)).foregroundStyle(.ink2).padding(.top, 9)
                 }
                 .monospacedDigit()

@@ -11,10 +11,14 @@ struct CreditsScreen: View {
 
     var body: some View {
         Screen("เครดิต", refresh: { await read() }) {
-            Load(summary) { s in balance(s); CreditPrices(summary: s, pro: session.isPro) } skeleton: { CardBones(count: 2, height: 190) }
-            Card {
-                CardHead("ประวัติการใช้")
-                Load(history) { h in entries(h.entries) }
+            if session.ready, !session.signedIn {
+                Card { EmptyNote(.coin, "เข้าสู่ระบบเพื่อดูเครดิต", "เครดิตใช้ตอนให้ AI ทำงาน ตัดต่อเองใน Editor และเทมเพลตฟรีไม่ใช้เครดิต", button: "เข้าสู่ระบบ") { Router.shared.signIn { Task { await read() } } } }
+            } else {
+                Load(summary) { s in balance(s); CreditPrices(summary: s, pro: session.isPro) } skeleton: { CardBones(count: 2, height: 190) }
+                Card {
+                    CardHead("ประวัติการใช้")
+                    Load(history) { h in entries(h.entries) }
+                }
             }
         }
         .onPaid(.credits) { await read() }

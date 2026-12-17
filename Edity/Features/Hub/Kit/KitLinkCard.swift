@@ -17,7 +17,7 @@ struct KitLinkCard: View {
                     Text(address.absoluteString.replacing("https://", with: "")).font(.app(.body, .medium)).foregroundStyle(.ink).lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: "doc.on.doc").font(.system(size: 15, weight: .semibold)).foregroundStyle(.ink2)
                 }
-                .fieldBox()
+                .fieldBox(face: true)
             }
             .buttonStyle(Press()).accessibilityLabel("คัดลอกลิงก์ \(address.absoluteString)")
             Flow(spacing: 8) {

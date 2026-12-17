@@ -45,6 +45,7 @@ struct Screen<Content: View, Trailing: View, Bottom: View>: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.onClose) private var onClose
     @State private var scrolled = false
+    @Environment(\.dynamicTypeSize) private var type
 
     init(_ title: String, sub: String? = nil, tall: Bool = false, closes: Bool = false, spacing: CGFloat = Metrics.gap, refresh: (() async -> Void)? = nil,
          @ViewBuilder content: () -> Content, @ViewBuilder trailing: () -> Trailing = { EmptyView() }, @ViewBuilder bottom: () -> Bottom = { EmptyView() }) {
@@ -74,7 +75,7 @@ struct Screen<Content: View, Trailing: View, Bottom: View>: View {
     private var bar: some View {
         ZStack {
             VStack(spacing: 0) {
-                Text(title).font(.app(.lead, .semibold)).foregroundStyle(.ink).lineLimit(1).minimumScaleFactor(0.8).accessibilityAddTraits(.isHeader)
+                Text(title).font(.app(.lead, .semibold)).foregroundStyle(.ink).lineLimit(type >= .xxLarge ? 2 : 1).minimumScaleFactor(0.8).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
                 if let sub { Text(sub).font(.app(.tiny)).foregroundStyle(.n700) }
             }
             .padding(.horizontal, 64)

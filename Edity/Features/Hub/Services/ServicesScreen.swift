@@ -75,7 +75,8 @@ private struct OwnServiceCard: View {
     var body: some View {
         Card(spacing: 14) {
             Button { Router.shared.go(.serviceEdit(service.id)) } label: {
-                HStack(alignment: .top, spacing: 14) {
+                // beside a picture there is no room for a whole price at the largest sizes
+                Beside(alignment: .top, spacing: 14) {
                     ZStack { Color.n100; if service.cover.isEmpty { Duo(.store, 28) } else { Picture(service.cover) } }
                         .frame(width: 96, height: 72).clipShape(.rect(cornerRadius: 14, style: .continuous)).opacity(live ? 1 : 0.7).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 5) {
@@ -84,7 +85,7 @@ private struct OwnServiceCard: View {
                         FactLine(Labels.marketCategories[service.category], service.orders > 0 ? "ขายแล้ว \(Int(service.orders)) ครั้ง" : "ยังไม่มีออเดอร์")
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text("เริ่มต้น").font(.app(.small)).foregroundStyle(.ink2)
-                            Text(Fmt.baht(service.packages.map(\.price).min() ?? 0)).font(.app(.lead, .semibold)).monospacedDigit().foregroundStyle(.ink)
+                            Text(Fmt.baht(service.packages.map(\.price).min() ?? 0)).oneLine().font(.app(.lead, .semibold)).monospacedDigit().foregroundStyle(.ink)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

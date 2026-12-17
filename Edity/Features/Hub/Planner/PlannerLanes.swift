@@ -26,7 +26,7 @@ struct PlannerLanes: View {
                             Text(lane.title).font(.app(.lead, .semibold)).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
                             Text("\(lane.entries.count)").font(.app(.body)).monospacedDigit().foregroundStyle(.ink2)
                             Spacer(minLength: 4)
-                            if lane.sum > 0 { Text(Fmt.baht(lane.sum)).font(.app(.label, .medium)).monospacedDigit().foregroundStyle(.ink) }
+                            if lane.sum > 0 { Text(Fmt.baht(lane.sum)).oneLine().font(.app(.label, .medium)).monospacedDigit().foregroundStyle(.ink) }
                         }
                         .padding(.horizontal, 6)
                         ForEach(lane.entries) { PlannerCard(entry: $0, deal: deals, steps: deals ? Labels.crmStages : Labels.plannerStatus, step: lane.id, move: move) }

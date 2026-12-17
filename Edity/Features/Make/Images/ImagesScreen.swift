@@ -40,7 +40,7 @@ private struct ImageStudio: View {
                 if let p = desk.problem { Note(p, .bad) }
                 if desk.busy { working } else {
                     Button { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil); desk.go() } label: {
-                        HStack(spacing: 10) { Text(label); if desk.job != .find, !session.freeAI, let c = desk.cost { Spacer(minLength: 8); PillNote("ราว \(c) เครดิตต่อภาพ") } }
+                        PillWords(label, note: desk.job != .find && !session.freeAI ? desk.cost.map { "ราว \($0) เครดิตต่อภาพ" } : nil)
                     }
                     .buttonStyle(.inkLarge).disabled(desk.job != .find && desk.closed || desk.job == .edit && desk.image == nil)
                 }

@@ -104,11 +104,11 @@ private struct CampaignForm: View {
                 CampaignSummary(d: d, plan: plan, pack: setup.pack, clips: setup.order?.clipsTotal)
             }
         } bottom: {
-            HStack(spacing: 16) {
+            Beside(spacing: 16) {
                 if setup.pack == nil, !editing, d.budget > 0 {
                     VStack(alignment: .leading, spacing: 0) {
                         Text("คุณจ่ายต่อคน").font(.app(.tiny)).foregroundStyle(.n700)
-                        Text(Fmt.baht(CampaignCost(d.budget, handoff: d.editableHandoff, feePct: plan.buyerFeePct).total)).font(.app(.heading, .semibold)).foregroundStyle(.ink).monospacedDigit()
+                        Text(Fmt.baht(CampaignCost(d.budget, handoff: d.editableHandoff, feePct: plan.buyerFeePct).total)).oneLine().font(.app(.heading, .semibold)).foregroundStyle(.ink).monospacedDigit()
                     }
                     .fixedSize().accessibilityElement(children: .combine)
                 }

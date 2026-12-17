@@ -24,7 +24,7 @@ struct ReviewComments: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
             if owner, c.authorRole == "client" {
-                Button { Task { await desk.tick(c) } } label: { Image(systemName: "checkmark").font(.system(size: 15, weight: .bold)).foregroundStyle(c.resolved ? .good : .n400).frame(width: 44, height: 44).background(c.resolved ? Color.goodTint : .n100, in: .circle) }
+                Button { Task { await desk.tick(c) } } label: { Image(systemName: "checkmark").font(.system(size: 15, weight: .bold)).foregroundStyle(c.resolved ? .good : .muted).frame(width: 44, height: 44).background(c.resolved ? Color.goodTint : .n100, in: .circle) }
                     .buttonStyle(Press()).accessibilityLabel("แก้แล้ว").accessibilityAddTraits(c.resolved ? .isSelected : [])
             }
         }
@@ -61,7 +61,7 @@ struct CommentBar: View {
             HStack(alignment: .bottom, spacing: 8) {
                 TextField("", text: $text, prompt: Text("ปักคอมเมนต์ที่ \(Fmt.clock(when))").foregroundStyle(.muted), axis: .vertical)
                     .lineLimit(1...4).focused(writing).font(.app(.body)).foregroundStyle(.ink).tint(.skyDeep)
-                    .padding(.horizontal, 18).padding(.vertical, 12).frame(minHeight: 48).background(.white, in: .rect(cornerRadius: 24, style: .continuous)).lift()
+                    .padding(.horizontal, 18).padding(.vertical, 12).frame(minHeight: 48).background(.white, in: .rect(cornerRadius: 24, style: .continuous)).lift().tapToType()
                     .accessibilityLabel("คอมเมนต์ที่วินาที \(Fmt.clock(when))")
                     .onChange(of: text) { _, t in if t.count > 600 { text = String(t.prefix(600)) } }
                 Button(action: send) {

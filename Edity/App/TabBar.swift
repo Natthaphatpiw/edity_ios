@@ -26,19 +26,21 @@ struct TabBar: View {
                 .accessibilityLabel(p == .edity ? "น้อง Edity ตัดคลิป" : p.title)
                 .accessibilityValue(p == .chats && waiting.orders > 0 ? "มี \(waiting.orders) เรื่องรอคุณ" : "")
                 .accessibilityAddTraits(on ? .isSelected : [])
+                // the bar keeps its size, so a long press shows the name large
+                .accessibilityShowsLargeContentViewer { if p == .edity { Image(.starSmall) } else { Duo(p.icon, 60) }; Text(p.title) }
             }
         }
         .padding(7)
         .background { Capsule().fill(Color(hex: 0xf8fafc)).overlay(Capsule().strokeBorder(.white, lineWidth: 1.5)).shadow(color: Color(hex: 0x1e2a3c, 0.22), radius: 16, y: 12) }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isTabBar)
-        .accessibilityShowsLargeContentViewer()
     }
 }
 
 /// a red waiting count
 struct Count: View {
     let n: Int
+    @ScaledMetric(relativeTo: .caption) private var size: CGFloat = 12
     init(_ n: Int) { self.n = n }
-    var body: some View { Text(n > 9 ? "9+" : "\(n)").font(.fixed(12, .semibold)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 5).frame(minWidth: 20, minHeight: 20).background(.alert, in: .capsule).overlay(Capsule().strokeBorder(.white, lineWidth: 2).padding(-2)).accessibilityHidden(true) }
+    var body: some View { Text(n > 9 ? "9+" : "\(n)").font(.fixed(min(size, 20), .semibold)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 5).frame(minWidth: min(size, 20) + 8, minHeight: min(size, 20) + 8).background(.alert, in: .capsule).overlay(Capsule().strokeBorder(.white, lineWidth: 2).padding(-2)).accessibilityHidden(true) }
 }

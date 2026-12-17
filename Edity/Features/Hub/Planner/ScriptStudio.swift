@@ -39,7 +39,7 @@ struct ScriptStudio: View {
             form = ScriptWish(product: saved?.product ?? product, points: brief, goal: saved.map(\.goal).flatMap { $0.isEmpty ? nil : $0 } ?? ScriptWish.goals[0].0)
             script = saved; writing = saved == nil; kept = saved != nil
         }
-        .confirmationDialog("ปิดโดยไม่เก็บบทนี้ไหม", isPresented: $asking, titleVisibility: .visible) {
+        .alert("ปิดโดยไม่เก็บบทนี้ไหม", isPresented: $asking) {
             Button("ทิ้งบทที่แก้ไว้", role: .destructive) { dismiss() }
             Button("กลับไปที่บท", role: .cancel) {}
         }

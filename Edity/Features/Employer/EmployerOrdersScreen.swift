@@ -39,14 +39,14 @@ private struct EmployerOrderLine: View {
         let o = order, next = o.employerNext
         Button { Router.shared.go(.order(o.id)) } label: {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .top, spacing: 14) {
+                Beside(alignment: .top, spacing: 14) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(o.title).font(.app(.body, .medium)).foregroundStyle(.ink)
                         FactLine("จ้าง \(o.creatorName)", "สั่งเมื่อ \(Fmt.thai(o.createdAt))")
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    VStack(alignment: .trailing, spacing: 0) {
-                        Text(Fmt.baht(o.employerTotal)).font(.app(.body, .semibold)).foregroundStyle(.ink).monospacedDigit()
+                    EndColumn(spacing: 0) {
+                        Text(Fmt.baht(o.employerTotal)).oneLine().font(.app(.body, .semibold)).foregroundStyle(.ink).monospacedDigit()
                         Text("รวมค่าบริการ").font(.app(.tiny)).foregroundStyle(.ink2)
                     }
                     .fixedSize()

@@ -82,7 +82,7 @@ private struct InquiryRow: View {
                 FactLine(Fmt.thai(q.createdAt), q.budget > 0 ? "งบ \(Fmt.baht(q.budget))" : nil)
             }
             if !q.message.isEmpty { Text(q.message).font(.app(.body)).foregroundStyle(.ink).plate() }
-            HStack(spacing: 12) {
+            Beside(spacing: 12) {
                 VStack(alignment: .leading, spacing: 0) { Text("ติดต่อกลับ").font(.app(.small)).foregroundStyle(.ink2); Text(q.contact).font(.app(.body, .medium)).foregroundStyle(.ink).textSelection(.enabled) }.frame(maxWidth: .infinity, alignment: .leading)
                 Button("คัดลอก") { copy(q.contact, "คัดลอกแล้ว") }.buttonStyle(.lineSmall).accessibilityLabel("คัดลอกช่องทางติดต่อของ \(q.brandName)")
             }

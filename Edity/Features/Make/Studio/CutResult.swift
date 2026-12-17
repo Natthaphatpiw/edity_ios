@@ -24,7 +24,7 @@ struct CutResult: View {
                     .frame(maxWidth: Metrics.column, alignment: .leading)
                     .padding(.horizontal, Metrics.gutter).padding(.top, 22).padding(.bottom, 28).frame(maxWidth: .infinity)
                     .environment(\.inCard, true)
-                    .background { UnevenRoundedRectangle(topLeadingRadius: 34, topTrailingRadius: 34, style: .continuous).fill(.white).padding(.bottom, -900) }
+                    .background { SheetGround() }
             }
             .padding(.top, 8)
         }
@@ -169,14 +169,16 @@ struct LoopPlayer: View {
     var paused = false
     /// what stands there until the first moving picture
     var poster: String?
+    var label = "คลิปที่ตัดแล้ว"
     @State private var player = AVQueuePlayer()
     @State private var loop: AVPlayerLooper?
     @State private var loud = false
-    @State private var stopped = false
+    /// who asked the phone for less movement presses play first
+    @State private var stopped = !UIAccessibility.isVideoAutoplayEnabled || UIAccessibility.isReduceMotionEnabled
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        PlayerFace(player: player).background { if let poster { Picture(poster) } else { Color.ink } }.aspectRatio(shape, contentMode: .fit).clipShape(.rect(cornerRadius: 28, style: .continuous))
+        PlayerFace(player: player).background { if let poster { Picture(poster).accessibilityHidden(true) } else { Color.ink } }.aspectRatio(shape, contentMode: .fit).clipShape(.rect(cornerRadius: 28, style: .continuous))
             .overlay { if stopped, !paused { Image(systemName: "play.fill").font(.system(size: 24)).foregroundStyle(.ink).frame(width: 64, height: 64).background(.white, in: .circle).lift().allowsHitTesting(false) } }
             .contentShape(.rect).onTapGesture { stopped.toggle(); play() }
             .overlay(alignment: .bottomTrailing) {
@@ -186,7 +188,7 @@ struct LoopPlayer: View {
                 }
             }
             .shadow(color: .ink.opacity(0.16), radius: 14, y: 8)
-            .accessibilityElement(children: .contain).accessibilityLabel("คลิปที่ตัดแล้ว").accessibilityAction(named: stopped ? "เล่น" : "หยุด") { stopped.toggle(); play() }
+            .accessibilityElement(children: .contain).accessibilityLabel(label).accessibilityAction(named: stopped ? "เล่น" : "หยุด") { stopped.toggle(); play() }
             .task(id: url) {
                 loop?.disableLooping()
                 player.removeAllItems()

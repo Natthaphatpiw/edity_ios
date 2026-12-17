@@ -33,7 +33,7 @@ struct OrderStepCard: View {
 struct ParcelNumber: View {
     let o: Order
     var body: some View {
-        HStack(spacing: 10) {
+        Beside(spacing: 10) {
             VStack(alignment: .leading, spacing: 1) {
                 if let c = o.carrier, !c.isEmpty { Text(c).font(.app(.small)).foregroundStyle(.ink2) }
                 Text(o.trackingNo ?? "").font(.app(.body, .semibold)).monospacedDigit().foregroundStyle(.ink).textSelection(.enabled)
@@ -73,7 +73,7 @@ struct TickRow: View {
     var body: some View {
         Button { Haptic.pick(); on.toggle() } label: {
             HStack(alignment: .top, spacing: 12) {
-                Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 22)).foregroundStyle(on ? .ink : .n400)
+                Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 22)).foregroundStyle(on ? .ink : .muted)
                 Text(title).font(.app(.body)).foregroundStyle(.ink).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.vertical, 10).frame(minHeight: Metrics.touch).contentShape(.rect)

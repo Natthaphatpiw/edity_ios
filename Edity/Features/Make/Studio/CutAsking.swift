@@ -35,7 +35,7 @@ struct CutAsking: View {
                     .frame(maxWidth: Metrics.column, alignment: .leading)
                     .padding(.horizontal, Metrics.gutter + 2).padding(.top, 22).padding(.bottom, 28).frame(maxWidth: .infinity)
                     .environment(\.inCard, true)
-                    .background { UnevenRoundedRectangle(topLeadingRadius: 34, topTrailingRadius: 34, style: .continuous).fill(.white).padding(.bottom, -900) }
+                    .background { SheetGround() }
                 }
             }
         }

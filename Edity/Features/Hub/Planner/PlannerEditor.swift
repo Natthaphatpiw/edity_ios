@@ -68,7 +68,7 @@ private struct PlannerKept: View {
 
     private func scriptCard(_ item: PlannerItem, _ draft: PlannerDraft) -> some View {
         Card(.sky) {
-            HStack(spacing: 14) {
+            Beside(spacing: 14) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("สคริปต์").font(.app(.body, .semibold)).foregroundStyle(.ink)
                     Text(item.scriptData?.hooks.first?.text ?? "ยังไม่มีบทสำหรับคลิปนี้").font(.app(.small)).foregroundStyle(.n700).lineLimit(2)
@@ -108,7 +108,7 @@ struct PlannerNewSheet: View {
             .onScreenClose { if draft.typed { asking = true } else { dismiss() } }
         }
         .interactiveDismissDisabled(draft.typed)
-        .confirmationDialog("ปิดโดยไม่เพิ่มรายการนี้ไหม", isPresented: $asking, titleVisibility: .visible) {
+        .alert("ปิดโดยไม่เพิ่มรายการนี้ไหม", isPresented: $asking) {
             Button("ทิ้งที่พิมพ์ไว้", role: .destructive) { dismiss() }
             Button("กลับไปกรอกต่อ", role: .cancel) {}
         }

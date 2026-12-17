@@ -81,7 +81,7 @@ private struct RateSheet: View {
                     HStack(spacing: 0) {
                         Text(label).font(.app(.body)).foregroundStyle(.ink).frame(maxWidth: .infinity, alignment: .leading)
                         ForEach(1..<6, id: \.self) { n in
-                            Button { Haptic.pick(); scores[key] = n } label: { Image(systemName: n <= scores[key] ?? 0 ? "star.fill" : "star").font(.system(size: 22)).foregroundStyle(n <= scores[key] ?? 0 ? .star : .n400).frame(width: 44, height: 48).contentShape(.rect) }.buttonStyle(Press())
+                            Button { Haptic.pick(); scores[key] = n } label: { Image(systemName: n <= scores[key] ?? 0 ? "star.fill" : "star").font(.system(size: 22)).foregroundStyle(n <= scores[key] ?? 0 ? .star : .muted).frame(width: 44, height: 48).contentShape(.rect) }.buttonStyle(Press())
                         }
                     }
                     .accessibilityElement(children: .ignore).accessibilityLabel(label).accessibilityValue(scores[key].map { "\($0) ดาว" } ?? "ยังไม่ให้คะแนน")

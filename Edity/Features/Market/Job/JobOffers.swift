@@ -27,7 +27,7 @@ struct JobOffers: View {
     private func offer(_ p: Proposal, alone: Bool) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Button { Router.shared.go(.creator(p.creatorId)) } label: {
-                HStack(alignment: .top, spacing: 12) {
+                Beside(alignment: .top, spacing: 12) {
                     Avatar(p.creator?.name ?? "?", size: 48)
                     VStack(alignment: .leading, spacing: 3) {
                         PersonName(p.creator?.name ?? "", verified: p.creator?.verified ?? false)
@@ -35,7 +35,7 @@ struct JobOffers: View {
                         if let c = p.creator { Rating(c.rating, c.reviewCount) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    VStack(alignment: .trailing, spacing: 2) { Text(Fmt.baht(p.price)).font(.app(.heading, .semibold)).foregroundStyle(.ink); Text("ส่งใน \(Int(p.days)) วัน").font(.app(.small)).foregroundStyle(.ink2) }.monospacedDigit()
+                    EndColumn(spacing: 2) { Text(Fmt.baht(p.price)).oneLine().font(.app(.heading, .semibold)).foregroundStyle(.ink); Text("ส่งใน \(Int(p.days)) วัน").font(.app(.small)).foregroundStyle(.ink2) }.monospacedDigit()
                 }
                 .contentShape(.rect)
             }

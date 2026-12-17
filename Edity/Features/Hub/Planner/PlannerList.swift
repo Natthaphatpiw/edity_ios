@@ -42,7 +42,7 @@ struct PlannerList: View {
         return VStack(alignment: .leading, spacing: 8) {
             Button { open(e) } label: {
                 VStack(alignment: .leading, spacing: 3) {
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Beside(alignment: .firstTextBaseline, spacing: 12) {
                         Text(e.title).font(.app(.body, .medium)).foregroundStyle(.ink).frame(maxWidth: .infinity, alignment: .leading)
                         if e.order != nil || e.hasMoney { Text(Fmt.baht(e.amount)).font(.app(.body, .semibold)).monospacedDigit().foregroundStyle(.ink).fixedSize() }
                     }

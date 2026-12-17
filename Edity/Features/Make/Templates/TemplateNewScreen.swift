@@ -16,7 +16,7 @@ struct TemplateNewScreen: View {
                 if let p = maker.problem { Note(p, .bad) }
                 if maker.busy == .making { working }
                 else if maker.spec != nil { Button(maker.busy == .opening ? "กำลังเปิด Editor" : "ลองใช้ใน Editor") { Task { await maker.tryOut() } }.buttonStyle(.inkLarge).disabled(maker.busy != nil) }
-                else { Button { maker.make() } label: { HStack(spacing: 10) { Text("ให้ AI วางเทมเพลต"); if let cost { Spacer(minLength: 8); PillNote(cost) } } }.buttonStyle(.inkLarge) }
+                else { Button { maker.make() } label: { PillWords("ให้ AI วางเทมเพลต", note: cost) }.buttonStyle(.inkLarge) }
             }
             .onChange(of: maker.cards) { if maker.spec != nil { Task { try? await Task.sleep(for: .milliseconds(200)); withAnimation(.move) { to.scrollTo("result", anchor: .top) } } } }
         }

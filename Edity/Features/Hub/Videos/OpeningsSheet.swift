@@ -57,7 +57,7 @@ private struct OpeningsFromClip<Top: View>: View {
         } bottom: {
             ClipJobNote(job: job) { dismiss() }
             if !job.busy, !short {
-                if picks == nil { Button(action: choose) { HStack { Text("เลือกช่วงเปิดให้"); Spacer(minLength: 8); PillNote("ใช้ \(OpeningsSheet.credits) เครดิต") } }.buttonStyle(.inkLarge) }
+                if picks == nil { Button(action: choose) { PillWords("เลือกช่วงเปิดให้", note: "ใช้ \(OpeningsSheet.credits) เครดิต") }.buttonStyle(.inkLarge) }
                 else if !chosen.isEmpty { Button("สร้าง \(chosen.count) คลิป", action: build).buttonStyle(.inkLarge) }
             }
         }

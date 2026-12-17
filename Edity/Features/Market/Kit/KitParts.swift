@@ -68,7 +68,7 @@ struct KitRates: View {
                     HStack(spacing: 10) {
                         Text(s.title).font(.app(.body, .medium)).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                         if s.packages.count > 1 { Text("เริ่ม").font(.app(.small)).foregroundStyle(theme.soft) }
-                        Text(Fmt.baht(s.startingPrice)).font(.app(.lead, .semibold)).monospacedDigit()
+                        Text(Fmt.baht(s.startingPrice)).oneLine().font(.app(.lead, .semibold)).monospacedDigit()
                         if use != .paper { Image(systemName: "chevron.down").font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.soft).rotationEffect(.degrees(on ? 180 : 0)).accessibilityHidden(true) }
                     }
                     .frame(minHeight: 52).contentShape(.rect)
@@ -84,13 +84,13 @@ struct KitRates: View {
             VStack(spacing: 0) {
                 ForEach(Array(s.packages.enumerated()), id: \.offset) { i, p in
                     if i > 0 { theme.line.frame(height: 1) }
-                    HStack(alignment: .top, spacing: 12) {
+                    Beside(alignment: .top, spacing: 12) {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(p.name).font(.app(.body, .medium))
                             Group { Text(p.deliverables.joined(separator: ", ")); Text("ส่งภายใน \(Int(p.days)) วัน แก้ได้ \(Int(p.revisions)) ครั้ง" + (p.usageRights.isEmpty ? "" : " ยิงโฆษณา: \(p.usageRights)")) }.font(.app(.small)).foregroundStyle(theme.soft)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        Text(Fmt.baht(p.price)).font(.app(.body, .semibold)).monospacedDigit()
+                        Text(Fmt.baht(p.price)).oneLine().font(.app(.body, .semibold)).monospacedDigit()
                     }
                     .padding(.vertical, 12)
                 }

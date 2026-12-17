@@ -23,7 +23,7 @@ struct KitSettingsScreen: View {
         } bottom: {
             if desk.kit != nil, part == .design {
                 if desk.dirty { Text("หน้าจริงยังไม่เปลี่ยนจนกว่าจะบันทึก").font(.app(.small)).foregroundStyle(.ink2) }
-                HStack(spacing: 10) {
+                Beside(spacing: 10) {
                     Button("ดูตัวอย่าง") { previewing = true }.buttonStyle(.lineLarge)
                     ActionButton("บันทึก", busy: "กำลังบันทึก") { try await desk.save() }.disabled(!desk.dirty)
                 }

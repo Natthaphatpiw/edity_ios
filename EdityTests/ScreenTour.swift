@@ -14,6 +14,7 @@ import UIKit
             var name: String
             /// an address of the website without its host, or "welcome"
             var path: String
+            /// 0: the window of the phone the tour runs on, with the edges that phone really has (a folding one, as its hinge stands)
             var width: Double, height: Double
             /// the parts of the screen under the clock and the home bar
             var top: Double, bottom: Double
@@ -56,7 +57,8 @@ import UIKit
         var seen: [Seen] = []
         for stop in plan.stops {
             let window = UIWindow(windowScene: scene)
-            window.frame = CGRect(x: 0, y: 0, width: stop.width, height: stop.height)
+            let own = stop.width == 0
+            if !own { window.frame = CGRect(x: 0, y: 0, width: stop.width, height: stop.height) }
             let size = DynamicTypeSize.named(stop.type ?? "large")
             let host: UIViewController
             if stop.path == "welcome" { host = UIHostingController(rootView: WelcomeScreen {}.dynamicTypeSize(size)) } else {
@@ -64,15 +66,17 @@ import UIKit
                 (r.sheet, r.cover, r.paths, r.place) = (nil, nil, [:], .home)
                 host = UIHostingController(rootView: RootView().dynamicTypeSize(size))
             }
-            window.traitOverrides.horizontalSizeClass = stop.width >= 700 ? .regular : .compact
-            window.traitOverrides.verticalSizeClass = stop.height < 480 ? .compact : .regular
+            if !own {
+                window.traitOverrides.horizontalSizeClass = stop.width >= 700 ? .regular : .compact
+                window.traitOverrides.verticalSizeClass = stop.height < 480 ? .compact : .regular
+            }
             window.traitOverrides.preferredContentSizeCategory = UIContentSizeCategory(size)
             window.rootViewController = host
             window.makeKeyAndVisible()
             window.layoutIfNeeded()
             // what this phone gives, taken away again, and what the other one would give
             let here = host.view.safeAreaInsets
-            host.additionalSafeAreaInsets = UIEdgeInsets(top: stop.top - here.top, left: -here.left, bottom: stop.bottom - here.bottom, right: -here.right)
+            if !own { host.additionalSafeAreaInsets = UIEdgeInsets(top: stop.top - here.top, left: -here.left, bottom: stop.bottom - here.bottom, right: -here.right) }
             if stop.path != "welcome" {
                 try await Task.sleep(for: .milliseconds(150))
                 Router.shared.open(URL(string: stop.path)!)
@@ -88,7 +92,8 @@ import UIKit
             try picture.pngData()?.write(to: out.appending(path: "\(stop.name).png"))
             var found: [Found] = []
             Self.walk(window, in: window, &found, depth: 0)
-            seen.append(Seen(name: stop.name, path: stop.path, width: stop.width, height: stop.height, type: stop.type ?? "large", found: found))
+            seen.append(Seen(name: stop.name, path: stop.path, width: window.bounds.width, height: window.bounds.height, type: stop.type ?? "large", found: found))
+            if own { print("TOUR", stop.name, window.bounds.size, host.view.safeAreaInsets) }
             window.isHidden = true
             window.rootViewController = nil
         }
@@ -114,6 +119,7 @@ import UIKit
         if let v = o as? UIView, v.isHidden || v.alpha < 0.02 { return }
         if o.isAccessibilityElement {
             let r = window.convert(o.accessibilityFrame, from: window.screen.coordinateSpace), t = o.accessibilityTraits
+            guard r.origin.x.isFinite, r.origin.y.isFinite, r.width.isFinite, r.height.isFinite else { return }
             let role = t.contains(.adjustable) ? "adjust" : t.contains(.button) ? "button" : t.contains(.link) ? "link" : t.contains(.header) ? "header" : t.contains(.image) ? "image" : o is UITextField || o is UITextView ? "field" : "text"
             found.append(Found(label: [o.accessibilityLabel, o.accessibilityValue].compactMap { $0 }.joined(separator: " | "), role: role + (t.contains(.notEnabled) ? " off" : "") + (t.contains(.selected) ? " on" : ""),
                                x: r.minX, y: r.minY, w: r.width, h: r.height))

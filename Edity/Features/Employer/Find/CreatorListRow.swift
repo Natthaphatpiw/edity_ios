@@ -43,7 +43,7 @@ struct CreatorListRow: View {
         }
         .foregroundStyle(.ink2)
         if creator.rateFrom > 0 {
-            HStack(alignment: .firstTextBaseline, spacing: 6) { Text("เริ่มต้น").foregroundStyle(.ink2); Text(Fmt.baht(creator.rateFrom)).font(.app(.lead, .semibold)).foregroundStyle(.ink).monospacedDigit() }.padding(.top, 1)
+            HStack(alignment: .firstTextBaseline, spacing: 6) { Text("เริ่มต้น").foregroundStyle(.ink2); Text(Fmt.baht(creator.rateFrom)).oneLine().font(.app(.lead, .semibold)).foregroundStyle(.ink).monospacedDigit() }.padding(.top, 1)
         } else { Text("ยังไม่ระบุราคา").foregroundStyle(.ink2) }
     }
 }

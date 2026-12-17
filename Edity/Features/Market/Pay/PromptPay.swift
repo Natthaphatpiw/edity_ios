@@ -20,7 +20,7 @@ struct PromptPay: View {
     @ViewBuilder private func content(late: Bool, now: Date) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .lastTextBaseline) {
-                Text(Fmt.baht(payment.amountThb)).font(.app(.title, .semibold)).monospacedDigit().foregroundStyle(.ink)
+                Text(Fmt.baht(payment.amountThb)).oneLine().font(.app(.title, .semibold)).monospacedDigit().foregroundStyle(.ink)
                 Spacer()
                 if !late, let end = Fmt.date(payment.expiresAt) { Text("ใช้ได้อีก \(Fmt.clock(end.timeIntervalSince(now)))").font(.app(.small, .medium)).monospacedDigit().foregroundStyle(.ink2) }
             }

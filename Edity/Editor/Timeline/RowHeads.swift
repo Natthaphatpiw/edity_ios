@@ -13,7 +13,7 @@ struct RowHeads: View {
                 Button("เพิ่มแถวข้อความ") { model.addRow(.text) }
                 Button("เพิ่มแถวเสียง") { model.addRow(.audio) }
                 Button("เพิ่มแถวเอฟเฟกต์") { model.addRow(.effect) }
-            } label: { Image(systemName: "plus").font(.fixed(14, .semibold)).foregroundStyle(.ink2).frame(width: TimelinePlan.heads, height: TimelinePlan.ruler).contentShape(.rect) }
+            } label: { Image(systemName: "plus").font(.fixed(14, .semibold)).foregroundStyle(.ink2).frame(width: TimelinePlan.heads, height: Metrics.touch).contentShape(.rect).padding(.top, TimelinePlan.ruler - Metrics.touch + 8).padding(.bottom, -8) }
                 .accessibilityLabel("เพิ่มแถว")
             ZStack(alignment: .top) {
                 ForEach(plan.rows) { r in head(r).frame(width: TimelinePlan.heads, height: r.height + TimelinePlan.gap).offset(y: r.y - TimelinePlan.gap / 2 - state.lift) }

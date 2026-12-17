@@ -137,7 +137,7 @@ private struct CreatorServices: View {
                 Circle().fill(closed ? AnyShapeStyle(.n400) : AnyShapeStyle(c.availability == "limited" ? .warn : .good)).frame(width: 9, height: 9).accessibilityHidden(true)
                 Text(Labels.availability[c.availability]).font(.app(.small, .medium)).foregroundStyle(.ink)
                 Spacer(minLength: 8)
-                if page.rate > 0 { HStack(alignment: .firstTextBaseline, spacing: 5) { Text("เริ่มต้น").font(.app(.small)); Text(Fmt.baht(page.rate)).font(.app(.heading, .semibold)).foregroundStyle(.ink); Text("ต่อคลิป").font(.app(.small)) }.monospacedDigit().foregroundStyle(.ink2) }
+                if page.rate > 0 { HStack(alignment: .firstTextBaseline, spacing: 5) { Text("เริ่มต้น").font(.app(.small)); Text(Fmt.baht(page.rate)).oneLine().font(.app(.heading, .semibold)).foregroundStyle(.ink); Text("ต่อคลิป").font(.app(.small)) }.monospacedDigit().foregroundStyle(.ink2) }
                 else { Text("ยังไม่ระบุราคา").font(.app(.small)).foregroundStyle(.ink2) }
             }
             if page.services.isEmpty {

@@ -18,14 +18,14 @@ struct EdityPayouts: View {
                 Button("ไปใส่เลย", action: fill).buttonStyle(.line)
             }
             Rows(payouts) { p in
-                HStack(alignment: .top, spacing: 12) {
+                Beside(alignment: .top, spacing: 12) {
                     VStack(alignment: .leading, spacing: 5) {
                         Text(p.label).font(.app(.body, .medium)).foregroundStyle(.ink)
                         FactLine("ยอดเต็ม \(Fmt.baht(p.grossThb))", "ค่าบริการ \(Fmt.baht(p.feeThb))", p.whtThb > 0 ? "ภาษีหัก ณ ที่จ่าย \(Fmt.baht(p.whtThb))" : nil)
                         Tag(state(p), p.status == "paid" ? .good : .plain)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(Fmt.baht(p.toAccount)).font(.app(.lead, .semibold)).monospacedDigit().foregroundStyle(.ink)
+                    Text(Fmt.baht(p.toAccount)).oneLine().font(.app(.lead, .semibold)).monospacedDigit().foregroundStyle(.ink)
                 }
                 .padding(.vertical, 12)
             }

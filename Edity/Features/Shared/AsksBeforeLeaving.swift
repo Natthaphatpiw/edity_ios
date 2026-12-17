@@ -17,7 +17,8 @@ private struct AsksBeforeLeaving: ViewModifier {
             .onAppear { hold(changed) }
             .onChange(of: changed) { hold($1) }
             .onDisappear { hold(false) }
-            .confirmationDialog("ที่แก้ไว้ยังไม่ได้บันทึก", isPresented: $asking, titleVisibility: .visible) {
+            // an alert, not a dialog of actions: that one leaves the way to stay unsaid
+            .alert("ที่แก้ไว้ยังไม่ได้บันทึก", isPresented: $asking) {
                 Button("ออกโดยไม่บันทึก", role: .destructive) { dismiss() }
                 Button("แก้ต่อ", role: .cancel) {}
             }

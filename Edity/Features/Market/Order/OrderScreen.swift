@@ -5,6 +5,7 @@ import SwiftUI
 struct OrderScreen: View {
     @State private var desk: OrderDesk
     @State private var details = false
+    @State private var both = false
     @State private var session = Session.shared
     @Environment(\.scenePhase) private var phase
 
@@ -32,19 +33,28 @@ struct OrderScreen: View {
     }
 
     private func room(_ d: OrderRoom) -> some View {
-        Group { if details { OrderDetails(desk: desk, d: d) } else { OrderChat(desk: desk, d: d) } }
-            .safeAreaInset(edge: .top, spacing: 0) { OrderHead(d: d, details: $details) }
-            .safeAreaInset(edge: .bottom, spacing: 0) { OrderFoot(desk: desk, d: d, details: details) }
-            .background { SkyTop() }
-            .toolbarVisibility(.hidden, for: .navigationBar).navigationTitle(d.order.title)
+        // one arrangement for both widths: a folding phone that closes while a message is typed keeps the same line, and its keyboard
+        HStack(alignment: .top, spacing: -12) {
+            Group { if details, !both { OrderDetails(desk: desk, d: d) } else { OrderChat(desk: desk, d: d) } }
+                .safeAreaInset(edge: .bottom, spacing: 0) { OrderFoot(desk: desk, d: d, details: details && !both) }
+            if both { OrderDetails(desk: desk, d: d, step: false).frame(width: 392) }
+        }
+        .frame(maxWidth: both ? Metrics.pair : .infinity).frame(maxWidth: .infinity)
+        .safeAreaInset(edge: .top, spacing: 0) { OrderHead(d: d, both: both, details: $details) }
+        .background { SkyTop() }
+        .onGeometryChange(for: Bool.self) { $0.size.width >= Metrics.twoColumns } action: { both = $0 }
+        .toolbarVisibility(.hidden, for: .navigationBar).navigationTitle(d.order.title)
     }
 }
 
 /// Who it is with, what it is about, how far it is; and the way to the deal behind the conversation.
 private struct OrderHead: View {
     let d: OrderRoom
+    /// the deal already stands beside the conversation
+    let both: Bool
     @Binding var details: Bool
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
         let o = d.order
@@ -59,21 +69,24 @@ private struct OrderHead: View {
                     .frame(maxWidth: .infinity, minHeight: Metrics.touch, alignment: .leading).contentShape(.rect)
                 }
                 .buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityHint(d.isBuyer ? "เปิดโปรไฟล์ครีเอเตอร์" : "")
-                Button(details ? "แชท" : "รายละเอียด") { Haptic.pick(); withAnimation(.move) { details.toggle() } }.buttonStyle(.line).fixedSize()
+                // the name of who it is with comes first: at the largest sizes this button is a picture
+                if both { EmptyView() }
+                else if type.isAccessibilitySize { RoundButton(details ? "bubble.left" : "list.bullet", details ? "แชท" : "รายละเอียด") { Haptic.pick(); withAnimation(.move) { details.toggle() } } }
+                else { Button(details ? "แชท" : "รายละเอียด") { Haptic.pick(); withAnimation(.move) { details.toggle() } }.buttonStyle(.line).fixedSize() }
             }
-            HStack(spacing: 10) {
+            Beside(spacing: 10) {
                 if let at = o.stage {
                     HStack(spacing: 5) {
                         ForEach(o.path.indices, id: \.self) { i in Capsule().fill(i < at || o.status == .completed ? Color.ink : i == at ? .sky : Color.n300).frame(height: 6) }
                     }
                 }
                 Text(Labels.orderStatus[o.status]).font(.app(.small, .medium)).foregroundStyle(o.status == .disputed ? .bad : .ink).lineLimit(1).fixedSize()
-                if o.stage == nil { Spacer(minLength: 0) }
+                if o.stage == nil, !type.isAccessibilitySize { Spacer(minLength: 0) }
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Labels.orderStatus[o.status] + (o.stage.map { " ขั้นที่ \($0 + 1) จาก \(o.path.count)" } ?? ""))
         }
-        .frame(maxWidth: Metrics.column).padding(.horizontal, Metrics.gutter).padding(.top, 6).padding(.bottom, 10).frame(maxWidth: .infinity)
+        .padding(.horizontal, Metrics.gutter).frame(maxWidth: both ? Metrics.pair : Metrics.column + 2 * Metrics.gutter).padding(.top, 6).padding(.bottom, 10).frame(maxWidth: .infinity)
         .background { TopFade(on: true) }
     }
 }
@@ -101,7 +114,7 @@ private struct OrderFoot: View {
         HStack(alignment: .bottom, spacing: 8) {
             TextField("", text: $desk.words, prompt: Text(desk.asCreator ? "ตอบแทนครีเอเตอร์" : "พิมพ์ข้อความ").foregroundStyle(.muted), axis: .vertical)
                 .lineLimit(1...4).focused($writing).font(.app(.body)).foregroundStyle(.ink).tint(.skyDeep)
-                .padding(.horizontal, 18).padding(.vertical, 12).frame(minHeight: 48).background(.white, in: .rect(cornerRadius: 24, style: .continuous)).lift()
+                .padding(.horizontal, 18).padding(.vertical, 12).frame(minHeight: 48).background(.white, in: .rect(cornerRadius: 24, style: .continuous)).lift().tapToType()
                 .accessibilityLabel("ข้อความ")
                 .onChange(of: desk.words) { _, t in if t.count > 1000 { desk.words = String(t.prefix(1000)) } }
             SendButton(off: desk.words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {

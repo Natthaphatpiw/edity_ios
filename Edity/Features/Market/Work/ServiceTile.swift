@@ -22,6 +22,7 @@ struct ServiceTile: View {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .firstTextBaseline) { Rating(service.rating, service.reviewCount); answers; Spacer(minLength: 8); price }
                     HStack(alignment: .firstTextBaseline) { VStack(alignment: .leading, spacing: 2) { Rating(service.rating, service.reviewCount); answers }; Spacer(minLength: 8); price }
+                    VStack(alignment: .leading, spacing: 2) { Rating(service.rating, service.reviewCount); answers; price }.frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .monospacedDigit().plate()
             }
@@ -37,7 +38,7 @@ struct ServiceTile: View {
     private var price: some View {
         HStack(alignment: .firstTextBaseline) {
             Text("เริ่มต้น").font(.app(.small)).foregroundStyle(.ink2)
-            Text(Fmt.baht(service.startingPrice)).font(.app(.heading, .semibold)).foregroundStyle(.ink)
+            Text(Fmt.baht(service.startingPrice)).oneLine().font(.app(.heading, .semibold)).foregroundStyle(.ink)
         }
         .lineLimit(1)
     }
@@ -66,7 +67,7 @@ struct ServiceRow: View {
                     Text(service.title).font(.app(.body, .medium)).foregroundStyle(.ink).lineLimit(2)
                     if named { PersonName(service.creator.name, verified: service.creator.verified, demo: service.creator.demo, step: .label) }
                     HStack(spacing: 10) { PlatformMarks(Array(service.platforms.prefix(4)), 15); Rating(service.rating, service.reviewCount) }
-                    HStack(alignment: .firstTextBaseline, spacing: 6) { Text("เริ่มต้น").font(.app(.small)).foregroundStyle(.ink2); Text(Fmt.baht(service.startingPrice)).font(.app(.lead, .semibold)).monospacedDigit().foregroundStyle(.ink) }
+                    HStack(alignment: .firstTextBaseline, spacing: 6) { Text("เริ่มต้น").font(.app(.small)).foregroundStyle(.ink2); Text(Fmt.baht(service.startingPrice)).oneLine().font(.app(.lead, .semibold)).monospacedDigit().foregroundStyle(.ink) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

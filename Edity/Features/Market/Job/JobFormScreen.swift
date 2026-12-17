@@ -17,7 +17,7 @@ struct JobFormScreen: View {
                 if session.ready, !session.signedIn { EmptyNote(.megaphone, "เข้าสู่ระบบก่อน แล้วกลับมาลงประกาศได้เลย", button: "เข้าสู่ระบบ") { Router.shared.signIn() } } else { form }
             } bottom: {
                 if session.signedIn {
-                    if d.most > 0 { HStack { Text("จ่ายสูงสุดรวม").foregroundStyle(.ink2); Spacer(); Text(Fmt.baht(d.most)).font(.app(.lead, .semibold)).monospacedDigit().foregroundStyle(.ink) }.font(.app(.label)).padding(.horizontal, 6) }
+                    if d.most > 0 { HStack { Text("จ่ายสูงสุดรวม").foregroundStyle(.ink2); Spacer(); Text(Fmt.baht(d.most)).oneLine().font(.app(.lead, .semibold)).monospacedDigit().foregroundStyle(.ink) }.font(.app(.label)).padding(.horizontal, 6) }
                     ActionButton("ลงประกาศ", busy: "กำลังลงประกาศ") {
                         if let wrong = d.check() {
                             Toast.show("ยังลงประกาศไม่ได้ แก้ช่องที่มีข้อความสีแดงก่อน", .bad)

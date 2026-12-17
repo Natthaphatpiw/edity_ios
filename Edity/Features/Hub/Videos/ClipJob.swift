@@ -80,7 +80,7 @@ struct ClipSheet<Content: View>: View {
             .overlay(alignment: .top) { ToastView() }
             .interactiveDismissDisabled(job.busy)
             .presentationDragIndicator(.visible).presentationCornerRadius(32)
-            .confirmationDialog("งานนี้ยังไม่เสร็จ", isPresented: $asking, titleVisibility: .visible) {
+            .alert("งานนี้ยังไม่เสร็จ", isPresented: $asking) {
                 Button("หยุดและปิด", role: .destructive) { job.cancel(); dismiss() }
                 Button("ทำต่อ", role: .cancel) {}
             }

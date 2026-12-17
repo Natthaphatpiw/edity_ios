@@ -53,7 +53,7 @@ private struct OrderSummary: View {
         let o = d.order
         VStack(alignment: .leading, spacing: 2) {
             Text(d.isBuyer ? "ยอดที่คุณจ่าย" : "ยอดที่คุณจะได้รับ").font(.app(.small)).foregroundStyle(.ink2)
-            Text(Fmt.baht(d.isBuyer ? d.payable : d.creatorNet)).font(.app(.title, .semibold)).monospacedDigit().foregroundStyle(.ink).padding(.bottom, 4)
+            Text(Fmt.baht(d.isBuyer ? d.payable : d.creatorNet)).oneLine().font(.app(.title, .semibold)).monospacedDigit().foregroundStyle(.ink).padding(.bottom, 4)
             if !o.packageName.isEmpty { Pair("แพ็กเกจ", o.packageName) }
             if let due = o.dueAt, !due.isEmpty { Pair("ส่งร่าง", Fmt.thai(due)) } else { Pair("ส่งร่างใน", "\(Int(o.days)) วัน") }
             Pair("ขอแก้ได้", "\(Int(o.revisionsAllowed)) ครั้ง")
@@ -93,7 +93,7 @@ private struct OrderEventCard: View {
         HStack(alignment: .top, spacing: 12) {
             Duo(icon, 24)
             VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Beside(alignment: .firstTextBaseline, spacing: 8) {
                     Text(Labels.orderStatus[e.status]).font(.app(.label, .medium)).foregroundStyle(.ink).frame(maxWidth: .infinity, alignment: .leading)
                     Text(Fmt.thai(e.at, time: true)).font(.app(.tiny)).monospacedDigit().foregroundStyle(.ink2).fixedSize()
                 }

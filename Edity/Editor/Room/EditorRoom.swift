@@ -47,17 +47,13 @@ struct EditorRoom: View {
         }
         .background { if !exporting, !listing { EditorKeys(model: model, stage: stage, timeline: timeline, full: $full, export: export) } }
         .background { if full { Color.ink.ignoresSafeArea() } else { SkyTop() } }
+        // a desk of small tools around a picture: past this size the words push the picture out, so names stay readable by the large content viewer
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .statusBarHidden(full)
         .persistentSystemOverlays(full ? .hidden : .automatic)
         .overlay { if exporting { ExportScreen(model: model) { withAnimation(.move) { exporting = false } }.transition(.move(edge: .bottom)) } }
         .sheet(isPresented: $listing) { ProjectList(model: model) }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { n in
-            // turning the phone announces a keyboard too: only one that takes room counts
-            guard let f = n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
-            let screen = UIScreen.main.bounds, taken = f.width > screen.width * 0.8 && screen.height - f.minY > 120
-            if taken != typing { withAnimation(.easeOut(duration: 0.2)) { typing = taken } }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in if typing { withAnimation(.easeOut(duration: 0.2)) { typing = false } } }
+        .followsKeyboard($typing)
         .modifier(SoundBreaks(model: model))
         .onAppear {
             guard !told else { return }

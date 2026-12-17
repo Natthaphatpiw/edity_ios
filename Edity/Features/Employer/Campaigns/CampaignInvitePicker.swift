@@ -89,7 +89,7 @@ struct CampaignInvitePicker: View {
             if on { picked.removeAll { $0.id == c.id } } else if picked.count < Self.most { picked.append(c) }
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: on || there ? "checkmark.circle.fill" : "circle").font(.system(size: 24)).foregroundStyle(on ? .ink : .n400).accessibilityHidden(true)
+                Image(systemName: on || there ? "checkmark.circle.fill" : "circle").font(.system(size: 24)).foregroundStyle(on ? .ink : .muted).accessibilityHidden(true)
                 Avatar(c.name, image: c.avatar, size: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     PersonName(c.name, verified: c.verified, demo: c.demo)

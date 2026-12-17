@@ -4,6 +4,7 @@ import SwiftUI
 struct VideoScreen: View {
     private enum Tool: Identifiable { case review, openings, lemon8; var id: Self { self } }
     let orderId: String?
+    @Environment(\.dynamicTypeSize) private var type
     @State private var store = VideoStore.shared
     @State private var clip: Loader<CreatorVideo>
     @State private var profile = Loader<HubProfile> { try await API.get("/v1/hub/profile") }
@@ -61,8 +62,8 @@ struct VideoScreen: View {
         }
         .buttonStyle(.line).disabled(job.busy)
         Card(spacing: 0) {
-            Row(.layers, "ทำ 3 แบบเปิดไว้ยิงแอด", sub: "เปลี่ยนช่วงเปิด เนื้อคลิปเดิม ได้ 3 คลิปเต็ม", action: { tool = .openings }) { price(OpeningsSheet.credits) }
-            if v.aspectRatio != "3:4" { Hairline(); Row(.resize, "ทำเวอร์ชัน Lemon8", sub: "คลิป 3:4 รูปปก และแคปชัน", action: { tool = .lemon8 }) { price(Lemon8Sheet.credits) } }
+            Row(.layers, "ทำ 3 แบบเปิดไว้ยิงแอด", sub: "เปลี่ยนช่วงเปิด เนื้อคลิปเดิม ได้ 3 คลิปเต็ม" + under(OpeningsSheet.credits), action: { tool = .openings }) { price(OpeningsSheet.credits) }
+            if v.aspectRatio != "3:4" { Hairline(); Row(.resize, "ทำเวอร์ชัน Lemon8", sub: "คลิป 3:4 รูปปก และแคปชัน" + under(Lemon8Sheet.credits), action: { tool = .lemon8 }) { price(Lemon8Sheet.credits) } }
             Hairline()
             if (profile.value?.creator?.portfolio ?? []).contains(where: { $0.videoUrl == v.url }) { Row(.star, "โชว์ในโปรไฟล์อยู่", sub: "นายจ้างกดเล่นได้ในหน้าโปรไฟล์", action: { Router.shared.go(.portfolio) }) }
             else { Row(.star, "โชว์ในโปรไฟล์", sub: "นายจ้างกดเล่นได้ในหน้าโปรไฟล์", action: { Router.shared.go(.portfolioWith(video: v.id)) }) }
@@ -82,7 +83,9 @@ struct VideoScreen: View {
         }
     }
 
-    private func price(_ n: Int) -> some View { Text("\(n) เครดิต").font(.app(.small)).monospacedDigit().foregroundStyle(.ink2).fixedSize() }
+    /// at the right end, or in the line below the name once the type leaves no room there
+    @ViewBuilder private func price(_ n: Int) -> some View { if !type.isAccessibilitySize { Text("\(n) เครดิต").font(.app(.small)).monospacedDigit().foregroundStyle(.ink2).fixedSize() } }
+    private func under(_ n: Int) -> String { type.isAccessibilitySize ? " ใช้ \(n) เครดิต" : "" }
 
     /// the clip this one was made from, and the others made from the same
     private func family(_ v: CreatorVideo) -> [CreatorVideo] {

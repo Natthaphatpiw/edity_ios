@@ -50,7 +50,7 @@ struct ScriptWishScreen: View {
                 .frame(minHeight: 56)
             } else {
                 Text(Session.shared.isPro ? "ใช้ราว 1 เครดิต เขียนได้ไม่จำกัดครั้ง" : "ใช้ราว 1 เครดิต แพ็กเกจฟรีเขียนได้เดือนละ 3 ครั้ง").font(.app(.small)).foregroundStyle(.ink2)
-                HStack(spacing: 10) {
+                Beside(spacing: 10) {
                     if let back { Button("กลับไปบทเดิม", action: back).buttonStyle(.lineLarge) }
                     Button("เขียนสคริปต์", action: write).buttonStyle(.inkLarge).disabled(form.product.trimmedText.count < 2)
                 }

@@ -32,7 +32,7 @@ struct TemplateScreen: View {
     @ViewBuilder private func content(_ a: Answer) -> some View {
         let t = a.template.template
         Group {
-            if let v = t.previewVideo, let url = Hosts.media(v) { LoopPlayer(url: url, shape: t.aspectRatio.shape, poster: t.cover) }
+            if let v = t.previewVideo, let url = Hosts.media(v) { LoopPlayer(url: url, shape: t.aspectRatio.shape, poster: t.cover, label: "ตัวอย่างเทมเพลต \(t.title)") }
             else { Picture(t.cover).aspectRatio(t.aspectRatio.shape, contentMode: .fit).background(.ink).clipShape(.rect(cornerRadius: 28, style: .continuous)).accessibilityHidden(true) }
         }
         .frame(maxHeight: 440).frame(maxWidth: .infinity)

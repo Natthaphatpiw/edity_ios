@@ -47,8 +47,8 @@ struct OfferSheet: View {
                 Text("AI อ่านประกาศกับโปรไฟล์ของคุณ ใช้เครดิตตามจริง แล้วคุณแก้ก่อนส่งได้").font(.app(.small)).foregroundStyle(.ink2)
             }
             if let c = coached { advice(c) }
-            HStack(alignment: .top, spacing: 12) {
-                if let f = job.fixedPrice { Field("ค่าจ้าง") { Text(Fmt.baht(f)).font(.app(.heading, .semibold)).monospacedDigit().foregroundStyle(.ink).frame(minHeight: 52) } }
+            Beside(alignment: .top, spacing: 12) {
+                if let f = job.fixedPrice { Field("ค่าจ้าง") { Text(Fmt.baht(f)).oneLine().font(.app(.heading, .semibold)).monospacedDigit().foregroundStyle(.ink).frame(minHeight: 52) } }
                 else { NumberInput("ราคาที่เสนอ", value: $price, unit: "บาท") }
                 NumberInput("ส่งร่างใน", value: $days, unit: "วัน").onChange(of: days) { _, n in if n > 90 { days = 90 } }
             }

@@ -74,7 +74,7 @@ struct EmployerPlanScreen: View {
         return Card {
             HStack { Text(p.name).font(.app(.heading, .semibold)).foregroundStyle(.ink); Spacer(); if mine { Tag("ใช้อยู่ตอนนี้", .ink) } }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(Fmt.baht(p.priceThb)).font(.app(.hero, .semibold)).foregroundStyle(.ink).monospacedDigit()
+                Text(Fmt.baht(p.priceThb)).oneLine().font(.app(.hero, .semibold)).foregroundStyle(.ink).monospacedDigit()
                 if p.priceThb > 0 { Text("ต่อ 30 วัน").font(.app(.small)).foregroundStyle(.ink2) }
             }
             Hairline()

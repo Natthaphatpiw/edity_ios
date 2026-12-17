@@ -22,8 +22,8 @@ struct InviteCard: View {
                 }
             }
             if price > 0 {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(Fmt.baht(price)).font(.app(.title, .semibold)).monospacedDigit().foregroundStyle(.ink)
+                Beside(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(Fmt.baht(price)).oneLine().font(.app(.title, .semibold)).monospacedDigit().foregroundStyle(.ink)
                     Text(i.fixedPrice ? "แบรนด์จ่ายไว้แล้ว" : i.price != nil ? "ราคาที่คุณเสนอ" : "งบต่อคน").font(.app(.small)).foregroundStyle(.ink2)
                 }
                 .accessibilityElement(children: .combine)
@@ -47,7 +47,7 @@ struct InviteCard: View {
 
     @ViewBuilder private var answers: some View {
         if i.status == .invited {
-            HStack(spacing: 10) { Button("ไม่สะดวก", action: no).buttonStyle(.lineLarge); Button("สนใจรับงาน", action: yes).buttonStyle(.inkLarge) }
+            Beside(spacing: 10) { Button("ไม่สะดวก", action: no).buttonStyle(.lineLarge); Button("สนใจรับงาน", action: yes).buttonStyle(.inkLarge) }
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 Tag(i.status == .applied ? "ตอบรับแล้ว รอแบรนด์ตกลงจ้าง" : Labels.campaignMemberStatus[i.status], i.status == .applied ? .sky : .plain)

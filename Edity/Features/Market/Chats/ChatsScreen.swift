@@ -86,7 +86,7 @@ private struct ChatRow: View {
             HStack(alignment: .top, spacing: 14) {
                 Avatar(name, size: 52)
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Beside(alignment: .firstTextBaseline, spacing: 8) {
                         Text(name).font(.app(.body, .semibold)).foregroundStyle(.ink).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                         Text(o.lastAt.briefly).font(.app(.tiny)).monospacedDigit().foregroundStyle(.ink2).fixedSize()
                     }

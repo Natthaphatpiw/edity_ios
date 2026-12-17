@@ -97,7 +97,7 @@ private struct DealPrice: View {
         let deal = d.deal
         Card(.sky, spacing: 4) {
             Text("รวมที่ต้องชำระ").font(.app(.small, .medium)).foregroundStyle(.n700)
-            Text(Fmt.baht(d.total)).font(.app(.title, .semibold)).monospacedDigit().foregroundStyle(.ink).padding(.bottom, 4)
+            Text(Fmt.baht(d.total)).oneLine().font(.app(.title, .semibold)).monospacedDigit().foregroundStyle(.ink).padding(.bottom, 4)
             Pair("ราคางาน", Fmt.baht(deal.price))
             if deal.editableHandoff { Pair("ไฟล์โปรเจกต์", Fmt.baht(fees.now.editableHandoffThb)) }
             Pair("ค่าบริการ", d.buyerFee > 0 ? Fmt.baht(d.buyerFee) : "ไม่มี")
@@ -122,7 +122,7 @@ private struct DealPrice: View {
         else {
             let url = siteLink("/deal/\(token)")
             Text("นี่คือหน้าที่ลูกค้าจะเห็น ส่งลิงก์นี้ให้เขากดรับ").font(.app(.body)).foregroundStyle(.ink)
-            HStack(spacing: 8) {
+            Beside(spacing: 8) {
                 ShareLink(item: url) { Label("ส่งลิงก์", systemImage: "square.and.arrow.up") }.buttonStyle(.ink)
                 Button("คัดลอกลิงก์", systemImage: "doc.on.doc") { copy(url.absoluteString) }.buttonStyle(.line)
             }

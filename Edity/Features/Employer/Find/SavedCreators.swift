@@ -40,7 +40,7 @@ struct SaveStar: View {
     var body: some View {
         let on = saved.has(creator)
         Button { saved.toggle(creator) } label: {
-            Image(systemName: on ? "star.fill" : "star").font(.system(size: 18, weight: .medium)).foregroundStyle(on ? .ink : .n400).frame(width: 44, height: 44).contentShape(.rect)
+            Image(systemName: on ? "star.fill" : "star").font(.system(size: 18, weight: .medium)).foregroundStyle(on ? .ink : .muted).frame(width: 44, height: 44).contentShape(.rect)
         }
         .buttonStyle(Press())
         .accessibilityLabel(on ? "เอา \(creator.name) ออกจากที่เก็บไว้" : "เก็บ \(creator.name) ไว้ก่อน")

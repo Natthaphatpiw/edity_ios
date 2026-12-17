@@ -119,7 +119,7 @@ struct HomeScreen: View {
             Load(people) { page in
                 Rows(Array(page.items.prefix(3))) { s in
                     Row(s.creator.name, sub: Labels.marketCategories[s.category] + (s.creator.platforms.first.map { " \(Fmt.count($0.followers)) ผู้ติดตาม" } ?? ""), chevron: false) { router.go(.service(s.id)) } media: { Avatar(s.creator.name, image: s.creator.avatar) } trailing: {
-                        VStack(alignment: .trailing, spacing: 0) { Text("เริ่มต้น").font(.app(.tiny)).foregroundStyle(.ink2); Text(Fmt.baht(s.startingPrice)).font(.app(.body, .semibold)).monospacedDigit().foregroundStyle(.ink) }
+                        VStack(alignment: .trailing, spacing: 0) { Text("เริ่มต้น").font(.app(.tiny)).foregroundStyle(.ink2); Text(Fmt.baht(s.startingPrice)).oneLine().font(.app(.body, .semibold)).monospacedDigit().foregroundStyle(.ink) }
                     }
                 }
             } skeleton: { RowSkeleton(rows: 3) }

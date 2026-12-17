@@ -8,13 +8,18 @@ struct PersonName: View {
     var promoted = false
     var step = TypeStep.body
     init(_ name: String, verified: Bool = false, demo: Bool = false, promoted: Bool = false, step: TypeStep = .body) { self.name = name; self.verified = verified; self.demo = demo; self.promoted = promoted; self.step = step }
+    @Environment(\.dynamicTypeSize) private var type
+
     var body: some View {
-        HStack(spacing: 6) {
-            Text(name).font(.app(step, step == .body ? .medium : .semibold)).foregroundStyle(.ink).lineLimit(1)
-            if verified { Duo(.shield, 16).accessibilityHidden(false).accessibilityLabel("ยืนยันตัวตนแล้ว") }
-            if demo { SampleTag() } else if promoted { Tag("โปรโมต") }
-        }
+        // at the largest sizes the tag goes under the name, which keeps the whole line
+        if type.isAccessibilitySize { VStack(alignment: .leading, spacing: 4) { HStack(spacing: 6) { who }; tag } } else { HStack(spacing: 6) { who; tag } }
     }
+
+    @ViewBuilder private var who: some View {
+        Text(name).font(.app(step, step == .body ? .medium : .semibold)).foregroundStyle(.ink).lineLimit(type.isAccessibilitySize ? 2 : 1)
+        if verified { Duo(.shield, 16).accessibilityHidden(false).accessibilityLabel("ยืนยันตัวตนแล้ว") }
+    }
+    @ViewBuilder private var tag: some View { if demo { SampleTag() } else if promoted { Tag("โปรโมต") } }
 }
 
 /// Short facts in one line that wraps, parted by space alone. Empty ones are left out.

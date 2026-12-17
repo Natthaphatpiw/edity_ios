@@ -20,9 +20,9 @@ struct JobCard: View {
                     PlatformMarks(job.platforms)
                     FactLine(job.followerMin > 0 ? "ผู้ติดตาม \(Fmt.count(job.followerMin)) ขึ้นไป" : nil, job.creatorsWanted > 1 ? "รับ \(Int(job.creatorsWanted)) คน" : nil, job.sendsProduct ? "ส่งสินค้าให้" : nil, (job.sparkAdsDays ?? 0) > 0 ? adRights(job.sparkAdsDays) : nil)
                 }
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Beside(alignment: .firstTextBaseline) {
                     Text(job.budget).font(.app(job.budgetMax > 0 ? .heading : .label, .semibold)).foregroundStyle(.ink).frame(maxWidth: .infinity, alignment: .leading)
-                    VStack(alignment: .trailing, spacing: 1) {
+                    EndColumn(spacing: 1) {
                         Text("ส่งงาน \(Fmt.thai(job.due))").foregroundStyle(.ink)
                         Text(job.isOpen ? (job.proposalCount > 0 ? "\(Int(job.proposalCount)) ข้อเสนอ" : "ยังไม่มีคนยื่น") : "ปิดรับแล้ว").foregroundStyle(.ink2)
                     }

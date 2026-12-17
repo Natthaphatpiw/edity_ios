@@ -29,14 +29,14 @@ struct JobRow: View {
     let job: JobPost
     var body: some View {
         Button { Router.shared.go(.job(job.id)) } label: {
-            HStack(alignment: .top, spacing: 14) {
+            Beside(alignment: .top, spacing: 14) {
                 Avatar(job.brandName)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(job.title).font(.app(.body, .medium)).foregroundStyle(.ink).lineLimit(2)
                     Text("\(job.brandName) ส่งงาน \(Fmt.thai(job.due))").font(.app(.small)).foregroundStyle(.ink2).lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Text(Fmt.baht(job.budgetMax)).font(.app(.lead, .semibold)).monospacedDigit().foregroundStyle(.ink)
+                Text(Fmt.baht(job.budgetMax)).oneLine().font(.app(.lead, .semibold)).monospacedDigit().foregroundStyle(.ink)
             }
             .multilineTextAlignment(.leading).padding(.vertical, 12).contentShape(.rect)
         }
@@ -46,12 +46,13 @@ struct JobRow: View {
 
 /// the credits pill and the bell at the right of the home screen's top bar
 struct AccountPills: View {
+    @Environment(\.dynamicTypeSize) private var type
     @State private var session = Session.shared
     @State private var waiting = Waiting.shared
     var body: some View {
         HStack(spacing: 8) {
             if let u = session.user {
-                Button { Router.shared.go(.credits) } label: { Text(creditLabel(u)).font(.app(.small, .medium)).monospacedDigit().foregroundStyle(.ink).padding(.horizontal, 18).frame(minHeight: 48).background(.white.opacity(0.72), in: .capsule).overlay(Capsule().strokeBorder(.white, lineWidth: 1)) }.buttonStyle(Press())
+                Button { Router.shared.go(.credits) } label: { Text(type.isAccessibilitySize && creditLabel(u).hasSuffix("เครดิต") ? Fmt.number(u.credits) : creditLabel(u)).font(.app(.small, .medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(.ink).padding(.horizontal, 18).frame(minHeight: 48).background(.white.opacity(0.72), in: .capsule).overlay(Capsule().strokeBorder(.white, lineWidth: 1)) }.buttonStyle(Press()).accessibilityLabel(creditLabel(u))
                 Button { Router.shared.sheet = .waiting } label: { Duo(.bell, 22).frame(width: 48, height: 48).background(.white, in: .circle).lift().overlay(alignment: .topTrailing) { if waiting.total > 0 { Count(waiting.total).offset(x: 3, y: -3) } } }
                     .buttonStyle(Press()).accessibilityLabel(waiting.total > 0 ? "การแจ้งเตือน มี \(waiting.total) เรื่องรอคุณ" : "การแจ้งเตือน")
             } else if session.ready {

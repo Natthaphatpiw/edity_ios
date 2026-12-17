@@ -44,8 +44,32 @@ extension View {
     func cardSurface(sky: Bool = false) -> some View { modifier(Surface(tone: sky ? .sky : .plain)) }
     /// a quiet plate inside a card
     func plate(_ padding: CGFloat = 14) -> some View { self.padding(padding).frame(maxWidth: .infinity, alignment: .leading).background(.n100, in: .rect(cornerRadius: Metrics.innerRadius, style: .continuous)) }
+    /// a price or a date: smaller before it would break over two lines
+    func oneLine() -> some View { lineLimit(1).minimumScaleFactor(0.6) }
     /// the soft lift of a white control on the ground
     func lift() -> some View { shadow(color: Color(hex: 0x1e2a3c, 0.10), radius: 2.5, y: 1) }
+}
+
+/// Things side by side, and one under the other at the largest type sizes, where a row would cut a name or break a price.
+struct Beside<Content: View>: View {
+    var alignment: VerticalAlignment = .center
+    var spacing: CGFloat = 12
+    @ViewBuilder var content: Content
+    @Environment(\.dynamicTypeSize) private var type
+    init(alignment: VerticalAlignment = .center, spacing: CGFloat = 12, @ViewBuilder content: () -> Content) { self.alignment = alignment; self.spacing = spacing; self.content = content() }
+    var body: some View {
+        if type.isAccessibilitySize { VStack(alignment: .leading, spacing: min(spacing, 8)) { content }.frame(maxWidth: .infinity, alignment: .leading) }
+        else { HStack(alignment: alignment, spacing: spacing) { content } }
+    }
+}
+
+/// What stands at the right of a `Beside`, a price with a word under it; it starts at the left once it is stacked.
+struct EndColumn<Content: View>: View {
+    var spacing: CGFloat = 0
+    @ViewBuilder var content: Content
+    @Environment(\.dynamicTypeSize) private var type
+    init(spacing: CGFloat = 0, @ViewBuilder content: () -> Content) { self.spacing = spacing; self.content = content() }
+    var body: some View { VStack(alignment: type.isAccessibilitySize ? .leading : .trailing, spacing: spacing) { content } }
 }
 
 /// The first line of a card or of a block on the ground, with one link at its right.
@@ -58,7 +82,7 @@ struct CardHead: View {
     init(_ title: String, sub: String? = nil, more: String? = nil, action: (() -> Void)? = nil) { self.title = title; self.sub = sub; self.more = more; self.action = action }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        Beside(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.app(.heading, .semibold)).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
                 if let sub { Text(sub).font(.app(.small)).foregroundStyle(.ink2) }
@@ -149,10 +173,14 @@ struct Tag: View {
     enum Tone { case plain, sky, good, bad, warn, ink, alert }
     let text: String
     var tone = Tone.plain
+    @Environment(\.dynamicTypeSize) private var type
     init(_ text: String, _ tone: Tone = .plain) { self.text = text; self.tone = tone }
 
     var body: some View {
-        Text(text).font(.app(.tiny, .medium)).lineLimit(1).foregroundStyle(ink).padding(.horizontal, 10).frame(minHeight: 24).background(ground, in: .capsule).fixedSize()
+        // one line always, until the type is so large that the line would push past the screen
+        let big = type.isAccessibilitySize
+        Text(text).font(.app(.tiny, .medium)).lineLimit(big ? 3 : 1).foregroundStyle(ink).padding(.horizontal, 10).padding(.vertical, big ? 2 : 0).frame(minHeight: 24)
+            .background(ground, in: .rect(cornerRadius: big ? 14 : 100, style: .continuous)).fixedSize(horizontal: !big, vertical: true)
     }
     private var ink: Color { switch tone { case .plain: .n700; case .sky: .skyInk; case .good: .good; case .bad: .bad; case .warn: .warn; case .ink, .alert: .white } }
     private var ground: Color { switch tone { case .plain: Color(hex: 0xe7ebf1); case .sky: .noteSky; case .good: .goodTint; case .bad: .badTint; case .warn: .warnTint; case .ink: .ink; case .alert: .alert } }
@@ -171,7 +199,7 @@ struct Pair: View {
         HStack(alignment: .firstTextBaseline, spacing: 16) {
             Text(name).font(.app(strong ? .body : .label, strong ? .medium : .regular)).foregroundStyle(strong ? .ink : .ink2)
             Spacer(minLength: 0)
-            Text(value).font(.app(strong ? .heading : .label, strong ? .semibold : .medium)).monospacedDigit().foregroundStyle(.ink).multilineTextAlignment(.trailing)
+            Text(value).font(.app(strong ? .heading : .label, strong ? .semibold : .medium)).monospacedDigit().foregroundStyle(.ink).multilineTextAlignment(.trailing).lineLimit(value.contains(" ") ? nil : 1).minimumScaleFactor(0.6).layoutPriority(value.hasPrefix("฿") ? 1 : 0)
         }
         .padding(.vertical, 5)
         .accessibilityElement(children: .combine)
@@ -209,7 +237,7 @@ struct EmptyNote: View {
             Duo(icon, 36).padding(.bottom, 6)
             Text(title).font(.app(.lead, .semibold)).foregroundStyle(.ink)
             if let text { Text(text).font(.app(.small)).foregroundStyle(.ink2) }
-            if let button, let action { Button(button, action: action).buttonStyle(.line).padding(.top, 10).fixedSize() }
+            if let button, let action { Button(button, action: action).buttonStyle(.line).padding(.top, 10) }
         }
         .multilineTextAlignment(.center)
         .padding(.horizontal, 20).padding(.vertical, 36)
@@ -224,7 +252,7 @@ struct Trouble: View {
     var body: some View {
         VStack(spacing: 14) {
             Text(text).font(.app(.label)).foregroundStyle(.ink2).multilineTextAlignment(.center)
-            Button("ลองใหม่", action: retry).buttonStyle(.line).fixedSize()
+            Button("ลองใหม่", action: retry).buttonStyle(.line)
         }
         .padding(.vertical, 32).frame(maxWidth: .infinity)
     }
@@ -258,5 +286,14 @@ struct RowSkeleton: View {
             }
         }
         .padding(.vertical, 12)
+    }
+}
+
+/// The white a sheet stands on, from its round top to below the end of the page. It reaches the edges of the screen:
+/// a folding phone that is closed keeps its camera and clock in a strip at the side, and the white must not stop short of it.
+struct SheetGround: View {
+    var corner: CGFloat = 34
+    var body: some View {
+        UnevenRoundedRectangle(topLeadingRadius: corner, topTrailingRadius: corner, style: .continuous).fill(.white).padding(.bottom, -900).ignoresSafeArea(edges: .horizontal)
     }
 }

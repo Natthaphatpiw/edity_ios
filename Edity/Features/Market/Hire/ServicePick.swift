@@ -71,7 +71,7 @@ struct ServiceTotal: View {
     var body: some View {
         Card(.sky, spacing: 4) {
             if own {
-                Text(Fmt.baht(package.price)).font(.app(.title, .semibold)).monospacedDigit().foregroundStyle(.ink)
+                Text(Fmt.baht(package.price)).oneLine().font(.app(.title, .semibold)).monospacedDigit().foregroundStyle(.ink)
                 Text("นี่คือบริการของคุณ").font(.app(.body)).foregroundStyle(.n700)
             } else {
                 Text(package.name).font(.app(.lead, .semibold)).foregroundStyle(.ink)

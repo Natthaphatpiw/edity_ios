@@ -55,6 +55,8 @@ private struct ReviewRoomView: View {
     @State private var asking: Verdict?
     @FocusState private var writing: Bool
     @State private var height: CGFloat = 780
+    /// room for the clip to stand beside the words
+    @State private var both = false
     enum Verdict: String, Identifiable { case approve, changes; var id: String { rawValue } }
 
     private var owner: Bool { room.role == "owner" }
@@ -62,22 +64,38 @@ private struct ReviewRoomView: View {
     private var judges: Bool { !owner && !review.released && review.approvedAt == nil && (room.order.map { room.role == "buyer" && $0.status == .draftSubmitted } ?? true) }
 
     var body: some View {
+        // one arrangement for both widths: a folding phone that closes while a comment is typed keeps the same line, and its keyboard
+        HStack(alignment: .top, spacing: -12) {
+            if both {
+                ReviewPlayer(desk: desk, tall: .infinity).padding(.horizontal, Metrics.gutter).padding(.top, 8).padding(.bottom, 16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
+            words
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if !both { VStack(spacing: 8) { head; ReviewPlayer(desk: desk, tall: writing ? 150 : min(340, max(150, height * 0.34))) }.padding(.bottom, 6).frame(maxWidth: .infinity).background { TopFade(on: true) } }
+                }
+                .safeAreaInset(edge: .bottom, spacing: 0) { if judges || desk.canWrite { foot } }
+                .frame(width: both ? 432 : nil)
+        }
+        .frame(maxWidth: both ? Metrics.pair : .infinity).frame(maxWidth: .infinity)
+        .safeAreaInset(edge: .top, spacing: 0) { if both { head.padding(.bottom, 6).frame(maxWidth: .infinity).background { TopFade(on: true) } } }
+        .background { SkyTop() }
+        .toolbarVisibility(.hidden, for: .navigationBar).navigationTitle(review.title)
+        .sheet(item: $asking) { VerdictSheet(desk: desk, room: room, verdict: $0).inSheet() }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { both = $0.width >= Metrics.twoColumns; if !writing { height = $0.height } }
+        .animation(.move, value: writing)
+    }
+
+    /// what is asked, and what was said about the clip
+    private var words: some View {
         ScrollView {
             VStack(spacing: Metrics.gap) {
                 if owner { ReviewOwnerCard(desk: desk, room: room, review: review) } else { ReviewViewerCard(desk: desk, room: room, review: review, judges: judges) }
                 ReviewComments(desk: desk, owner: owner)
             }
-            .frame(maxWidth: Metrics.column).padding(.horizontal, Metrics.gutter).padding(.top, 14).padding(.bottom, 24).frame(maxWidth: .infinity)
+            .frame(maxWidth: Metrics.column).padding(.horizontal, Metrics.gutter).padding(.top, both ? 8 : 14).padding(.bottom, 24).frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
         .refreshable { await desk.load() }
-        .safeAreaInset(edge: .top, spacing: 0) { VStack(spacing: 8) { head; ReviewPlayer(desk: desk, tall: writing ? 150 : min(340, max(150, height * 0.34))) }.padding(.bottom, 6).background { TopFade(on: true) } }
-        .safeAreaInset(edge: .bottom, spacing: 0) { if judges || desk.canWrite { foot } }
-        .background { SkyTop() }
-        .toolbarVisibility(.hidden, for: .navigationBar).navigationTitle(review.title)
-        .sheet(item: $asking) { VerdictSheet(desk: desk, room: room, verdict: $0).inSheet() }
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if !writing { height = $0 } }
-        .animation(.move, value: writing)
     }
 
     @Environment(\.dismiss) private var dismiss
@@ -96,14 +114,14 @@ private struct ReviewRoomView: View {
                 } label: { RoundFace(symbol: "square.and.arrow.up") }.accessibilityLabel("ส่งลิงก์")
             }
         }
-        .frame(maxWidth: Metrics.column).padding(.horizontal, Metrics.gutter).padding(.top, 6)
+        .padding(.horizontal, Metrics.gutter).frame(maxWidth: both ? Metrics.pair : Metrics.column + 2 * Metrics.gutter).padding(.top, 6)
     }
 
     private var foot: some View {
         BottomBar {
             if judges, !writing {
                 let pins = desk.current.count { $0.authorRole == "client" }
-                HStack(spacing: 8) {
+                Beside(spacing: 8) {
                     Button("ขอแก้" + (pins > 0 ? " \(pins) จุด" : "")) { asking = .changes }.buttonStyle(.lineLarge)
                     Button("อนุมัติ") { asking = .approve }.buttonStyle(.inkLarge)
                 }

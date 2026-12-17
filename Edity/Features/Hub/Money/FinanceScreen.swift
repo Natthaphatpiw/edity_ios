@@ -98,7 +98,7 @@ struct FinanceScreen: View {
                 }
                 .accessibilityLabel("ปีภาษี \(Books.be(year))")
             }
-            Text(Fmt.baht(f.netThb)).font(.app(.hero, .semibold)).monospacedDigit().foregroundStyle(.ink).contentTransition(.numericText())
+            Text(Fmt.baht(f.netThb)).oneLine().font(.app(.hero, .semibold)).monospacedDigit().foregroundStyle(.ink).contentTransition(.numericText())
             VStack(spacing: 0) {
                 figure("รอโอน", f.pendingThb, f.pendingCount > 0 ? "\(Int(f.pendingCount)) งาน" : "ไม่มีค้าง")
                 Hairline()
@@ -112,9 +112,9 @@ struct FinanceScreen: View {
         }
     }
     private func figure(_ name: String, _ n: Double, _ note: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        Beside(alignment: .firstTextBaseline, spacing: 12) {
             VStack(alignment: .leading, spacing: 1) { Text(name).font(.app(.label)).foregroundStyle(.ink); Text(note).font(.app(.small)).foregroundStyle(.n700) }.frame(maxWidth: .infinity, alignment: .leading)
-            Text(Fmt.baht(n)).font(.app(.lead, .semibold)).monospacedDigit().foregroundStyle(.ink)
+            Text(Fmt.baht(n)).oneLine().font(.app(.lead, .semibold)).monospacedDigit().foregroundStyle(.ink)
         }
         .padding(.vertical, 10).accessibilityElement(children: .combine)
     }
@@ -140,14 +140,14 @@ private struct MoneyRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 12) {
+            Beside(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(item.title).font(.app(.body, .medium)).foregroundStyle(.ink)
                     FactLine(item.brand, state, taken ? "หัก \(pct(item.whtPct!))" : nil, taken && item.taxDoc == nil ? "ยังไม่มีใบ 50 ทวิ" : nil)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .trailing, spacing: 0) {
-                    Text(Fmt.baht(item.amount - item.withheld)).font(.app(.lead, .semibold)).foregroundStyle(.ink)
+                EndColumn(spacing: 0) {
+                    Text(Fmt.baht(item.amount - item.withheld)).oneLine().font(.app(.lead, .semibold)).foregroundStyle(.ink)
                     if item.withheld > 0 { Text("จาก \(Fmt.baht(item.amount))").font(.app(.small)).foregroundStyle(.ink2) }
                 }
                 .monospacedDigit()

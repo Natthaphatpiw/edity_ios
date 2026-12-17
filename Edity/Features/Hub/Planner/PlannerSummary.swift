@@ -32,7 +32,7 @@ struct MonthMoney: View {
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(current ? "รายรับเดือนนี้" : "รายรับ \(name)").font(.app(.small)).foregroundStyle(.n700)
-                        Text(Fmt.baht(sums.paidTotal)).font(.app(.title, .semibold)).monospacedDigit().foregroundStyle(.ink)
+                        Text(Fmt.baht(sums.paidTotal)).oneLine().font(.app(.title, .semibold)).monospacedDigit().foregroundStyle(.ink)
                         Text(sums.paid.isEmpty ? "ยังไม่มีที่ได้รับ" : "ได้รับแล้ว \(sums.paid.count) รายการ").font(.app(.small)).foregroundStyle(.n700)
                     }
                     Spacer()
