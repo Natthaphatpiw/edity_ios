@@ -7,7 +7,19 @@ import UserNotifications
 final class Session {
     static let shared = Session()
 
-    private(set) var user: User?
+    private(set) var user: User? {
+        didSet {
+            guard oldValue?.id != user?.id else { return }
+            if oldValue != nil {
+                Cut.shared.reset()
+                CutDesk.shared.forgetAccount()
+                Router.shared.cover = nil
+                Router.shared.dropAfterSignIn()
+                Router.shared.leave()
+            }
+            Projects.select(user?.id)
+        }
+    }
     private(set) var creator: CreatorProfile?
     /// false until the first answer (or the copy kept from last time) is there
     private(set) var ready = false

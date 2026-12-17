@@ -41,13 +41,15 @@ enum ProjectHandoff {
     /// brings a handed-over project's files to this phone and keeps the project next to the others; answers its id
     @MainActor static func take(_ raw: [String: JSONValue], progress: @escaping @MainActor (Double) -> Void) async throws -> String {
         guard var p: Project = JSONValue.object(raw).decoded(), !p.clips.isEmpty, plain(p.id) else { throw APIError(status: 400, message: "เปิดโปรเจกต์นี้ไม่ได้ ลองอัปเดตแอปแล้วเปิดใหม่") }
+        let shelf = Projects.shared
         let mine = p.assets.indices.filter { p.assets[$0].source == "upload" }
         for (n, i) in mine.enumerated() {
             _ = try await local(p.assets[i])
             p.assets[i].url = ""
             progress(Double(n + 1) / Double(mine.count))
         }
-        Projects.shared.save(p)
+        guard shelf === Projects.shared else { throw CancellationError() }
+        shelf.save(p)
         return p.id
     }
 

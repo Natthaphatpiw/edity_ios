@@ -5,6 +5,7 @@ import SwiftUI
 /// The open project and everything the editor's parts share. Every change goes through `commit` or a gesture, so every change can be undone and is saved.
 @MainActor @Observable
 final class EditorModel {
+    private let shelf = Projects.shared
     private(set) var project: Project
     var selection: [String] = [] { didSet { if selection != oldValue { follow() } } }
     private(set) var time = 0.0
@@ -191,13 +192,13 @@ final class EditorModel {
         guard saving else { return }
         saving = false
         // a project nothing was put into does not join the list
-        if project.clips.isEmpty, project.assets.isEmpty, !Projects.shared.cards.contains(where: { $0.id == project.id }) { return }
-        Projects.shared.save(project)
+        if project.clips.isEmpty, project.assets.isEmpty, !shelf.cards.contains(where: { $0.id == project.id }) { return }
+        shelf.save(project)
     }
 
     /// a clip or a template that was just opened joins the list at once, so closing the app right away loses nothing
     func keep() {
-        guard !Projects.shared.cards.contains(where: { $0.id == project.id }) else { return }
+        guard !shelf.cards.contains(where: { $0.id == project.id }) else { return }
         saving = true
         saveNow()
     }
@@ -215,7 +216,7 @@ final class EditorModel {
         saveNow()
         let p = project
         guard !p.clips.isEmpty else { return }
-        Task { if let cover = await VideoExport.cover(of: p, side: 480), Projects.shared.cards.contains(where: { $0.id == p.id }) { Projects.shared.save(Projects.shared.open(p.id) ?? p, cover: cover) } }
+        Task { [shelf] in if let cover = await VideoExport.cover(of: p, side: 480), shelf === Projects.shared, shelf.cards.contains(where: { $0.id == p.id }) { shelf.save(shelf.open(p.id) ?? p, cover: cover) } }
     }
 
     // MARK: sound and media

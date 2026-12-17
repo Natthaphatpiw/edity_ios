@@ -111,6 +111,13 @@ final class CutDesk {
     }
 
     /// an empty desk for the next clip; where it goes and how fine it is cut stay as they were
+    func forgetAccount() {
+        order = CutOrder()
+        memory = nil
+        from = ""
+        nudge = nil
+    }
+
     func clear() { let o = order; order = CutOrder(); order.mode = o.mode; order.platform = o.platform; order.tier = o.tier; from = ""; nudge = nil }
 
     // MARK: memory

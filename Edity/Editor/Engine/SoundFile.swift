@@ -1,5 +1,6 @@
 import AVFoundation
 import Accelerate
+import CryptoKit
 import os
 
 /// The sound of one file as 48 kHz stereo, kept on disk and read from there, so an hour of footage does not sit in memory.
@@ -45,18 +46,21 @@ final class SoundFile: @unchecked Sendable {
 
     /// nil when the file has no sound that can be read
     static func of(_ url: URL, id: String) async -> SoundFile? {
+        // Identical asset ids in different accounts must not reuse decoded samples.
+        let digest = SHA256.hash(data: Data(url.path.utf8)).map { String(format: "%02x", $0) }.joined()
+        let key = digest + ":" + id
         let task = open.withLock { all in
-            if let t = all[id] { return t }
-            let t = Task.detached(priority: .userInitiated) { await decode(url, id) }
-            all[id] = t
+            if let t = all[key] { return t }
+            let t = Task.detached(priority: .userInitiated) { await decode(url, digest) }
+            all[key] = t
             return t
         }
         let got = await task.value
-        if got == nil { open.withLock { $0[id] = nil } }
+        if got == nil { open.withLock { $0[key] = nil } }
         return got
     }
 
-    static func forget(_ ids: Set<String>) { open.withLock { all in all = all.filter { !ids.contains($0.key) } } }
+    static func forget(_ ids: Set<String>) { open.withLock { all in all = all.filter { !ids.contains(String($0.key.dropFirst(65))) } } }
 
     private static func decode(_ url: URL, _ id: String) async -> SoundFile? {
         let to = folder.appending(path: "\(id).pcm")

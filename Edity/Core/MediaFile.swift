@@ -1,4 +1,5 @@
 import AVFoundation
+import os
 import UIKit
 import UniformTypeIdentifiers
 
@@ -18,7 +19,17 @@ struct MediaFile: Identifiable, Hashable, Sendable {
     var hasAudio = false
     var bytes = 0.0
 
-    static let folder: URL = { let u = URL.applicationSupportDirectory.appending(path: "media"); try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true); return u }()
+    private static let storage = OSAllocatedUnfairLock(initialState: directory("guest"))
+    private static func directory(_ key: String) -> URL {
+        let url = URL.applicationSupportDirectory.appending(path: "drafts/\(key)/media")
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+    static func select(_ key: String) {
+        let url = directory(key)
+        storage.withLock { $0 = url }
+    }
+    static var folder: URL { storage.withLock { $0 } }
     static func newId(_ prefix: String) -> String { prefix + "_" + String(format: "%08x", UInt32.random(in: 0...UInt32.max)) }
 
     /// copies (or moves) a file in and measures it

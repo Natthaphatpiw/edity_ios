@@ -30,8 +30,10 @@ struct EditorScreen: View {
         guard model == nil else { return }
         trouble = nil
         do {
+            let shelf = Projects.shared
             let p = try await EditorOpening.project(start) { part = $0 }
             try Task.checkCancellation()
+            guard shelf === Projects.shared else { return }
             words = EditorWords.take()
             let m = EditorModel(p)
             m.keep()
