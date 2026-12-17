@@ -179,7 +179,7 @@ struct Meter: View {
     init(_ value: Double, height: CGFloat = 10) { self.value = value; self.height = height }
     var body: some View {
         Capsule().fill(.n200).frame(height: height)
-            .overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(.ink).frame(width: Swift.max(value > 0 ? height : 0, g.size.width * min(1, value))) } }
+            .overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(.sky).frame(width: Swift.max(value > 0 ? height : 0, g.size.width * min(1, value))) } }
             .accessibilityHidden(true)
     }
 }

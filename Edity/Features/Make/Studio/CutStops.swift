@@ -35,7 +35,7 @@ struct CutNeedsCredits: View {
                 if waiting { Button("ตัดต่อเองใน Editor") { CutDesk.shared.byHand() }.buttonStyle(.inkLarge) }
             } else {
                 let have = Fmt.number(max(0, session.user?.credits ?? 0))
-                StageWords("เครดิตไม่พอสำหรับคลิปนี้", (typical.map { "คลิปหนึ่งใช้ราว \($0) เครดิต ตอนนี้มี \(have)" } ?? "ตอนนี้มี \(have) เครดิต") + (waiting ? " คลิปที่เลือกไว้ยังอยู่ครบ" : " งานที่ทำไว้ยังอยู่ครบ"))
+                StageWords("เครดิตไม่พอสำหรับคลิปนี้", (typical.map { "คลิปหนึ่งใช้ราว \($0) เครดิต ตอนนี้มี \(have) เครดิต" } ?? "ตอนนี้มี \(have) เครดิต") + (waiting ? " คลิปที่เลือกไว้ยังอยู่ครบ" : " งานที่ทำไว้ยังอยู่ครบ"))
                 VStack(spacing: 10) {
                     if config.digitalSales { Button(waiting ? "เติมเครดิตแล้วตัดต่อเลย" : "เติมเครดิต") { Router.shared.sheet = .topUp }.buttonStyle(.inkLarge) }
                     if waiting { Button("ตัดต่อเองใน Editor ไม่ใช้เครดิต") { CutDesk.shared.byHand() }.buttonStyle(config.digitalSales ? .lineLarge : .inkLarge) }

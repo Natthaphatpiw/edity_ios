@@ -11,6 +11,8 @@ struct CutResult: View {
     @State private var wall: String?
     @State private var resetting = false
     @State private var scrolled = false
+    @State private var spot = ScrollPosition(edge: .top)
+    @Environment(\.dynamicTypeSize) private var type
     @FocusState private var typing: Bool
     @Environment(\.dismiss) private var dismiss
 
@@ -28,6 +30,9 @@ struct CutResult: View {
             }
             .padding(.top, 8)
         }
+        .scrollPosition($spot)
+        // a change is followed on the clip, where its progress and its way out are
+        .onChange(of: cut.busy) { if cut.busy { withAnimation(.easeOut(duration: 0.25)) { spot.scrollTo(edge: .top) } } }
         .scrollDismissesKeyboard(.interactively)
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 6 } action: { _, now in scrolled = now }
         .safeAreaInset(edge: .top, spacing: 0) { top }
@@ -43,7 +48,7 @@ struct CutResult: View {
 
     private var top: some View {
         ZStack {
-            Text(cut.preview ? "ตัวอย่าง 15 วินาทีแรก" : "คลิปพร้อมโพสต์แล้ว").font(.app(.lead, .semibold)).foregroundStyle(.ink).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 64).accessibilityAddTraits(.isHeader)
+            Text(cut.preview ? "ตัวอย่าง 15 วินาทีแรก" : "คลิปพร้อมโพสต์แล้ว").font(.app(.lead, .semibold)).foregroundStyle(.ink).multilineTextAlignment(.center).lineLimit(type >= .xxLarge ? 2 : 1).minimumScaleFactor(0.8).padding(.horizontal, 64).accessibilityAddTraits(.isHeader)
             HStack {
                 RoundButton("chevron.down", "ย่อ") { dismiss() }
                 Spacer()
@@ -65,20 +70,27 @@ struct CutResult: View {
         LoopPlayer(url: f.url, shape: f.width > 0 && f.height > 0 ? f.width / f.height : 9 / 16, paused: cut.busy)
             .overlay {
                 if cut.busy {
-                    VStack(spacing: 12) {
-                        Image(.star).resizable().scaledToFit().frame(width: 92).accessibilityHidden(true)
-                        Text("กำลังแก้คลิปตามที่ขอ").font(.app(.body, .medium)).foregroundStyle(.white)
-                        Text("\(Int(cut.shown * 100))%").font(.app(.small)).monospacedDigit().foregroundStyle(.white)
-                        Capsule().fill(.white.opacity(0.25)).frame(height: 6).overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(.white).frame(width: max(6, g.size.width * cut.shown)) } }
-                        Button("ยกเลิก") { cut.cancel() }.buttonStyle(QuietButton(colour: .white))
-                    }
-                    .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity).background(.ink.opacity(0.82), in: .rect(cornerRadius: 28, style: .continuous))
+                    // the star is the first to go when the clip is drawn small
+                    ViewThatFits(in: .vertical) { changing(star: 92); changing(star: 52); changing(star: nil) }
+                    .padding(.horizontal, type >= .xLarge ? 12 : 24).padding(.vertical, 12).frame(maxWidth: .infinity, maxHeight: .infinity).background(.ink.opacity(0.82), in: .rect(cornerRadius: 28, style: .continuous))
+                    // the clip's own frame does not grow with the words
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
                     .accessibilityElement(children: .contain)
                 }
             }
             .containerRelativeFrame(.vertical) { h, _ in h * 0.56 }
             .frame(maxWidth: .infinity)
             .padding(.horizontal, Metrics.gutter)
+    }
+
+    private func changing(star: CGFloat?) -> some View {
+        VStack(spacing: star == 92 ? 12 : 8) {
+            if let star { Image(.star).resizable().scaledToFit().frame(width: star, height: star).accessibilityHidden(true) }
+            Text("กำลังแก้คลิปตามที่ขอ").font(.app(.body, .medium)).foregroundStyle(.white).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            Text("\(Int(cut.shown * 100))%").font(.app(.small)).monospacedDigit().foregroundStyle(.white)
+            Capsule().fill(.white.opacity(0.25)).frame(height: 6).overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(.white).frame(width: max(6, g.size.width * cut.shown)) } }
+            Button("ยกเลิก") { cut.cancel() }.buttonStyle(QuietButton(colour: .white))
+        }
     }
 
     // MARK: below the clip
@@ -172,13 +184,15 @@ struct LoopPlayer: View {
     var label = "คลิปที่ตัดแล้ว"
     @State private var player = AVQueuePlayer()
     @State private var loop: AVPlayerLooper?
+    /// the clip's own first picture, for a clip without a poster that waits to be played
+    @State private var still: UIImage?
     @State private var loud = false
     /// who asked the phone for less movement presses play first
     @State private var stopped = !UIAccessibility.isVideoAutoplayEnabled || UIAccessibility.isReduceMotionEnabled
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        PlayerFace(player: player).background { if let poster { Picture(poster).accessibilityHidden(true) } else { Color.ink } }.aspectRatio(shape, contentMode: .fit).clipShape(.rect(cornerRadius: 28, style: .continuous))
+        PlayerFace(player: player).background { if let poster { Picture(poster).accessibilityHidden(true) } else if let still { Image(uiImage: still).resizable().scaledToFit().accessibilityHidden(true) } else { Color.ink } }.aspectRatio(shape, contentMode: .fit).clipShape(.rect(cornerRadius: 28, style: .continuous))
             .overlay { if stopped, !paused { Image(systemName: "play.fill").font(.system(size: 24)).foregroundStyle(.ink).frame(width: 64, height: 64).background(.white, in: .circle).lift().allowsHitTesting(false) } }
             .contentShape(.rect).onTapGesture { stopped.toggle(); play() }
             .overlay(alignment: .bottomTrailing) {
@@ -195,6 +209,12 @@ struct LoopPlayer: View {
                 loop = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: url))
                 player.isMuted = !loud
                 play()
+                still = nil
+                guard poster == nil else { return }
+                let g = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+                g.appliesPreferredTrackTransform = true
+                g.maximumSize = CGSize(width: 1080, height: 1080)
+                still = (try? await g.image(at: .zero).image).map { UIImage(cgImage: $0) }
             }
             .onChange(of: paused) { play() }
             .onChange(of: phase) { play() }

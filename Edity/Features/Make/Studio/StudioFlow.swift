@@ -36,22 +36,27 @@ struct CutStage<Content: View>: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var still
     @State private var up = false
+    @State private var card: CGFloat = 0
 
     var body: some View {
         GeometryReader { g in
+            // the star gives way before a button leaves the screen
+            let star = max(96, min(mascot, g.size.height * 0.32, g.size.height - card - 46))
             ScrollView {
-                VStack(spacing: 18) {
+                VStack(spacing: 14) {
                     Spacer(minLength: 0)
-                    Image(.star).resizable().scaledToFit().frame(width: min(mascot, g.size.height * 0.32)).offset(y: up ? -5 : 5).accessibilityHidden(true)
+                    Image(.star).resizable().scaledToFit().frame(width: star).offset(y: up ? -5 : 5).accessibilityHidden(true)
                     Spacer(minLength: 0)
-                    Card(padding: 22, spacing: 14) { content }
+                    // its own height: sharing the page's height with the spacers cut sentences short
+                    Card(padding: 22, spacing: 14) { content }.fixedSize(horizontal: false, vertical: true)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { card = $0 }
                 }
                 .frame(maxWidth: 520).padding(.horizontal, Metrics.gutter).padding(.bottom, 16)
                 .frame(maxWidth: .infinity, minHeight: g.size.height)
             }
             .scrollBounceBehavior(.basedOnSize)
         }
-        .safeAreaInset(edge: .top, spacing: 0) { HStack { Spacer(); RoundButton("xmark", closing) { dismiss() } }.padding(.horizontal, Metrics.gutter).padding(.vertical, 6) }
+        .overlay(alignment: .topTrailing) { RoundButton("xmark", closing) { dismiss() }.padding(.horizontal, Metrics.gutter).padding(.vertical, 6) }
         .background { SkyTop(tall: true) }
         .onAppear { if !still { withAnimation(.easeInOut(duration: 1.8).repeatForever()) { up = true } } }
     }
