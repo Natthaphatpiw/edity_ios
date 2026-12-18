@@ -116,6 +116,17 @@ final class Pages<P: ListPage>: Loader<P> {
     }
 }
 
+/// Every row of a list that comes in pages, for a calendar or a sum that has to have them all.
+/// `first`: the page that came inside another answer, the rest follows it.
+@MainActor func everyRow<T: Decodable & Sendable & Identifiable>(_ path: String, first: Paged<T>? = nil) async throws -> [T] where T.ID == String {
+    var got = first
+    while got == nil || got?.nextCursor != nil {
+        let next: Paged<T> = try await API.get(path, ["limit": "100", "cursor": got?.nextCursor])
+        got = next.after(got?.items ?? [])
+    }
+    return got?.items ?? []
+}
+
 /// Stands after the last row of a list while there is more: it reads the next page as it comes near, says when that
 /// did not work, and is gone once every row is here. With `taps` it waits to be asked, for a list with other things below it;
 /// with `across` it stands at the end of a strip that scrolls sideways.

@@ -31,7 +31,9 @@ final class OrderDesk {
     @ObservationIgnored private var turn = 0
     @ObservationIgnored private var after: (@MainActor () -> Void)?
 
-    private struct Payments: Decodable { var payments: [PaymentOrder] }
+
+    /// the same rows as `items`, under the name every server has
+    private struct Payments: Decodable { var payments: [PaymentOrder]; var nextCursor: String? }
 
     init(_ id: String) {
         self.id = id
@@ -86,8 +88,14 @@ final class OrderDesk {
 
     func lookAtSlip() async {
         guard let d, d.isBuyer, !d.freePay, d.order.status == .awaitingPayment else { checking = nil; return }
-        guard let r: Payments = try? await API.get("/v1/payments") else { return }
-        checking = r.payments.first { $0.kind == .order && $0.itemId == id && $0.status == .review }
+        var cursor: String?
+        repeat {
+            guard let p: Payments = try? await API.get("/v1/payments", ["cursor": cursor]) else { return }
+            if let slip = p.payments.first(where: { $0.kind == .order && $0.itemId == id && $0.status == .review }) { checking = slip; return }
+            // the newest stand first, and nobody pays for an order before there is one
+            cursor = (p.payments.last?.createdAt ?? "") < d.order.createdAt ? nil : p.nextCursor
+        } while cursor != nil
+        checking = nil
     }
 
     /// looks again every 45 seconds while there is something to wait for

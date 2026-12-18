@@ -173,3 +173,31 @@ import Testing
         #expect(two.prefix(24).map(\.id) == one.map(\.id) && Set(two.map(\.id)).count == 50)
     }
 }
+
+// inside the other suite: both answer in the server's place, so they must not run at the same time
+extension HeldCutTests {
+@Suite @MainActor
+struct WholeLists {
+    @Test func thePlannerHasEveryOrder() async throws {
+        var asked: [String] = []
+        API.stand = { r in
+            asked.append(r.url!.path() + "?" + (r.url!.query() ?? ""))
+            if r.url!.path() == "/v1/hub/planner" { return (200, #"{"items":[{"id":"p1"}],"orders":[{"id":"o1"},{"id":"o2"}],"ordersPage":{"nextCursor":"c1","total":4}}"#) }
+            // a row that moved down while the list was read comes twice
+            return (200, r.url!.query()!.contains("c1") ? #"{"items":[{"id":"o2"},{"id":"o3"}],"nextCursor":"c2","total":4}"# : #"{"items":[{"id":"o4"}],"nextCursor":null,"total":4}"#)
+        }
+        defer { API.stand = nil }
+        let d = try await PlannerStore.read()
+        #expect(d.orders.map(\.id) == ["o1", "o2", "o3", "o4"] && d.items.map(\.id) == ["p1"])
+        #expect(asked.count == 3 && asked[0].hasPrefix("/v1/hub/planner?") && asked.dropFirst().allSatisfy { $0.hasPrefix("/v1/hub/planner/orders?") })
+    }
+
+    @Test func aShortPlannerIsAskedForOnce() async throws {
+        var n = 0
+        API.stand = { _ in n += 1; return (200, #"{"items":[],"orders":[{"id":"o1"}],"ordersPage":{"nextCursor":null,"total":1}}"#) }
+        defer { API.stand = nil }
+        let orders = try await PlannerStore.read().orders
+        #expect(orders.count == 1 && n == 1)
+    }
+}
+}

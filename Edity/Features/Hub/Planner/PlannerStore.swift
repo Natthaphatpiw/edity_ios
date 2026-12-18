@@ -21,7 +21,14 @@ final class PlannerStore {
 
     private init() {
         loader = Loader { throw CancellationError() }
-        loader.fetch = { [unowned self] in self.merged(try await API.get("/v1/hub/planner")) }
+        loader.fetch = { [unowned self] in self.merged(try await Self.read()) }
+    }
+
+    /// the calendar and the sums need every order, so the pages after the first are read too
+    static func read() async throws -> PlannerData {
+        var d: PlannerData = try await API.get("/v1/hub/planner")
+        if d.ordersPage?.nextCursor != nil { d.orders = try await everyRow("/v1/hub/planner/orders", first: Paged(d.orders, d.ordersPage)) }
+        return d
     }
 
     var items: [PlannerItem] { loader.value?.items ?? [] }
