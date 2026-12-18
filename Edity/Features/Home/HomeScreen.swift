@@ -1,35 +1,39 @@
 import SwiftUI
 
-/// The greeting, น้อง Edity walking on the card with the next task, the two big tiles, the tools, then what is new.
+/// The greeting, น้อง Edity walking on the card with the next task, the two big tiles, the tools, then what is new. In a wide window
+/// the first part is `HomeDesk`, and the jobs stand beside the creators.
 struct HomeScreen: View {
     @State private var session = Session.shared
     @State private var jobs = Loader<Paged<JobPost>> { try await API.get("/v1/market/jobs", ["limit": "4"]) }
     @State private var templates = Loader<Paged<ClipTemplate>> { try await API.get("/v1/templates", ["sort": "popular", "limit": "60"]) }
     @State private var people = Loader<Paged<ServiceCard>> { try await API.get("/v1/market/services", ["sort": "recommended", "limit": "3"]) }
-    @State private var next: PlannerItem?
+    @State private var coming: [PlannerItem] = []
     /// whose planner was read; until then the card says nothing
     @State private var read: String?
     @State private var scrolled = false
     @Environment(\.dynamicTypeSize) private var type
     private var router: Router { .shared }
+    private var next: PlannerItem? { coming.first }
+    private var seen: Bool { router.place == .home && router.atRoot && router.cover == nil && router.sheet == nil }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.gap) {
-                hero
+                if router.wide { HomeDesk(seen: seen) { comingUp } } else { hero }
                 ToolGrid(tools: Tool.home)
-                newJobs.padding(.top, 8)
+                if router.wide { HomePair { jobsCard; hire }.padding(.top, 4) } else { newJobs.padding(.top, 8) }
                 rack.padding(.top, 8)
-                hire.padding(.top, 4)
+                if !router.wide { hire.padding(.top, 4) }
             }
-            .frame(maxWidth: Metrics.column, alignment: .leading)
+            .environment(\.widePage, router.wide)
+            .frame(maxWidth: router.wide ? Metrics.page : Metrics.column, alignment: .leading)
             .padding(.horizontal, Metrics.gutter).padding(.bottom, 28).frame(maxWidth: .infinity)
         }
         .refreshable { await reload() }
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 6 } action: { _, now in scrolled = now }
         .safeAreaInset(edge: .top, spacing: 0) {
             HStack { Image(.wordmark).resizable().scaledToFit().frame(height: 27).accessibilityLabel("Edity"); Spacer(); AccountPills() }
-                .frame(minHeight: 48).frame(maxWidth: Metrics.column).padding(.horizontal, Metrics.gutter + 4).padding(.vertical, 6).frame(maxWidth: .infinity)
+                .frame(minHeight: 48).frame(maxWidth: router.wide ? Metrics.page : Metrics.column).padding(.horizontal, Metrics.gutter + 4).padding(.vertical, 6).frame(maxWidth: .infinity)
                 .background { TopFade(on: scrolled, tall: true) }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { TabBarRoom() }
@@ -44,14 +48,14 @@ struct HomeScreen: View {
         _ = await (a, b, c, d, e, f)
     }
 
-    /// the nearest thing on the planner that is not posted yet
+    /// the nearest things on the planner that are not posted yet
     private func loadNext() async {
         let me = session.user?.id
-        if read != me { next = nil }
-        guard let me, let p: PlannerData = try? await API.get("/v1/hub/planner") else { next = nil; return }
+        if read != me { coming = [] }
+        guard let me, let p: PlannerData = try? await API.get("/v1/hub/planner") else { coming = []; return }
         read = me
         let today = Fmt.day()
-        next = p.items.filter { ($0.date ?? "") >= today && $0.status != .posted }.min { "\($0.date ?? "") \($0.time ?? "99")" < "\($1.date ?? "") \($1.time ?? "99")" }
+        coming = Array(p.items.filter { ($0.date ?? "") >= today && $0.status != .posted }.sorted { "\($0.date ?? "") \($0.time ?? "99")" < "\($1.date ?? "") \($1.time ?? "99")" }.prefix(3))
     }
 
     // MARK: hero
@@ -61,7 +65,7 @@ struct HomeScreen: View {
             Text("วันนี้ตัดคลิปอะไรดี").font(.app(.hero, .semibold)).foregroundStyle(.ink).padding(.leading, 8).padding(.top, 14).accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) {
                 // the largest sizes need the screen for the words
-                if !type.isAccessibilitySize { WalkingMascot(seen: router.place == .home && router.atRoot && router.cover == nil && router.sheet == nil) }
+                if !type.isAccessibilitySize { WalkingMascot(seen: seen) }
                 Card(padding: 0) { nextTask.padding(.horizontal, Metrics.cardPadding).padding(.vertical, 5) }
             }
             // side by side there is no room left for a whole word at the largest sizes
@@ -79,6 +83,16 @@ struct HomeScreen: View {
         else { Row(.calendar, "งานถัดไป", sub: "ดูแผนของคุณในแพลนเนอร์") { router.go(to: .me, .planner) } }
     }
 
+    /// the same on a wide page, with room for three
+    private var comingUp: some View {
+        Card(spacing: 6) {
+            if coming.isEmpty { nextTask } else {
+                CardHead("งานถัดไป") { router.go(to: .me, .planner) }
+                Rows(coming) { i in Row(.calendar, i.title, sub: when(i)) { router.go(to: .me, .planner) }.lineLimit(2) }
+            }
+        }
+    }
+
     private func when(_ i: PlannerItem) -> String {
         let day = i.date == Fmt.day() ? "วันนี้" : i.date == Fmt.day(.now.addingTimeInterval(86_400)) ? "พรุ่งนี้" : Fmt.thai(i.date)
         return i.time.map { "\(day) \($0)" } ?? day
@@ -88,11 +102,23 @@ struct HomeScreen: View {
 
     private var newJobs: some View {
         VStack(alignment: .leading, spacing: 10) {
-            CardHead("งานใหม่จากแบรนด์") { router.workSide = .take; router.go(to: .work) }
+            jobsHead
             Load(jobs) { page in
-                if page.items.isEmpty { Card { Text("ยังไม่มีประกาศที่เปิดรับตอนนี้").font(.app(.body)).foregroundStyle(.ink2) } }
+                if page.items.isEmpty { Card { noJobs } }
                 else { Card(padding: 0) { Rows(Array(page.items.prefix(4))) { JobRow(job: $0) }.padding(.horizontal, Metrics.cardPadding).padding(.vertical, 5) } }
             } skeleton: { Card { RowSkeleton(rows: 3) } }
+        }
+    }
+
+    private var jobsHead: some View { CardHead("งานใหม่จากแบรนด์") { router.workSide = .take; router.go(to: .work) } }
+    private var noJobs: some View { Text("ยังไม่มีประกาศที่เปิดรับตอนนี้").font(.app(.body)).foregroundStyle(.ink2) }
+    private var jobsCard: some View {
+        Card {
+            jobsHead
+            Load(jobs) { page in
+                if page.items.isEmpty { noJobs } else { Rows(Array(page.items.prefix(4))) { JobRow(job: $0) } }
+            } skeleton: { RowSkeleton(rows: 4) }
+            .fillsRow()
         }
     }
 
@@ -118,6 +144,7 @@ struct HomeScreen: View {
                     }
                 }
             } skeleton: { RowSkeleton(rows: 3) }
+            .fillsRow()
             Button("จ้างครีเอเตอร์") { router.workSide = .hire; router.go(to: .work) }.buttonStyle(.lineLarge)
         }
     }

@@ -40,14 +40,15 @@ struct Tool: Identifiable {
     ]
 }
 
-/// four icons in a row, in one card or on the ground
+/// four icons in a row, eight on a wide page, in one card or on the ground
 struct ToolGrid: View {
     let tools: [Tool]
     var onGround = false
     @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.widePage) private var wide
 
     var body: some View {
-        let grid = LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: type.isAccessibilitySize ? 2 : 4), spacing: 6) {
+        let grid = LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: type.isAccessibilitySize ? wide ? 4 : 2 : wide && type < .xxLarge ? 8 : 4), spacing: 6) {
             ForEach(tools) { t in
                 Button { t.open() } label: {
                     VStack(spacing: 8) { Duo(t.icon, 30); Text(t.id).font(.app(.small)).foregroundStyle(.ink).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85) }

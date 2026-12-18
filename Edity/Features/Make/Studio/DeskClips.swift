@@ -2,6 +2,8 @@ import SwiftUI
 
 /// the clips to cut, in their order
 struct ClipsPart: View {
+    /// opens the picker by itself when the studio's button was pressed without a clip; the box on the home screen does not
+    var answers = true
     @State private var desk = CutDesk.shared
     @State private var pick = FilePick()
     private var files: [MediaFile] { desk.order.clips }
@@ -25,7 +27,7 @@ struct ClipsPart: View {
             }
         }
         .picksMedia($pick, kinds: [.video], limit: CutOrder.maxClips - files.count) { f in withAnimation(.move) { desk.add(clips: f) } }
-        .onChange(of: desk.asks) { if desk.nudge == .clips { pick.photos = true } }
+        .onChange(of: desk.asks) { if answers, desk.nudge == .clips { pick.photos = true } }
     }
 }
 
