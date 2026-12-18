@@ -35,7 +35,7 @@ struct RootView: View {
                     }
                 }
             }
-            if router.atRoot { TabBar(place: router.place).padding(.bottom, 2).transition(.move(edge: .bottom).combined(with: .opacity)) }
+            if router.atRoot { TabBar(place: router.place).padding(.bottom, 2).transition(.slides(from: .bottom)) }
         }
         .animation(.move, value: router.atRoot)
         .ignoresSafeArea(.keyboard, edges: .bottom)

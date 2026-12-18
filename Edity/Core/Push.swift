@@ -81,20 +81,27 @@ final class RemoteAlerts {
         }
     }
 
-    func set(_ topic: String, enabled: Bool) async {
-        guard let id = owner, !saving, Self.topics.contains(where: { $0.0 == topic }), !enabled || AppConfig.shared.values.features?.push == true else { return }
+    /// throws what kept the choice from being saved; the choice is then as it was
+    func set(_ topic: String, enabled: Bool) async throws {
+        guard let id = owner, Self.topics.contains(where: { $0.0 == topic }), !enabled || AppConfig.shared.values.features?.push == true else { throw CancellationError() }
         if enabled {
-            do {
-                guard try await center.requestAuthorization(options: [.alert,.badge,.sound]) else { denied = true; return }
-            } catch { issue = "ขออนุญาตไม่ได้ ลองอีกครั้ง"; return }
-            guard id == owner else { return }
+            guard try await center.requestAuthorization(options: [.alert,.badge,.sound]) else { denied = true; throw APIError(status: 403, message: "ยังไม่ได้อนุญาตให้ Edity แจ้งเตือน เปิดได้ในการตั้งค่าของเครื่อง") }
+            guard id == owner else { throw CancellationError() }
             denied = false
             picked.insert(topic)
         } else { picked.remove(topic) }
         defaults.set(Array(picked), forKey: "remote.topics." + id)
         if picked.isEmpty { schedule(remove: true) }
         else if token == nil { UIApplication.shared.registerForRemoteNotifications() }
-        else { schedule() }
+        else {
+            schedule()
+            await work?.value
+            guard issue != nil, id == owner else { return }
+            issue = nil
+            if enabled { picked.remove(topic) } else { picked.insert(topic) }
+            defaults.set(Array(picked), forKey: "remote.topics." + id)
+            throw APIError(status: 0, message: "บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง")
+        }
     }
 
     func received(_ next: String) {
@@ -185,10 +192,8 @@ struct PushSettings: View {
                 .font(.app(.small)).foregroundStyle(.ink2)
             if ready || !push.picked.isEmpty {
                 ForEach(RemoteAlerts.topics, id: \.0) { item in
-                    Toggle(item.1, isOn: Binding(get: { push.picked.contains(item.0) }, set: { enabled in
-                        Task { await push.set(item.0, enabled: enabled) }
-                    })).font(.app(.body)).frame(minHeight: 44)
-                        .disabled(push.saving || (!ready && !push.picked.contains(item.0)))
+                    SavingSwitch(item.1, on: push.picked.contains(item.0)) { try await push.set(item.0, enabled: $0) }.padding(.vertical, -4)
+                        .disabled(!ready && !push.picked.contains(item.0))
                 }
                 if push.denied {
                     Link("อนุญาตการแจ้งเตือนในการตั้งค่า", destination: URL(string: UIApplication.openSettingsURLString)!)

@@ -160,7 +160,11 @@ struct BottomBar<Content: View>: View {
 
 private struct Pull: ViewModifier {
     let refresh: (() async -> Void)?
-    func body(content: Content) -> some View { if let refresh { content.refreshable { await refresh() } } else { content } }
+    func body(content: Content) -> some View {
+        Group { if let refresh { content.refreshable { await refresh() } } else { content } }
+            // a row that was swiped open shuts when the page moves
+            .onScrollPhaseChange { _, now in if now == .interacting { OpenRow.close() } }
+    }
 }
 
 /// The screen that must ask before it is left; while there is one, the swipe back waits.
@@ -181,9 +185,10 @@ extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
 struct Panel<Content: View>: View {
     let title: String
     var text: String?
+    var refresh: (() async -> Void)?
     @ViewBuilder var content: Content
     @State private var height: CGFloat = 320
-    init(_ title: String, _ text: String? = nil, @ViewBuilder content: () -> Content) { self.title = title; self.text = text; self.content = content() }
+    init(_ title: String, _ text: String? = nil, refresh: (() async -> Void)? = nil, @ViewBuilder content: () -> Content) { self.title = title; self.text = text; self.refresh = refresh; self.content = content() }
 
     var body: some View {
         ScrollView {
@@ -198,7 +203,8 @@ struct Panel<Content: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         }
-        .scrollBounceBehavior(.basedOnSize)
+        .scrollBounceBehavior(refresh == nil ? .basedOnSize : .always)
+        .modifier(Pull(refresh: refresh))
         .environment(\.inCard, true)
         .presentationDetents([.height(height)])
         .presentationDragIndicator(.visible)
@@ -209,22 +215,29 @@ struct Panel<Content: View>: View {
 
 // MARK: messages
 
-/// A short line at the top of the screen: saved, copied, could not reach the server.
+/// A short line at the top of the screen: saved, could not reach the server, taken away with a way back.
 @MainActor @Observable
 final class Toast {
     enum Tone { case good, plain, bad }
-    struct Line: Identifiable, Equatable { let id = UUID(); let text: String; let tone: Tone; static func == (a: Line, b: Line) -> Bool { a.id == b.id } }
+    /// the button "เลิกทำ", and how long it is there
+    struct Undoing { let id: UUID, time: Double; let run: @MainActor () -> Void }
+    struct Line: Identifiable, Equatable { let id: UUID; let text: String; let tone: Tone; var undo: Undoing?; static func == (a: Line, b: Line) -> Bool { a.id == b.id } }
     static let shared = Toast()
     private(set) var line: Line?
 
     static func show(_ text: String, _ tone: Tone = .good) {
-        let l = Line(text: text, tone: tone)
+        let l = Line(id: UUID(), text: text, tone: tone)
         withAnimation(.move) { shared.line = l }
         if tone == .bad { Haptic.failed() } else if tone == .good { Haptic.done() }
         AccessibilityNotification.Announcement(text).post()
-        Task { try? await Task.sleep(for: .seconds(tone == .bad ? 4.5 : 2.6)); if shared.line == l { hide() } }
+        Task { try? await Task.sleep(for: .seconds(tone == .bad ? 4.5 : 2.6)); hide(l.id) }
     }
-    static func hide() { withAnimation(.move) { shared.line = nil } }
+    /// stays until `Undo` takes it away
+    static func show(_ text: String, undo: Undoing) {
+        withAnimation(.move) { shared.line = Line(id: undo.id, text: text, tone: .plain, undo: undo) }
+        AccessibilityNotification.Announcement("\(text) กดเลิกทำได้ที่ด้านบนของจอ").post()
+    }
+    static func hide(_ id: UUID) { if shared.line?.id == id { withAnimation(.move) { shared.line = nil } } }
 }
 
 struct ToastView: View {
@@ -232,15 +245,31 @@ struct ToastView: View {
     var body: some View {
         if let l = toast.line {
             HStack(spacing: 10) {
-                Image(systemName: l.tone == .bad ? "exclamationmark.circle.fill" : "checkmark.circle.fill").foregroundStyle(l.tone == .bad ? Color(hex: 0xff9db0) : .sky2).opacity(l.tone == .plain ? 0 : 1).frame(width: l.tone == .plain ? 0 : nil)
+                if l.tone != .plain { Image(systemName: l.tone == .bad ? "exclamationmark.circle.fill" : "checkmark.circle.fill").foregroundStyle(l.tone == .bad ? Color(hex: 0xff9db0) : .sky2) }
                 Text(l.text).font(.app(.small, .medium)).foregroundStyle(.white)
+                if let u = l.undo {
+                    Button { u.run() } label: { Text("เลิกทำ").font(.app(.small, .semibold)).foregroundStyle(.sky2).fixedSize().padding(.horizontal, 12).frame(minWidth: Metrics.touch, minHeight: Metrics.touch).contentShape(.rect) }
+                        .buttonStyle(Press()).padding(.vertical, -10).padding(.trailing, -12)
+                }
             }
-            .padding(.horizontal, 18).padding(.vertical, 13).background(.ink, in: .rect(cornerRadius: 22, style: .continuous))
+            .padding(.horizontal, 18).padding(.vertical, 13)
+            .overlay(alignment: .bottomLeading) { if let u = l.undo, !Motion.less { RunsOut(time: u.time).padding(.horizontal, 22) } }
+            .background(.ink, in: .rect(cornerRadius: 22, style: .continuous))
             .padding(.horizontal, Metrics.gutter).padding(.top, 8)
-            .onTapGesture { Toast.hide() }
-            .transition(.move(edge: .top).combined(with: .opacity))
+            .onTapGesture { if l.undo == nil { Toast.hide(l.id) } }
+            .transition(.slides(from: .top))
             .id(l.id)
         }
+    }
+}
+
+/// the time that is left, as a thin line
+private struct RunsOut: View {
+    let time: Double
+    @State private var left: CGFloat = 1
+    var body: some View {
+        Capsule().fill(.sky2).frame(height: 2).scaleEffect(x: left, anchor: .leading).accessibilityHidden(true)
+            .onAppear { withAnimation(.linear(duration: time)) { left = 0 } }
     }
 }
 

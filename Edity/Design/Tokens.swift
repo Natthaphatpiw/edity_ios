@@ -110,8 +110,3 @@ enum Metrics {
     /// room the floating tab bar takes at the bottom of a root screen
     static let tabBar: CGFloat = 84
 }
-
-extension Animation {
-    /// the one movement of the interface: a picked thing slides, a sheet settles
-    static let move = Animation.snappy(duration: 0.24)
-}

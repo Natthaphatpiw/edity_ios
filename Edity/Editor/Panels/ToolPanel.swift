@@ -172,7 +172,7 @@ struct NumberPick: View {
             TextField("", text: $typed).keyboardType(range.lowerBound < 0 ? .numbersAndPunctuation : .decimalPad).multilineTextAlignment(.trailing).monospacedDigit().focused($typing).frame(minWidth: bare ? 20 : 60, maxWidth: bare ? .infinity : 110)
             if !unit.isEmpty { Text(unit).foregroundStyle(.ink2) }
         }
-        .font(.app(.small, .medium)).foregroundStyle(.ink).padding(.horizontal, bare ? 8 : 14).frame(minHeight: Metrics.touch).background(.n100, in: .rect(cornerRadius: Metrics.tileRadius, style: .continuous))
+        .font(.app(.small, .medium)).foregroundStyle(.ink).padding(.horizontal, bare ? 8 : 14).frame(minHeight: Metrics.touch).background(.n100, in: .rect(cornerRadius: Metrics.tileRadius, style: .continuous)).typedBox(Metrics.tileRadius)
         .accessibilityLabel(label)
         .onAppear { typed = text }
         .onChange(of: value) { if !typing { typed = text } }

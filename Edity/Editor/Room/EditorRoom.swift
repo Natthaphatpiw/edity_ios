@@ -56,7 +56,7 @@ struct EditorRoom: View {
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .statusBarHidden(full)
         .persistentSystemOverlays(full ? .hidden : .automatic)
-        .overlay { if exporting { ExportScreen(model: model) { withAnimation(.move) { exporting = false } }.transition(.move(edge: .bottom)) } }
+        .overlay { if exporting { ExportScreen(model: model) { withAnimation(.move) { exporting = false } }.transition(Motion.less ? .opacity : .move(edge: .bottom)) } }
         .sheet(isPresented: $listing) { ProjectList(model: model) }
         .followsKeyboard($typing)
         .alert("ไปที่เวลา", isPresented: $asking) {

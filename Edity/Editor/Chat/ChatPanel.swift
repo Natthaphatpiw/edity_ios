@@ -80,7 +80,7 @@ struct ChatPanel: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(chat.edited ? "อยากแก้ตรงไหน บอกได้เลย" : "อยากได้คลิปแบบไหน บอกได้เลย").font(.app(.body, .semibold)).foregroundStyle(.ink)
             Text(chat.edited ? "พิมพ์เหมือนบอกคนตัดต่อ เช่น “ตัวหนังสือคำว่า … ให้เล็กลงแล้วขยับมาตรงกลาง” หรือแตะเลือกชิ้นบนจอก่อนแล้วค่อยพิมพ์สั่ง" : "พิมพ์เป็นภาษาธรรมดา น้อง Edity จะตัดต่อลงไทม์ไลน์ให้ แก้ต่อเองได้ทุกชิ้น และกดย้อนกลับได้ตลอด").font(.app(.small)).foregroundStyle(.ink2)
-            if !model.project.assets.contains(where: \.isVideo) { Button("เพิ่มวิดีโอที่แท็บ “คลิป” ก่อนนะ") { model.panel = .media }.font(.app(.small, .medium)).foregroundStyle(.warn).frame(minHeight: Metrics.touch) }
+            if !model.project.assets.contains(where: \.isVideo) { Button("เพิ่มวิดีโอที่แท็บ “คลิป” ก่อนนะ") { model.panel = .media }.font(.app(.small, .medium)).foregroundStyle(.warn).frame(minHeight: Metrics.touch).buttonStyle(Press()) }
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading).background(.n100, in: .rect(cornerRadius: 18, style: .continuous))
     }
@@ -100,7 +100,7 @@ struct ChatPanel: View {
             AINotice(what: "ผู้ช่วย AI")
             HStack(alignment: .bottom, spacing: 8) {
                 TextField("", text: $chat.draft, prompt: Text(chat.edited ? "อยากแก้อะไร พิมพ์บอกได้เลย" : "พิมพ์สิ่งที่อยากได้ เช่น ตัดคลิปรีวิวน้ำหอมให้น่าสนใจสำหรับวัยรุ่น").foregroundStyle(.muted), axis: .vertical)
-                    .font(.app(.body)).lineLimit(1...5).focused($typing).padding(.horizontal, 16).padding(.vertical, 11).frame(minHeight: 48).background(.n100, in: .rect(cornerRadius: 24, style: .continuous)).accessibilityLabel("ข้อความถึงน้อง Edity")
+                    .font(.app(.body)).lineLimit(1...5).focused($typing).padding(.horizontal, 16).padding(.vertical, 11).frame(minHeight: 48).background(.n100, in: .rect(cornerRadius: 24, style: .continuous)).typedBox(24).accessibilityLabel("ข้อความถึงน้อง Edity")
                 if chat.busy { round("stop.fill", "หยุด", .ink) { chat.stop() } } else {
                     round("arrow.up", "ส่ง", .skyDeep) {
                         typing = false

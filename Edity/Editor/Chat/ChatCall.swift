@@ -14,7 +14,7 @@ struct ChatCall: View {
     var body: some View {
         if model.panel != .chat, !model.playing || chat.busy {
             VStack(alignment: .trailing, spacing: 8) {
-                if let t = tips.now, !model.playing, !chat.busy, !quiet, model.panel == .timeline { bubble(t).transition(.opacity.combined(with: .offset(y: 4))) }
+                if let t = tips.now, !model.playing, !chat.busy, !quiet, model.panel == .timeline { bubble(t).transition(Motion.less ? .opacity : .opacity.combined(with: .offset(y: 4))) }
                 Button { model.panel = .chat } label: {
                     Image(.starSmall).resizable().scaledToFit().frame(width: 48, height: 48).padding(6)
                         .background { if chat.busy { Circle().fill(.white).lift().overlay { Circle().trim(from: 0, to: max(0.03, chat.shown)).stroke(Color.skyDeep, style: StrokeStyle(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90)) } } }
@@ -31,7 +31,7 @@ struct ChatCall: View {
         HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(text).font(.app(.small)).foregroundStyle(.ink).fixedSize(horizontal: false, vertical: true).padding(.top, 12)
-                Button { off = true } label: { Text("ไม่ต้องแสดงเกร็ดอีก").font(.app(.tiny)).underline().foregroundStyle(.ink2).frame(minHeight: Metrics.touch) }.buttonStyle(.plain)
+                Button { off = true } label: { Text("ไม่ต้องแสดงเกร็ดอีก").font(.app(.tiny)).underline().foregroundStyle(.ink2).frame(minHeight: Metrics.touch) }.buttonStyle(Press())
             }
             Button { tips.close() } label: { Image(systemName: "xmark").font(.fixed(13, .semibold)).foregroundStyle(.ink2).frame(width: Metrics.touch, height: Metrics.touch).contentShape(.rect) }.buttonStyle(Press()).accessibilityLabel("ปิดเกร็ดนี้")
         }

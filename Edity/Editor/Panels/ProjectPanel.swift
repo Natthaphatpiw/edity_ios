@@ -37,7 +37,7 @@ private struct MarkerRow: View {
                 model.seek(marker.t)
             } label: { Text(TimeScale.clock(marker.t, 2)).font(.app(.small, .medium)).monospacedDigit().foregroundStyle(.skyDeep).frame(minWidth: 64, minHeight: Metrics.touch, alignment: .leading) }
                 .buttonStyle(Press()).accessibilityLabel("ไปที่หมุด \(TimeScale.clock(marker.t, 2))")
-            TextField("", text: Binding { marker.label ?? "" } set: { v in edit { $0.label = v.isEmpty ? nil : String(v.prefix(40)) } }, prompt: Text("หมุด \(number)").foregroundStyle(.muted)).font(.app(.small)).padding(.horizontal, 12).frame(minHeight: Metrics.touch).background(.n100, in: .rect(cornerRadius: Metrics.tileRadius, style: .continuous)).accessibilityLabel("ชื่อหมุด \(number)")
+            TextField("", text: Binding { marker.label ?? "" } set: { v in edit { $0.label = v.isEmpty ? nil : String(v.prefix(40)) } }, prompt: Text("หมุด \(number)").foregroundStyle(.muted)).font(.app(.small)).padding(.horizontal, 12).frame(minHeight: Metrics.touch).background(.n100, in: .rect(cornerRadius: Metrics.tileRadius, style: .continuous)).typedBox(Metrics.tileRadius).accessibilityLabel("ชื่อหมุด \(number)")
             Button { model.commit { var p = $0; p.markers?.removeAll { $0.id == marker.id }; return p } } label: { Image(systemName: "trash").font(.fixed(15)).foregroundStyle(.bad).frame(width: Metrics.touch, height: Metrics.touch).contentShape(.rect) }.buttonStyle(Press()).accessibilityLabel("ลบหมุด \(number)")
         }
     }

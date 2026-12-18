@@ -9,14 +9,23 @@ struct PillStyle: ButtonStyle {
     var kind: Kind
     var large = false
     var small = false
+    func makeBody(configuration: Configuration) -> some View { PillFace(kind: kind, large: large, small: small, pressed: configuration.isPressed, label: configuration.label) }
+}
+
+/// how a pill looks, apart from what a press does
+struct PillFace<Label: View>: View {
+    let kind: PillStyle.Kind
+    var large = false, small = false
+    let pressed: Bool
+    let label: Label
     @Environment(\.isEnabled) private var enabled
     @Environment(\.inCard) private var inCard
     @Environment(\.dynamicTypeSize) private var type
 
-    func makeBody(configuration: Configuration) -> some View {
+    var body: some View {
         // at the largest sizes a name may take a second line rather than lose its end
         let big = type.isAccessibilitySize
-        configuration.label
+        label
             .font(.app(large ? .lead : small ? .small : .label, large ? .semibold : .medium))
             .lineLimit(big ? 3 : 1).minimumScaleFactor(0.8).multilineTextAlignment(.center)
             .padding(.horizontal, large ? (big ? 18 : 24) : small ? 14 : 20).padding(.vertical, big ? 6 : 0)
@@ -25,8 +34,7 @@ struct PillStyle: ButtonStyle {
             .background(ground, in: .rect(cornerRadius: big ? 28 : 100, style: big ? .continuous : .circular))
             .modifier(Lifted(on: kind == .line && !inCard))
             .opacity(enabled || solid ? 1 : 0.42)
-            .scaleEffect(configuration.isPressed ? 0.975 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .sinks(pressed, to: 0.975)
             .contentShape(.capsule)
     }
 
@@ -73,7 +81,11 @@ struct PillWords: View {
     }
 }
 
+/// Thrown by the work of an `ActionButton` that stopped because the form is not right yet: the fields say why, the button says nothing.
+struct Unready: Error {}
+
 /// The main action of a screen or sheet: runs the work, shows it is running, shows what went wrong.
+/// `ticks` where the screen stays after it: a tick stands on the button for a second.
 struct ActionButton: View {
     let title: String
     /// the label while it works, "กำลังบันทึก"
@@ -84,19 +96,26 @@ struct ActionButton: View {
     let work: () async throws -> Void
     /// counts up when the keyboard's Return key should press the button
     var press = 0
+    var ticks = false
     @State private var busy = false
+    @State private var done = false
     @Environment(\.isEnabled) private var ready
 
-    init(_ title: String, busy: String? = nil, note: String? = nil, style: PillStyle = .inkLarge, press: Int = 0, work: @escaping () async throws -> Void) {
-        self.title = title; busyTitle = busy; self.note = note; self.style = style; self.press = press; self.work = work
+    init(_ title: String, busy: String? = nil, note: String? = nil, style: PillStyle = .inkLarge, press: Int = 0, ticks: Bool = false, work: @escaping () async throws -> Void) {
+        self.title = title; busyTitle = busy; self.note = note; self.style = style; self.press = press; self.ticks = ticks; self.work = work
     }
 
     private func run() {
-        guard !busy else { return }
+        guard !busy, !done else { return }
         busy = true
         Task {
-            defer { busy = false }
-            do { try await work() } catch { Problem.show(error) }
+            do { try await work() } catch { busy = false; Problem.show(error); return }
+            busy = false
+            guard ticks else { return }
+            AccessibilityNotification.Announcement("บันทึกแล้ว").post()
+            withAnimation(.move) { done = true }
+            try? await Task.sleep(for: .seconds(1))
+            withAnimation(.move) { done = false }
         }
     }
 
@@ -106,10 +125,14 @@ struct ActionButton: View {
                 if busy { ProgressView().tint(style.kind == .ink || style.kind == .delete ? .white : .ink) }
                 PillWords(busy ? busyTitle ?? title : title, note: busy ? nil : note)
             }
+            .opacity(done ? 0 : 1)
+            .overlay { if done { Image(systemName: "checkmark").font(.system(size: style.large ? 19 : 16, weight: .bold)).transition(Motion.less ? .opacity : .scale(scale: 0.5).combined(with: .opacity)) } }
         }
         .buttonStyle(style)
-        .allowsHitTesting(!busy)
-        .accessibilityValue(busy ? "กำลังทำงาน" : "")
+        .allowsHitTesting(!busy && !done)
+        // a form that is saved has nothing left to save: the button keeps its colour until the tick is gone
+        .environment(\.isEnabled, ready || done)
+        .accessibilityValue(busy ? "กำลังทำงาน" : done ? "เสร็จแล้ว" : "")
         .onChange(of: press) { if ready { run() } }
     }
 }
@@ -119,7 +142,7 @@ struct TextLink: View {
     let title: String
     let action: () -> Void
     init(_ title: String, action: @escaping () -> Void) { self.title = title; self.action = action }
-    var body: some View { Button(action: action) { Text(title).font(.app(.small, .medium)).foregroundStyle(.skyDeep).frame(minHeight: Metrics.touch).contentShape(.rect) }.buttonStyle(.plain).padding(.vertical, -10) }
+    var body: some View { Button(action: action) { Text(title).font(.app(.small, .medium)).foregroundStyle(.skyDeep).frame(minHeight: Metrics.touch).contentShape(.rect) }.buttonStyle(Press()).padding(.vertical, -10) }
 }
 
 /// A round button of the top bar: white with a system symbol, or ink for "new".
@@ -144,7 +167,7 @@ struct RoundFace: View {
 
 /// a press that only sinks a little
 struct Press: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { configuration.label.scaleEffect(configuration.isPressed ? 0.96 : 1).animation(.easeOut(duration: 0.12), value: configuration.isPressed) }
+    func makeBody(configuration: Configuration) -> some View { configuration.label.sinks(configuration.isPressed) }
 }
 
 // MARK: choosing
@@ -232,7 +255,7 @@ struct Segmented<T: Hashable>: View {
                         .frame(maxWidth: .infinity, minHeight: Metrics.touch + 4).contentShape(face)
                         .background { if key == value { face.fill(.white).shadow(color: Color(hex: 0x1e2a3c, 0.14), radius: 3, y: 2).matchedGeometryEffect(id: "knob", in: knob) } }
                 }
-                .buttonStyle(.plain).accessibilityAddTraits(key == value ? .isSelected : [])
+                .buttonStyle(Press()).accessibilityAddTraits(key == value ? .isSelected : [])
             }
             }
             }
@@ -303,27 +326,66 @@ struct Field<Input: View>: View {
     }
 }
 
-/// the box a text field sits in
-struct FieldBox: ViewModifier {
-    var bad = false
+/// the box a text field sits in; white with an ink edge while something is typed into it
+private struct FieldBox: ViewModifier {
+    var bad = false, typing = false
     @Environment(\.inCard) private var inCard
     func body(content: Content) -> some View {
         content.font(.app(.body)).foregroundStyle(.ink).tint(.skyDeep)
             .padding(.horizontal, 16).padding(.vertical, 13).frame(minHeight: 52)
-            .background(inCard ? Color.n100 : .white, in: .rect(cornerRadius: Metrics.fieldRadius, style: .continuous))
-            .overlay { if bad { RoundedRectangle(cornerRadius: Metrics.fieldRadius, style: .continuous).strokeBorder(Color.bad, lineWidth: 1.5) } }
+            .background(inCard && !typing ? Color.n100 : .white, in: .rect(cornerRadius: Metrics.fieldRadius, style: .continuous))
+            .modifier(FieldEdge(radius: Metrics.fieldRadius, bad: bad, typing: typing))
             .modifier(Lifted(on: !inCard))
     }
 }
-/// The line of text in a box is 25 points high, the box is what a finger aims at: a tap anywhere in it starts the typing.
-struct TapToType: ViewModifier {
-    @FocusState private var typing: Bool
-    func body(content: Content) -> some View { content.focused($typing).contentShape(.rect).onTapGesture { typing = true } }
+
+/// the one edge of every box that is typed into: ink while the keyboard is in it, red when what it holds is wrong
+private struct FieldEdge: ViewModifier {
+    let radius: CGFloat
+    let bad: Bool, typing: Bool
+    func body(content: Content) -> some View {
+        content.overlay { RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(bad ? Color.bad : .ink, lineWidth: 2).opacity(bad || typing ? 1 : 0).animation(.easeOut(duration: 0.12), value: typing).allowsHitTesting(false) }
+    }
 }
+
+/// The line of text in a box is 25 points high, the box is what a finger aims at: a tap anywhere in it starts the typing.
+private struct TypedBox: ViewModifier {
+    /// nil for a box that draws its own ground
+    var radius: CGFloat?
+    var bad = false
+    @FocusState private var typing: Bool
+    func body(content: Content) -> some View {
+        Group { if let radius { content.modifier(FieldEdge(radius: radius, bad: bad, typing: typing)) } else { content.modifier(FieldBox(bad: bad, typing: typing)) } }
+            .focused($typing).contentShape(.rect).onTapGesture { typing = true }
+    }
+}
+
 extension View {
-    func tapToType() -> some View { modifier(TapToType()) }
     /// `face` for a button that only looks like a field
-    @ViewBuilder func fieldBox(bad: Bool = false, face: Bool = false) -> some View { if face { modifier(FieldBox(bad: bad)) } else { modifier(FieldBox(bad: bad)).tapToType() } }
+    @ViewBuilder func fieldBox(bad: Bool = false, face: Bool = false) -> some View { if face { modifier(FieldBox(bad: bad)) } else { modifier(TypedBox(bad: bad)) } }
+    /// for a text field with a ground of its own, with corners of `radius`
+    func typedBox(_ radius: CGFloat) -> some View { modifier(TypedBox(radius: radius)) }
+    /// `left` turns true when the keyboard leaves a field in which `value` was changed
+    func leaves(_ left: Binding<Bool>, after value: some Equatable) -> some View { modifier(Leaves(value: value, left: left)) }
+}
+
+private struct Leaves<Value: Equatable>: ViewModifier {
+    let value: Value
+    @Binding var left: Bool
+    @FocusState private var typing: Bool
+    @State private var before: Value?
+    func body(content: Content) -> some View {
+        content.focused($typing).onChange(of: typing) { if typing { before = value } else if let before, before != value { left = true } }
+    }
+}
+
+/// What a field says under itself. `asked` is the form's answer after its button was pressed; `check` is the field's own:
+/// it stays quiet until the field was left with something typed, and from then on it follows every letter.
+private struct Said {
+    let asked: String?
+    let check: (() -> String?)?
+    let left: Bool
+    var text: String? { asked ?? (left ? check?() : nil) }
 }
 
 /// The common text field: name, box, help.
@@ -336,19 +398,25 @@ struct TextInput: View {
     var lines: ClosedRange<Int>?
     /// characters allowed; the count shows near the end
     var limit: Int?
-    init(_ title: String, text: Binding<String>, prompt: String = "", help: String? = nil, error: String? = nil, lines: ClosedRange<Int>? = nil, limit: Int? = nil) {
-        self.title = title; _text = text; self.prompt = prompt; self.help = help; self.error = error; self.lines = lines; self.limit = limit
+    /// what is wrong with the text as it is now, asked once the field was left and from then on while typing
+    var check: (() -> String?)?
+    @State private var left = false
+    init(_ title: String, text: Binding<String>, prompt: String = "", help: String? = nil, error: String? = nil, lines: ClosedRange<Int>? = nil, limit: Int? = nil, check: (() -> String?)? = nil) {
+        self.title = title; _text = text; self.prompt = prompt; self.help = help; self.error = error; self.lines = lines; self.limit = limit; self.check = check
     }
 
     var body: some View {
-        Field(title, help: help, error: error) {
+        let said = Said(asked: error, check: check, left: left).text
+        Field(title, help: help, error: said) {
             VStack(alignment: .trailing, spacing: 4) {
                 if let lines { TextField("", text: $text, prompt: Text(prompt).foregroundStyle(.muted), axis: .vertical).lineLimit(lines) }
                 else { TextField("", text: $text, prompt: Text(prompt).foregroundStyle(.muted)) }
                 if let limit, text.count > limit * 4 / 5 { Text("\(text.count)/\(limit)").font(.app(.tiny)).monospacedDigit().foregroundStyle(text.count > limit ? .bad : .muted) }
             }
-            .fieldBox(bad: error != nil)
-            .accessibilityLabel(title.isEmpty ? prompt : title)
+            .fieldBox(bad: said != nil)
+            .accessibilityLabel(title.isEmpty ? prompt : title).accessibilityHint(said ?? "")
+            .leaves($left, after: text)
+            .onChange(of: left) { if let t = check?() { AccessibilityNotification.Announcement(t).post() } }
             .onChange(of: text) { _, new in if let limit, new.count > limit { text = String(new.prefix(limit)) } }
         }
     }
@@ -360,14 +428,20 @@ struct NumberInput: View {
     @Binding var value: Double
     var unit: String?
     var help: String?
-    init(_ title: String, value: Binding<Double>, unit: String? = nil, help: String? = nil) { self.title = title; _value = value; self.unit = unit; self.help = help }
+    var error: String?
+    var check: (() -> String?)?
+    @State private var left = false
+    init(_ title: String, value: Binding<Double>, unit: String? = nil, help: String? = nil, error: String? = nil, check: (() -> String?)? = nil) { self.title = title; _value = value; self.unit = unit; self.help = help; self.error = error; self.check = check }
     var body: some View {
-        Field(title, help: help) {
+        let said = Said(asked: error, check: check, left: left).text
+        Field(title, help: help, error: said) {
             HStack {
                 TextField("", text: Binding(get: { value == 0 ? "" : Fmt.number(value) }, set: { value = Double($0.filter(\.isNumber)) ?? 0 }), prompt: Text("0").foregroundStyle(.muted)).keyboardType(.numberPad).monospacedDigit().accessibilityLabel(title)
                 if let unit { Text(unit).foregroundStyle(.ink2) }
             }
-            .fieldBox()
+            .fieldBox(bad: said != nil).accessibilityHint(said ?? "")
+            .leaves($left, after: value)
+            .onChange(of: left) { if let t = check?() { AccessibilityNotification.Announcement(t).post() } }
         }
     }
 }
@@ -379,7 +453,7 @@ struct SearchField: View {
         HStack(spacing: 10) {
             Duo(.search, 20)
             TextField("", text: $text, prompt: Text(prompt).foregroundStyle(.muted)).submitLabel(.search).autocorrectionDisabled()
-            if !text.isEmpty { Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.muted).frame(width: 32, height: 32) }.accessibilityLabel("ล้างคำค้น") }
+            if !text.isEmpty { Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.muted).frame(width: 44, height: 44).contentShape(.rect) }.buttonStyle(Press()).padding(.vertical, -10).padding(.trailing, -10).accessibilityLabel("ล้างคำค้น") }
         }
         .fieldBox()
     }
@@ -418,5 +492,7 @@ enum Haptic {
     @MainActor static func pick() { UISelectionFeedbackGenerator().selectionChanged() }
     @MainActor static func tap() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
     @MainActor static func done() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+    /// the ring of a `HoldButton` is full
+    @MainActor static func held() { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
     @MainActor static func failed() { UINotificationFeedbackGenerator().notificationOccurred(.error) }
 }

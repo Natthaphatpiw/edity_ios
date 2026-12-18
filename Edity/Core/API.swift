@@ -23,7 +23,7 @@ struct APIError: LocalizedError, Equatable {
 extension Error {
     /// the sentence to show for any failure; nil when the work was simply cancelled
     var thai: String? {
-        if self is CancellationError || (self as? URLError)?.code == .cancelled { return nil }
+        if self is CancellationError || self is Unready || (self as? URLError)?.code == .cancelled { return nil }
         // a server without its AI keys names the key that is missing: nothing the person can do about
         if let m = api?.message, m.contains("_API_KEY") { return "AI ปิดใช้งานชั่วคราว ลองใหม่ภายหลัง" }
         return (self as? APIError)?.message ?? "ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง"

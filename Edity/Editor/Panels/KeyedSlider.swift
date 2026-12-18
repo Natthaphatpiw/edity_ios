@@ -69,7 +69,7 @@ private struct KeySteps: View {
                     Text(Self.eases.first { $0.0 == ease }?.1 ?? "").font(.app(.small, .medium)).foregroundStyle(.ink).lineLimit(1).frame(maxWidth: .infinity, minHeight: 36).background(.white, in: .capsule).frame(minHeight: Metrics.touch)
                 }
                 .accessibilityLabel("จังหวะการเปลี่ยน\(name)จากคีย์นี้ไปคีย์ถัดไป")
-                Button("ล้างคีย์") { model.change(clip.id) { $0 = Keyframes.clear($0, prop, at: lt) } }.font(.app(.small, .medium)).foregroundStyle(.bad).padding(.horizontal, 10).frame(minHeight: Metrics.touch)
+                Button("ล้างคีย์") { model.change(clip.id) { $0 = Keyframes.clear($0, prop, at: lt) } }.font(.app(.small, .medium)).foregroundStyle(.bad).padding(.horizontal, 10).frame(minHeight: Metrics.touch).buttonStyle(Press())
             }
             if hidden > 0 { PanelHint("อีก \(hidden) คีย์อยู่ในช่วงที่ตัดออกไป ยังมีผลกับการเคลื่อนของส่วนที่เหลือ").padding(.horizontal, 10).padding(.bottom, 8) }
         }

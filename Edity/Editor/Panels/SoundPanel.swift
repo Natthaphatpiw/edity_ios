@@ -66,7 +66,7 @@ struct SoundPanel: View {
                         TextField("", text: $words, prompt: Text(kind == "music" ? "ค้นหาเพลง เช่น ชิล, piano" : "ค้นหาเสียง เช่น ป๊อป, coin").foregroundStyle(.muted)).font(.app(.body)).submitLabel(.search).autocorrectionDisabled().accessibilityLabel(kind == "music" ? "ค้นหาเพลง" : "ค้นหาเสียงเอฟเฟกต์")
                         if !words.isEmpty { Button { words = "" } label: { Image(systemName: "xmark").font(.fixed(13, .semibold)).foregroundStyle(.ink2).frame(width: Metrics.touch, height: Metrics.touch).contentShape(.rect) }.buttonStyle(Press()).accessibilityLabel("ล้างคำค้น") }
                     }
-                    .padding(.leading, 16).frame(minHeight: 48).background(.n100, in: .capsule)
+                    .padding(.leading, 16).frame(minHeight: 48).background(.n100, in: .rect(cornerRadius: 24, style: .continuous)).typedBox(24)
                     if used.count > 1 {
                         ScrollView(.horizontal) {
                             HStack(spacing: 8) {

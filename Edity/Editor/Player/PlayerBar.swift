@@ -77,7 +77,7 @@ private struct PlayerClock: View {
             }
             .font(.app(.label)).monospacedDigit().lineLimit(1).frame(minHeight: Metrics.touch).contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(Press())
         .accessibilityLabel("เวลาปัจจุบัน \(now) จาก \(TimeScale.clock(model.length)) กดเพื่อพิมพ์เวลาที่จะไป")
     }
 }

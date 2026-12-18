@@ -80,7 +80,7 @@ private struct ZoomKeys: View {
                         }
                     }
                 }
-                Button("ลบซูมทั้งหมด") { write([]) }.font(.app(.small, .medium)).foregroundStyle(.bad).frame(minHeight: Metrics.touch)
+                Button("ลบซูมทั้งหมด") { write([]) }.font(.app(.small, .medium)).foregroundStyle(.bad).frame(minHeight: Metrics.touch).buttonStyle(Press())
             }
         }
     }

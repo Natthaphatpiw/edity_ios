@@ -10,7 +10,7 @@ struct BasicTab: View {
         if clip.isSticker {
             PanelPart("สติกเกอร์") {
                 PanelRow("อีโมจิ") {
-                    TextField("", text: Binding { clip.emoji ?? "" } set: { v in model.trail { TimelineOps.change($0, clip.id) { $0.emoji = v } } }).font(.app(.title)).multilineTextAlignment(.center).frame(width: 88, height: 48).background(.n100, in: .rect(cornerRadius: Metrics.tileRadius, style: .continuous)).accessibilityLabel("อีโมจิของสติกเกอร์")
+                    TextField("", text: Binding { clip.emoji ?? "" } set: { v in model.trail { TimelineOps.change($0, clip.id) { $0.emoji = v } } }).font(.app(.title)).multilineTextAlignment(.center).frame(width: 88, height: 48).background(.n100, in: .rect(cornerRadius: Metrics.tileRadius, style: .continuous)).typedBox(Metrics.tileRadius).accessibilityLabel("อีโมจิของสติกเกอร์")
                 }
                 ClipSlider(model, clip, "ขนาด", clip.stickerSize, 40...600, step: 1, shown: Shown.plain) { $0.size = $1 }
             }

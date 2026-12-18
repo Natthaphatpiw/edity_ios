@@ -18,7 +18,7 @@ struct TextTab: View {
             TextLink(accents ? "ซ่อนตัวอักษรมีเครื่องหมาย" : "ใส่ é à ç ñ") { withAnimation(.move) { accents.toggle() } }
             if accents { accentKeys }
             PanelRow("เน้นคำ") {
-                TextField("", text: $lit, prompt: Text("คั่นด้วย , เช่น ติดทน, 290.-").foregroundStyle(.muted)).font(.app(.small)).padding(.horizontal, 14).frame(minWidth: 180, minHeight: Metrics.touch).background(.n100, in: .rect(cornerRadius: Metrics.tileRadius, style: .continuous)).accessibilityLabel("เน้นคำ")
+                TextField("", text: $lit, prompt: Text("คั่นด้วย , เช่น ติดทน, 290.-").foregroundStyle(.muted)).font(.app(.small)).padding(.horizontal, 14).frame(minWidth: 180, minHeight: Metrics.touch).background(.n100, in: .rect(cornerRadius: Metrics.tileRadius, style: .continuous)).typedBox(Metrics.tileRadius).accessibilityLabel("เน้นคำ")
                     .onAppear { lit = (clip.highlights ?? []).joined(separator: ", ") }
                     .onChange(of: lit) { _, now in
                         let words = now.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
