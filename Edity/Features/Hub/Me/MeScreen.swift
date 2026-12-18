@@ -28,6 +28,7 @@ struct MeScreen: View {
     @ViewBuilder private func person(_ u: User) -> some View {
         let f = desk.facts.value
         MeHead(user: u, creator: session.creator)
+        Notices()
         MeMoney(user: u, sums: desk.sums, reading: reading, earns: session.creator != nil)
         if let f {
             // someone who only hires is not pushed to sign up as a creator first

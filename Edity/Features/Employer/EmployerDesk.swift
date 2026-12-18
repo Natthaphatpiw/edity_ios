@@ -53,8 +53,9 @@ struct EmployerDesk: View {
     private var router: Router { .shared }
 
     var body: some View {
-        Screen(employer.name.isEmpty ? "สำหรับนายจ้าง" : employer.name, refresh: { await desk.load() }) {
+        Screen(employer.name.isEmpty ? "สำหรับนายจ้าง" : employer.name, refresh: { async let a: Void = desk.load(), b: Void = Waiting.shared.load(force: true); _ = await (a, b) }) {
             let d = desk.value, waiting = d?.waiting ?? []
+            Notices()
             if let d {
                 if let t = d.trouble { Card { Trouble(text: "โหลดงานที่ค้างอยู่ไม่ได้ \(t)") { Task { await desk.load() } } } }
                 if !waiting.isEmpty { todo(waiting, hasOrders: (d.orders?.counts.buying ?? 0) > 0) }

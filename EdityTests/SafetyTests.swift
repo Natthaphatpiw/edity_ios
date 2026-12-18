@@ -3,7 +3,7 @@ import Testing
 import Foundation
 
 /// Report and block. The Android app has the same cases in `SafetyTest`, so both phones ask and tell the same.
-struct SafetyTests {
+@MainActor struct SafetyTests {
     private func order(_ status: String, _ more: String = "") throws -> Order {
         try JSONDecoder().decode(Order.self, from: Data(#"{"id":"o-\#(status)","buyerId":"u1","buyerName":"Glow Lab","creatorId":"c1","creatorName":"มิ้น","status":"\#(status)"\#(more)}"#.utf8))
     }
@@ -26,6 +26,29 @@ struct SafetyTests {
         #expect(Labels.reportReasons.items.map(\.id) == ["scam", "harassment", "sexual", "danger", "fake", "copyright", "spam", "other"])
         let titles = Labels.reportTargets.items.map { Reportable(target: .init(rawValue: $0.id), id: "x", name: "x").title }
         #expect(titles == ["รายงานผู้ใช้", "รายงานข้อความ", "รายงานประกาศงาน", "รายงานบริการ", "รายงานรีวิว", "รายงานเทมเพลต", "รายงาน Style Pack"])
+    }
+
+    @Test func aNoticeSaysWhatHappenedAndWhy() {
+        func notice(_ kind: String, _ target: String, _ reason: String? = nil) -> Notice { Notice(id: "n", at: "2026-12-18T09:00:00.000Z", kind: kind, target: .init(rawValue: target), title: "x", reason: reason.map { .init(rawValue: $0) }) }
+        #expect(notice("takedown", "job", "spam").line == "ทีม Edity นำประกาศงานออก" && notice("takedown", "job", "spam").why == "สแปม หรือโพสต์ซ้ำ ๆ")
+        // a name in Latin letters stands apart from the Thai around it
+        #expect(notice("takedown", "style_pack").line == "ทีม Edity นำ Style Pack ออก" && notice("takedown", "style_pack").why == nil)
+        #expect(notice("restore", "template", "spam").line == "ทีม Edity เอาเทมเพลตกลับมาแสดงแล้ว" && notice("restore", "template", "spam").why == nil)
+    }
+
+    @Test func theBellCountsTheNotices() throws {
+        let w = Waiting()
+        w.take(try JSONDecoder().decode(WaitingCounts.self, from: Data(#"{"hub":1,"employer":5,"employerOrders":2,"employerOffers":3,"invites":0,"inquiries":0,"notices":2}"#.utf8)))
+        #expect(w.total == 8 && w.notices == 2 && w.orders == 3 && w.known)
+        w.noticesLeft(1)
+        #expect(w.total == 7)
+        w.clear()
+        #expect(w.total == 0 && !w.known)
+    }
+
+    @Test func whatWasTakenDownSaysSo() throws {
+        let t = try JSONDecoder().decode(ClipTemplate.self, from: Data(#"{"id":"t","status":"published","removedAt":"2026-12-18T09:00:00.000Z"}"#.utf8)), p = try JSONDecoder().decode(StylePack.self, from: Data(#"{"id":"p"}"#.utf8))
+        #expect(t.removed && !p.removed && Labels.removedNotes[RemovableTarget.template.rawValue].hasPrefix("ทีม Edity นำเทมเพลตนี้ออกแล้ว"))
     }
 
     @Test func theOtherSideIsTheOneToBlock() throws {
