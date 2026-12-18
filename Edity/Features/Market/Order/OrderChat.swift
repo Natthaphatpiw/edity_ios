@@ -85,7 +85,6 @@ private struct EarlierRow: View {
     @State private var near = false
     /// the room opens at its end; what is in view before it got there does not count
     @State private var settled = false
-    private struct Turn: Hashable { let near: Bool, first: String? }
 
     var body: some View {
         Group {
@@ -97,12 +96,16 @@ private struct EarlierRow: View {
             } else { HStack(spacing: 10) { ProgressView(); Text("กำลังโหลดข้อความก่อนหน้า").font(.app(.small)).foregroundStyle(.ink2) }.accessibilityElement(children: .combine) }
         }
         .padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 60)
-        .overlay(alignment: .top) { Color.clear.frame(height: 500).onScrollVisibilityChange(threshold: 0.001) { near = $0 }.allowsHitTesting(false).accessibilityHidden(true) }
-        .task { try? await Task.sleep(for: .milliseconds(700)); settled = true }
-        .task(id: Turn(near: near && settled, first: desk.d?.order.messages.first?.id)) {
-            // a page that has just come pushes this out of view, which takes a moment to be noticed
+        .overlay(alignment: .top) { Color.clear.frame(height: 500).onScrollVisibilityChange(threshold: 0.001) { near = $0; if $0 { soon() } }.allowsHitTesting(false).accessibilityHidden(true) }
+        .task { try? await Task.sleep(for: .milliseconds(700)); settled = true; soon() }
+        .onChange(of: desk.d?.order.messages.first?.id) { soon() }
+    }
+
+    /// a page that has just come pushes this out of view, which takes a moment to be noticed; see `MoreRows`
+    private func soon() {
+        Task {
             try? await Task.sleep(for: .milliseconds(120))
-            if !Task.isCancelled, near, settled, desk.earlier == .rest { read() }
+            if near, settled, desk.earlier == .rest { await desk.lookEarlier() }
         }
     }
 

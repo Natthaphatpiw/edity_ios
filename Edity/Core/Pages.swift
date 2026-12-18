@@ -119,46 +119,51 @@ final class Pages<P: ListPage>: Loader<P> {
 /// Stands after the last row of a list while there is more: it reads the next page as it comes near, says when that
 /// did not work, and is gone once every row is here. With `taps` it waits to be asked, for a list with other things below it;
 /// with `across` it stands at the end of a strip that scrolls sideways.
-struct MoreRows<P: ListPage>: View {
-    let pages: Pages<P>
+/// The caller decides whether it is there, and not a body that may be empty: a lazy stack that is off screen counts such a
+/// child as none, and then cuts the last rows off.
+@MainActor @ViewBuilder func MoreRows<P: ListPage>(_ pages: Pages<P>, taps: Bool = false, across: Bool = false) -> some View {
+    if let cursor = pages.value?.nextCursor { NextPageRow(pages: pages, cursor: cursor, taps: taps, across: across) }
+}
+
+private struct NextPageRow<P: ListPage>: View {
+    let pages: Pages<P>, cursor: String
     let taps: Bool, across: Bool
     @State private var near = false
-    init(_ pages: Pages<P>, taps: Bool = false, across: Bool = false) { self.pages = pages; self.taps = taps; self.across = across }
 
-    private struct Turn: Hashable { let near: Bool, cursor: String, rests: Bool }
+    private struct Turn: Hashable { let cursor: String, rests: Bool }
 
     var body: some View {
-        if let cursor = pages.value?.nextCursor {
-            Group {
-                if case .failed(let text) = pages.tail {
-                    VStack(spacing: 10) {
-                        Text(across ? "โหลดต่อไม่ได้" : "โหลดต่อไม่ได้ \(text)").font(.app(.small)).foregroundStyle(.ink2).multilineTextAlignment(.center)
-                        Button("ลองใหม่", action: read).buttonStyle(.line)
-                    }
-                } else if taps, pages.tail == .rest {
-                    Button("ดูเพิ่มอีก \(Fmt.number(Double(pages.total - pages.items.count)))", action: read).buttonStyle(.line).accessibilityLabel("ดูเพิ่ม แสดงอยู่ \(pages.items.count) จาก \(pages.total)")
-                } else {
-                    HStack(spacing: 10) { ProgressView(); if !across { Text("กำลังโหลดเพิ่ม").font(.app(.small)).foregroundStyle(.ink2) } }.accessibilityElement(children: .ignore).accessibilityLabel("กำลังโหลดเพิ่ม")
+        Group {
+            if case .failed(let text) = pages.tail {
+                VStack(spacing: 10) {
+                    Text(across ? "โหลดต่อไม่ได้" : "โหลดต่อไม่ได้ \(text)").font(.app(.small)).foregroundStyle(.ink2).multilineTextAlignment(.center)
+                    Button("ลองใหม่", action: read).buttonStyle(.line)
                 }
-            }
-            .padding(across ? .horizontal : .vertical, 8).frame(minWidth: 76, maxWidth: across ? nil : .infinity, minHeight: 60)
-            // reaches up over the last rows, so the next page is asked for before they are read to the end
-            .overlay(alignment: across ? .trailing : .bottom) { if !taps { Color.clear.frame(width: across ? 400 : nil, height: across ? nil : 700).onScrollVisibilityChange(threshold: 0.001) { near = $0 }.allowsHitTesting(false).accessibilityHidden(true) } }
-            .task(id: Turn(near: near, cursor: cursor, rests: pages.tail == .rest && !pages.stale)) {
-                // a page that has just come pushes this out of view, which takes a moment to be noticed
-                try? await Task.sleep(for: .milliseconds(80))
-                if !Task.isCancelled, near, pages.tail == .rest { read() }
+            } else if taps, pages.tail == .rest {
+                Button("ดูเพิ่มอีก \(Fmt.number(Double(pages.total - pages.items.count)))", action: read).buttonStyle(.line).accessibilityLabel("ดูเพิ่ม แสดงอยู่ \(pages.items.count) จาก \(pages.total)")
+            } else {
+                HStack(spacing: 10) { ProgressView(); if !across { Text("กำลังโหลดเพิ่ม").font(.app(.small)).foregroundStyle(.ink2) } }.accessibilityElement(children: .ignore).accessibilityLabel("กำลังโหลดเพิ่ม")
             }
         }
+        .padding(across ? .horizontal : .vertical, 8).frame(minWidth: 76, maxWidth: across ? nil : .infinity, minHeight: 60)
+        // reaches up over the last rows, so the next page is asked for before they are read to the end
+        .overlay(alignment: across ? .trailing : .bottom) { if !taps { Color.clear.frame(width: across ? 400 : nil, height: across ? nil : 700).onScrollVisibilityChange(threshold: 0.001) { near = $0; if $0 { soon() } }.allowsHitTesting(false).accessibilityHidden(true) } }
+        .onChange(of: Turn(cursor: cursor, rests: pages.tail == .rest && !pages.stale)) { soon() }
     }
 
+    /// A page that has just come pushes this out of view, which takes a moment to be noticed. Asked for by what happens, and
+    /// not by a `task(id:)` that has `near` in its id: while a list is flung, "out" and "in again" can be one change to SwiftUI.
+    private func soon() {
+        Task {
+            try? await Task.sleep(for: .milliseconds(80))
+            if near, pages.tail == .rest { await pages.more() }
+        }
+    }
     /// not tied to the row: it may leave the screen while the page is on its way
     private func read() { Task { await pages.more() } }
 }
 
 /// How many there are in all, above a list that says it nowhere else.
-struct HowMany: View {
-    let n: Int, unit: String
-    init(_ n: Int, _ unit: String) { self.n = n; self.unit = unit }
-    var body: some View { if n > 0 { Text("\(Fmt.number(Double(n))) \(unit)").font(.app(.small)).monospacedDigit().foregroundStyle(.ink2).padding(.horizontal, 4) } }
+@MainActor @ViewBuilder func HowMany(_ n: Int, _ unit: String) -> some View {
+    if n > 0 { Text("\(Fmt.number(Double(n))) \(unit)").font(.app(.small)).monospacedDigit().foregroundStyle(.ink2).padding(.horizontal, 4) }
 }

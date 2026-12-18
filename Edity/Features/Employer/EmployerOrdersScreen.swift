@@ -17,7 +17,7 @@ struct EmployerOrdersScreen: View {
                         Text("งานที่คุณจ้างครีเอเตอร์ เงินพักไว้ที่ Safe Pay จนงานเสร็จตามที่ตกลง").font(.app(.small)).foregroundStyle(.n700).padding(.horizontal, 4)
                         let mine = orders.filter { $0.employerNext.mine }
                         Card {
-                            HStack(spacing: 8) { Text("รอคุณอยู่").font(.app(.heading, .semibold)).foregroundStyle(.ink); if n.waiting > 0 { Count(Int(n.waiting)) } }.accessibilityElement(children: .ignore).accessibilityLabel("รอคุณอยู่ \(Int(n.waiting)) ออเดอร์").accessibilityAddTraits(.isHeader)
+                            CardHead(n.waiting > 0 ? "รอคุณอยู่ \(Fmt.number(n.waiting))" : "รอคุณอยู่")
                             if mine.isEmpty { Text("ไม่มีออเดอร์ที่รอคุณ").font(.app(.body)).foregroundStyle(.ink2) } else { rows(mine) }
                         }
                         group("กำลังเดินงาน", n.moving, orders.filter { !$0.employerNext.mine && !$0.employerNext.done })
