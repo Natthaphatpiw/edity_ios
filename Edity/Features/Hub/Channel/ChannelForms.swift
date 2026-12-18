@@ -15,6 +15,7 @@ struct ChannelNumbersDraft {
 
     func send() async throws -> ChannelStats {
         guard badAccount == nil, badFollowers == nil else { throw Unready() }
+        await Undo.shared.settle()
         return try await API.send("PUT", "/v1/hub/channel", ChannelInput(account: account.trimmingCharacters(in: .whitespacesAndNewlines), followers: followers, likes: likes, videos: videos))
     }
 }
@@ -88,6 +89,7 @@ struct ChannelClipForm: View {
                     tried = true
                     guard Self.badLink(url) == nil, badViews == nil else { throw Unready() }
                     let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+                    await Undo.shared.settle()
                     saved(try await API.send("PUT", "/v1/hub/channel/clips", ChannelClipInput(url: url.trimmingCharacters(in: .whitespacesAndNewlines), title: name.isEmpty ? nil : name, postedAt: posted, views: views, likes: likes, comments: comments, shares: shares)))
                     dismiss()
                 }

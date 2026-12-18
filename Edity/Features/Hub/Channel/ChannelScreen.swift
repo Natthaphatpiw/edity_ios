@@ -21,19 +21,19 @@ struct ChannelScreen: View {
                     let days = s.days.filter { !gone.contains($0.day) }
                     latest(s, days)
                     ChannelHistory(days: days, delete: s.source == "manual" ? { d in take(d.day, "ลบตัวเลขวันที่ \(Fmt.thai(d.day)) แล้ว", "/v1/hub/channel/days/\(d.day)") } : nil)
-                    ChannelClips(clips: s.clips.filter { !gone.contains($0.id) }, typed: s.source == "manual", add: { sheet = .clip(nil) }, edit: { sheet = .clip($0) }, delete: takeOut)
+                    ChannelClips(clips: s.clips.filter { !gone.contains($0.id) }, typed: s.source == "manual", add: { open(.clip(nil)) }, edit: { open(.clip($0)) }, delete: takeOut)
                 }
             }
         } bottom: {
             if let s = stats.value {
                 if s.source == "none" { ActionButton("บันทึกตัวเลขวันนี้", busy: "กำลังบันทึก") { draft.tried = true; took(try await draft.send()) } }
-                else if s.source == "manual" { Button(s.days.last { !gone.contains($0.day) }?.day == ChannelNumbers.today() ? "แก้ตัวเลขวันนี้" : "ใส่ตัวเลขวันนี้") { sheet = .numbers }.buttonStyle(.inkLarge) }
+                else if s.source == "manual" { Button(s.days.last { !gone.contains($0.day) }?.day == ChannelNumbers.today() ? "แก้ตัวเลขวันนี้" : "ใส่ตัวเลขวันนี้") { open(.numbers) }.buttonStyle(.inkLarge) }
                 else if s.expired == true { ActionButton("เชื่อม TikTok ใหม่") { took(try await ChannelLink.connect()) } }
             }
         }
         .sheet(item: $sheet) { o in
             switch o {
-            case .numbers: ChannelNumbersSheet(draft: ChannelNumbersDraft(stats.value)) { took($0); gone.remove(ChannelNumbers.today()) }
+            case .numbers: ChannelNumbersSheet(draft: ChannelNumbersDraft(stats.value)) { took($0) }
             case .clip(let c): ChannelClipForm(clip: c, saved: { took($0) }, delete: takeOut)
             case .forget: forget
             }
@@ -42,6 +42,8 @@ struct ChannelScreen: View {
         .settlesUndo()
     }
 
+    /// A deletion that waits goes out first: the form may be about the same day or link. Saving waits for its answer.
+    private func open(_ o: Opened) { Undo.shared.now(); sheet = o }
     private func took(_ s: ChannelStats) { withAnimation(.move) { stats.set(s) }; Haptic.done() }
 
     // MARK: nothing given yet
@@ -83,7 +85,7 @@ struct ChannelScreen: View {
             if s.source == "tiktok", s.expired != true { ActionButton("อ่านใหม่ตอนนี้", busy: "กำลังอ่าน", style: .line, ticks: true) { let now: ChannelStats = try await API.send("POST", "/v1/hub/channel/refresh"); withAnimation(.move) { stats.set(now) } } }
             if s.source == "manual", s.canConnect { ActionButton("ให้ TikTok ส่งตัวเลขมาเอง", style: .line) { took(try await ChannelLink.connect()) } }
             Hairline()
-            TextLink(s.source == "manual" ? "ลบสถิติทั้งหมด" : "ยกเลิกการเชื่อม TikTok", quiet: true) { sheet = .forget }
+            TextLink(s.source == "manual" ? "ลบสถิติทั้งหมด" : "ยกเลิกการเชื่อม TikTok", quiet: true) { open(.forget) }
         }
     }
 
@@ -116,6 +118,7 @@ struct ChannelScreen: View {
         return AskPanel(title: typed ? "ลบสถิติทั้งหมด" : "ยกเลิกการเชื่อม TikTok",
                         text: typed ? "ตัวเลขทุกวันและทุกคลิปในหน้านี้จะถูกลบ เอากลับมาไม่ได้" : "Edity จะเลิกอ่านช่องของคุณ และลบตัวเลขที่เก็บไว้ทั้งหมด กราฟย้อนหลังเอากลับมาไม่ได้",
                         yes: typed ? "ลบสถิติ" : "ยกเลิกการเชื่อม", no: typed ? "เก็บไว้" : "เชื่อมไว้ต่อ", deletes: true) {
+            await Undo.shared.settle()
             let s: ChannelStats = try await API.send("DELETE", "/v1/hub/channel")
             withAnimation(.move) { stats.set(s); gone = [] }
         }
@@ -125,6 +128,7 @@ struct ChannelScreen: View {
 /// Asking TikTok for its numbers, in the system's browser. The page it comes back to hands the answer to the app.
 enum ChannelLink {
     @MainActor static func connect() async throws -> ChannelStats {
+        await Undo.shared.settle()
         let page: ChannelConnect = try await API.send("POST", "/v1/hub/channel/connect", ["client": "app"])
         guard let url = URL(string: page.url) else { throw APIError(status: 400, message: "เปิดหน้า TikTok ไม่ได้ ลองอีกครั้ง") }
         return try await API.send("POST", "/v1/hub/channel/connected", try answer(await BrowserSheet().open(url, scheme: "edity")))

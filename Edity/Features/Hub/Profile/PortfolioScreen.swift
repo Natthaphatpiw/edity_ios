@@ -89,6 +89,8 @@ struct PortfolioScreen: View {
         Task { do { try await save(next) } catch { profile.set(old); Problem.show(error) } }
     }
     private func save(_ next: [PortfolioItem]) async throws {
+        // a piece on its way out sends the whole list too, and would overtake this one
+        await Undo.shared.settle()
         let p: HubProfile = try await API.send("PUT", "/v1/hub/portfolio", ["items": next])
         withAnimation(.move) { profile.set(p) }
         Haptic.done()

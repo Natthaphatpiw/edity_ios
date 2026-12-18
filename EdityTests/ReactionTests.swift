@@ -97,6 +97,18 @@ import UIKit
         #expect(sent.count == 3)
     }
 
+    /// today's numbers are deleted and typed again at once: saving waits until the deletion was answered, or it would take the new ones with it
+    @Test func whatIsWrittenAgainWaitsForTheDeletion() async throws {
+        let undo = Undo()
+        var server: [String] = []
+        undo.offer("ลบตัวเลขวันนี้แล้ว", for: 30) {} send: { try? await Task.sleep(for: .milliseconds(150)); server.append("delete") }
+        undo.now()
+        #expect(server.isEmpty)
+        await undo.settle()
+        server.append("save")
+        #expect(server == ["delete", "save"])
+    }
+
     // MARK: swipe
     @Test func aSwipeLeavesThePageAndTheWayBackAlone() {
         #expect(SwipeMath.begins(CGPoint(x: -300, y: 40), open: false))

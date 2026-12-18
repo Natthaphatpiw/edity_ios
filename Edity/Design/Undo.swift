@@ -8,6 +8,8 @@ import SwiftUI
 final class Undo {
     static let shared = Undo()
     private var waiting: (id: UUID, back: () -> Void, send: () async -> Void)?
+    /// the ones on their way to the server, one after the other
+    private var sending: Task<Void, Never>?
 
     /// someone who listens to the screen needs longer to reach the button
     static var time: Double { UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning ? 15 : 5 }
@@ -34,9 +36,10 @@ final class Undo {
     }
 
     /// what waits is sent now
-    func now() { if let send = take() { Task { await send() } } }
-    /// the same, for a page that is about to be read again: the answer must not bring back what is on its way out
-    func settle() async { await take()?() }
+    func now() { if let send = take() { sending = Task { [before = sending] in await before?.value; await send() } } }
+    /// The same, and waits for the answer. For a page that is about to be read again, which must not bring back what is on its way out; and before
+    /// the same thing is written again (today's numbers, the clip of a link), or the deletion would take the new one with it.
+    func settle() async { now(); await sending?.value }
 
     private func take() -> (() async -> Void)? {
         guard let w = waiting else { return nil }
