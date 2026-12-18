@@ -2,6 +2,8 @@ import Foundation
 import Testing
 @testable import Edity
 
+// the requests lie in the folder of the account that is signed in
+extension MediaFolder {
 /// A request to the AI that was cut short: what is written down, and that going on never asks (or pays) for a step twice.
 @Suite(.serialized) @MainActor
 struct HeldCutTests {
@@ -151,4 +153,5 @@ struct HeldCutTests {
         first.started("review")
         #expect(written == 2)
     }
+}
 }

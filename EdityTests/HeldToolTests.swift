@@ -3,7 +3,7 @@ import Testing
 @testable import Edity
 
 // inside the other suite: both answer in the server's place, so they must not run at the same time
-extension HeldCutTests {
+extension MediaFolder.HeldCutTests {
 /// The smaller AI tools after the app was closed: a request goes on under its own run, and nothing is asked (or paid) for twice.
 @Suite(.serialized) @MainActor
 struct Tools {

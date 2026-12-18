@@ -11,6 +11,7 @@ struct EditorTests {
     @Test func timelineClock() { #expect(EditorChecks.clock() == []) }
 }
 
+extension MediaFolder {
 /// A finished voice recording lands on the timeline where it began, named in order, and can be undone.
 @MainActor struct VoiceOverTests {
     @Test func recordingLandsWhereItBegan() async throws {
@@ -43,4 +44,5 @@ struct EditorTests {
         model.undo()
         #expect(model.project.clips.count == 1)
     }
+}
 }

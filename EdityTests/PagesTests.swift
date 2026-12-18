@@ -175,7 +175,7 @@ import Testing
 }
 
 // inside the other suite: both answer in the server's place, so they must not run at the same time
-extension HeldCutTests {
+extension MediaFolder.HeldCutTests {
 @Suite @MainActor
 struct WholeLists {
     @Test func thePlannerHasEveryOrder() async throws {

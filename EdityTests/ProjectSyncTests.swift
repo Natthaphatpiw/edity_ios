@@ -722,7 +722,7 @@ struct ProjectSyncTests {
 }
 
 // inside the other suite: both answer in the server's place, so they must not run at the same time
-extension HeldCutTests {
+extension MediaFolder.HeldCutTests {
 @Suite @MainActor
 struct ProjectCalls {
     @Test func everyCallNamesTheAccountOfTheProjects() async throws {

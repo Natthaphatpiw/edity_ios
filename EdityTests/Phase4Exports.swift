@@ -4,6 +4,7 @@ import Foundation
 import Testing
 @testable import Edity
 
+extension MediaFolder {
 /// Phase 4 of the phone plan: exports the shared test projects (made with the website's own timeline operations) so one
 /// checker can read every frame code and every beep of the web, iPhone and Android files. Runs only when pointed at a
 /// folder that holds `projects/` and `media/`:  TEST_RUNNER_P4_DIR=<folder> [TEST_RUNNER_P4_CASES=e01,e02] xcodebuild test …
@@ -152,4 +153,5 @@ private final class Meter: @unchecked Sendable {
         let r = withUnsafeMutablePointer(to: &info) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) } }
         return r == KERN_SUCCESS ? Int(info.phys_footprint) : 0
     }
+}
 }

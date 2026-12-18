@@ -3,7 +3,8 @@ import Testing
 @testable import Edity
 
 /// Tests that need the media folder to stay where it is: it belongs to the account that is signed in, and there is one
-/// for the whole app. One of these at a time, or an account changes in the middle of somebody else's export.
+/// for the whole app, like the projects and the AI requests beside it. One of these at a time, or an account changes in the
+/// middle of somebody else's export. Everything that reads or writes there belongs in here.
 @Suite(.serialized) struct MediaFolder {}
 
 extension MediaFolder {
