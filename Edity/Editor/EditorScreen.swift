@@ -19,7 +19,7 @@ struct EditorScreen: View {
                     }
                 }
                 .padding(Metrics.gutter).frame(maxWidth: .infinity, maxHeight: .infinity)
-                .overlay(alignment: .topLeading) { RoundButton("xmark", "ปิด") { Router.shared.cover = nil }.padding(.horizontal, Metrics.gutter).padding(.top, 6) }
+                .overlay(alignment: .topLeading) { RoundButton("xmark", "ปิด") { Router.shared.cover = nil }.clearOfWindowButtons().padding(.horizontal, Metrics.gutter).padding(.top, 6) }
                 .background { SkyTop() }
                 .task { await open() }
             }

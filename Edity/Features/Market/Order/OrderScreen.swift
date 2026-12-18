@@ -89,6 +89,7 @@ private struct OrderHead: View {
                     SafetyMenu(what: .init(target: .user, id: d.them.id, orderId: o.id, name: d.them.name), label: "รายงาน \(d.them.name)", person: o.blockId == nil ? d.blockable : nil, look: .plain) { await desk.look() }.padding(.horizontal, -8)
                 }
             }
+            .clearOfWindowButtons()
             Beside(spacing: 10) {
                 if let at = o.stage {
                     HStack(spacing: 5) {

@@ -114,6 +114,7 @@ private struct ReviewRoomView: View {
                 } label: { RoundFace(symbol: "square.and.arrow.up") }.accessibilityLabel("ส่งลิงก์")
             }
         }
+        .clearOfWindowButtons()
         .padding(.horizontal, Metrics.gutter).frame(maxWidth: both ? Metrics.pair : Metrics.column + 2 * Metrics.gutter).padding(.top, 6)
     }
 

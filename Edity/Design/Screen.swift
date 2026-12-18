@@ -28,6 +28,13 @@ extension View {
     }
 }
 
+extension View {
+    /// What stands at the left of a top bar makes room for the three buttons iPadOS lays over the corner of a window that does not fill the screen. Where there are none (every phone), nothing moves.
+    @ViewBuilder func clearOfWindowButtons() -> some View {
+        if #available(iOS 26.0, *) { containerCornerOffset(.leading, sizeToFit: true) } else { self }
+    }
+}
+
 /// A pushed screen: round back button, centred title, content that scrolls under them, and the main action at the bottom.
 ///
 ///     Screen("เครื่องมือทั้งหมด") { … } bottom: { ActionButton("บันทึก") { … } }
@@ -94,6 +101,7 @@ struct Screen<Content: View, Trailing: View, Bottom: View>: View {
                 HStack { trailing; if closes { RoundButton("xmark", "ปิด") { leave() } } }.onGeometryChange(for: CGFloat.self) { $0.size.width } action: { buttons = $0 }
             }
         }
+        .clearOfWindowButtons()
         .frame(maxWidth: open ? Metrics.page : Metrics.column)
         .padding(.horizontal, Metrics.gutter).padding(.vertical, 6)
         .frame(maxWidth: .infinity)
@@ -139,6 +147,7 @@ struct TabScreen<Content: View, Trailing: View>: View {
                 Spacer(minLength: 8)
                 trailing
             }
+            .clearOfWindowButtons()
             .frame(minHeight: 48).frame(maxWidth: open ? Metrics.page : Metrics.column)
             .padding(.horizontal, Metrics.gutter + 2).padding(.vertical, 6).frame(maxWidth: .infinity)
             .background { TopFade(on: scrolled || stands) }

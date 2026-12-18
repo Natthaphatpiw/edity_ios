@@ -55,6 +55,7 @@ struct CutResult: View {
                 if !cut.preview, let f = cut.file { RoundButton("arrow.down.to.line", "บันทึกลงรูปภาพ") { Task { do { try await ClipLibrary.toPhotos(f.url); Toast.show("บันทึกลงรูปภาพแล้ว") } catch { Problem.show(error) } } }.disabled(cut.busy) }
             }
         }
+        .clearOfWindowButtons()
         .frame(maxWidth: Metrics.column).padding(.horizontal, Metrics.gutter).padding(.vertical, 6).frame(maxWidth: .infinity)
         .background { TopFade(on: scrolled, tall: true) }
     }

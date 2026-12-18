@@ -31,6 +31,7 @@ struct EditorTopBar: View {
             .accessibilityLabel("โปรเจกต์ \(model.project.name) \(state)")
             Button("ส่งออก", action: export).buttonStyle(.inkSmall).disabled(model.length <= 0)
         }
+        .clearOfWindowButtons()
         .padding(.horizontal, 12).padding(.vertical, 4)
         .alert("ชื่อโปรเจกต์", isPresented: $naming) {
             TextField("ชื่อโปรเจกต์", text: $name)

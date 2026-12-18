@@ -33,7 +33,7 @@ struct HomeScreen: View {
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 6 } action: { _, now in scrolled = now }
         .safeAreaInset(edge: .top, spacing: 0) {
             HStack { Image(.wordmark).resizable().scaledToFit().frame(height: 27).accessibilityLabel("Edity"); Spacer(); AccountPills() }
-                .frame(minHeight: 48).frame(maxWidth: router.wide ? Metrics.page : Metrics.column).padding(.horizontal, Metrics.gutter + 4).padding(.vertical, 6).frame(maxWidth: .infinity)
+                .clearOfWindowButtons().frame(minHeight: 48).frame(maxWidth: router.wide ? Metrics.page : Metrics.column).padding(.horizontal, Metrics.gutter + 4).padding(.vertical, 6).frame(maxWidth: .infinity)
                 .background { TopFade(on: scrolled, tall: true) }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { TabBarRoom() }

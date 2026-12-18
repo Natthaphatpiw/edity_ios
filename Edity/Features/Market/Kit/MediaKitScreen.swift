@@ -58,6 +58,7 @@ struct MediaKitScreen: View {
             ShareLink(item: siteLink("/m/\(kit.creator.handle)")) { RoundFace(symbol: "square.and.arrow.up") }.buttonStyle(Press()).accessibilityLabel("ส่งต่อลิงก์")
             Menu { Button("บันทึกเป็น PDF", systemImage: "doc") { Task { await paper(kit) } } } label: { RoundFace(symbol: "ellipsis") }.accessibilityLabel("เพิ่มเติม")
         }
+        .clearOfWindowButtons()
         .frame(maxWidth: Metrics.column).padding(.horizontal, Metrics.gutter).padding(.vertical, 6).frame(maxWidth: .infinity)
     }
 
