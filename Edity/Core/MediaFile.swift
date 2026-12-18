@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 /// A picked video, picture or sound, copied into the app's own storage so it cannot disappear from under a project.
 struct MediaFile: Identifiable, Hashable, Sendable {
-    enum Kind: String, Sendable { case video, image, audio }
+    enum Kind: String, Codable, Sendable { case video, image, audio }
     let id: String
     let url: URL
     let kind: Kind
@@ -82,4 +82,21 @@ struct MediaFile: Identifiable, Hashable, Sendable {
 
     /// the cover a saved clip gets: a frame near the start, at most 720 px, JPEG
     func poster() async -> Data? { await frame(at: min(1, duration / 4), side: 720)?.jpegData(compressionQuality: 0.82) }
+}
+
+/// Written down by name only: the folder of an app moves when the app is updated.
+extension MediaFile: Codable {
+    private enum Key: String, CodingKey { case id, file, kind, name, duration, width, height, hasAudio, bytes }
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: Key.self)
+        self.init(id: try c.decode(String.self, forKey: .id), url: Self.folder.appending(path: try c.decode(String.self, forKey: .file)), kind: try c.decode(Kind.self, forKey: .kind), name: try c.decode(String.self, forKey: .name))
+        (duration, width, height) = (try c.decode(Double.self, forKey: .duration), try c.decode(Double.self, forKey: .width), try c.decode(Double.self, forKey: .height))
+        (hasAudio, bytes) = (try c.decode(Bool.self, forKey: .hasAudio), try c.decode(Double.self, forKey: .bytes))
+    }
+    func encode(to e: Encoder) throws {
+        var c = e.container(keyedBy: Key.self)
+        try c.encode(id, forKey: .id); try c.encode(url.lastPathComponent, forKey: .file); try c.encode(kind, forKey: .kind); try c.encode(name, forKey: .name)
+        try c.encode(duration, forKey: .duration); try c.encode(width, forKey: .width); try c.encode(height, forKey: .height)
+        try c.encode(hasAudio, forKey: .hasAudio); try c.encode(bytes, forKey: .bytes)
+    }
 }

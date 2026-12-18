@@ -17,6 +17,8 @@ struct AIStatus: Decodable, Sendable {
     var defaultTier: String?
     var queue: Bool?
     var queueMaxBytes: Double?
+    /// calls may name their step, and a request can go on after the app was closed
+    var resume: Bool?
     var images: Images?
     var review: String?
     var reviewByTier: [String: String]?

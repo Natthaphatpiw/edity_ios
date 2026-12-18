@@ -72,8 +72,11 @@ struct EditorRoom: View {
             }
         }
         .task { await AI.shared.load() }
+        // what น้อง Edity was doing on this project goes on
+        .onAppear { chat.goOn() }
+        .onChange(of: model.project.id) { chat.turn() }
         .onDisappear {
-            chat.stop()
+            chat.leave()
             model.leave()
         }
     }

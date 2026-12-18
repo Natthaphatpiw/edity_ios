@@ -22,6 +22,14 @@ struct ChatAnswer: View {
         VStack(alignment: .leading, spacing: 10) {
             if !answer.done { working }
             if let t = answer.trouble { Note(t, .bad) }
+            if let h = answer.held {
+                Text(h.line).font(.app(.small)).foregroundStyle(.ink2).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    if let a = h.action { Button(a) { chat.again() }.buttonStyle(.lineSmall).environment(\.inCard, false) }
+                    Button("ไม่ทำต่อ") { chat.giveUp() }.buttonStyle(QuietButton())
+                }
+                .disabled(chat.busy)
+            }
             if let r = answer.reply, !r.isEmpty { Text(r).font(.app(.body)).foregroundStyle(.ink).fixedSize(horizontal: false, vertical: true) }
             if let m = answer.made {
                 if let again = answer.again {
@@ -52,11 +60,12 @@ struct ChatAnswer: View {
             Image(.starSmall).resizable().scaledToFit().frame(width: 42, height: 42).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text(asks ? "ขอถามก่อนสักนิด ตอบด้านล่างได้เลย" : "กำลังทำตามที่ขอ").font(.app(.small, .medium)).foregroundStyle(.ink)
+                    Text(asks ? "ขอถามก่อนสักนิด ตอบด้านล่างได้เลย" : answer.resumed ? "กำลังทำต่อจากที่ค้างไว้" : "กำลังทำตามที่ขอ").font(.app(.small, .medium)).foregroundStyle(.ink)
                     Spacer(minLength: 0)
                     if !asks { Text("\(part)%").font(.app(.small)).monospacedDigit().foregroundStyle(.ink2) }
                 }
                 if !asks { Meter(max(0.03, chat.shown), height: 6) }
+                if !asks, chat.keeping { Text("ปิดแอปไปก่อนได้ กลับมาแล้วทำต่อให้").font(.app(.tiny)).foregroundStyle(.ink2) }
             }
         }
         .accessibilityElement(children: .ignore).accessibilityLabel(asks ? "น้อง Edity มีคำถาม" : "กำลังทำตามที่ขอ").accessibilityValue(asks ? "" : "\(part)%")

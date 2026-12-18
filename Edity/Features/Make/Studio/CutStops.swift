@@ -70,10 +70,25 @@ struct CutFailed: View {
     @State private var cut = Cut.shared
     var body: some View {
         CutStage {
-            StageWords("ตัดคลิปไม่สำเร็จ", nil)
+            StageWords(cut.paused ? HeldState.offline.title : "ตัดคลิปไม่สำเร็จ", cut.keeping ? (cut.paused ? HeldState.offline : .failed(why)).line : nil)
             Note(why, .bad)
             VStack(spacing: 10) {
                 Button("ลองอีกครั้ง") { cut.again() }.buttonStyle(.inkLarge)
+                if cut.file == nil { Button("ตัดต่อเองใน Editor") { CutDesk.shared.byHand() }.buttonStyle(.lineLarge) }
+            }
+            BackToClip()
+        }
+    }
+}
+
+/// the server let go of what it had for this clip: going on costs credits again, so it is asked first
+struct CutExpired: View {
+    @State private var cut = Cut.shared
+    var body: some View {
+        CutStage {
+            StageWords(HeldState.expired.title, HeldState.expired.line)
+            VStack(spacing: 10) {
+                Button("ทำต่อด้วยเครดิตใหม่") { cut.startOver() }.buttonStyle(.inkLarge)
                 if cut.file == nil { Button("ตัดต่อเองใน Editor") { CutDesk.shared.byHand() }.buttonStyle(.lineLarge) }
             }
             BackToClip()
@@ -96,7 +111,7 @@ struct StageWords: View {
 /// back to the finished clip when there is one, else to the desk with the files still on it
 private struct BackToClip: View {
     var body: some View {
-        Button(Cut.shared.file == nil ? "กลับไปเลือกไฟล์" : "กลับไปที่คลิป") { Cut.shared.cancel() }
+        Button(Cut.shared.file == nil ? "กลับไปเลือกไฟล์" : "กลับไปที่คลิป") { Cut.shared.stepBack() }
             .buttonStyle(QuietButton(wide: true))
     }
 }

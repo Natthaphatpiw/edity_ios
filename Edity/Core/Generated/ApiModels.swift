@@ -804,6 +804,70 @@ struct UserStatus: LooseText {
     static let all: [UserStatus] = [.standard, .trial, .suspended]
 }
 
+struct AIJob: Codable, Hashable, Sendable, Identifiable {
+    var id: String = ""
+    /// a stage name ("plan", "revise"…) or "upload" (the hand-off of a clip)
+    var kind: String = ""
+    var status: String = ""
+    var runId: String?
+    var step: String?
+    var projectId: String?
+    var createdAt: String = ""
+    var updatedAt: String = ""
+    /// the result is kept until then
+    var expiresAt: String = ""
+    /// where the finished result is: GET this path, as often as needed, at no cost
+    var resultPath: String?
+    /// whole credits taken for it; 0 while it runs and when it failed
+    var credits: Double = 0
+    /// nothing was taken from the account (trial account, free preview)
+    var free: Bool = false
+    var error: String?
+    var errorStatus: Double?
+
+    enum CodingKeys: String, CodingKey { case id, kind, status, runId, step, projectId, createdAt, updatedAt, expiresAt, resultPath, credits, free, error, errorStatus }
+}
+
+extension AIJob {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.loose(.id) ?? ""
+        kind = c.loose(.kind) ?? ""
+        status = c.loose(.status) ?? ""
+        runId = c.loose(.runId)
+        step = c.loose(.step)
+        projectId = c.loose(.projectId)
+        createdAt = c.loose(.createdAt) ?? ""
+        updatedAt = c.loose(.updatedAt) ?? ""
+        expiresAt = c.loose(.expiresAt) ?? ""
+        resultPath = c.loose(.resultPath)
+        credits = c.loose(.credits) ?? 0
+        free = c.loose(.free) ?? false
+        error = c.loose(.error)
+        errorStatus = c.loose(.errorStatus)
+    }
+}
+
+struct AIJobList: Codable, Hashable, Sendable {
+    /// newest first
+    var jobs: [AIJob] = []
+    /// days a result is kept
+    var keepDays: Double = 0
+    /// pass as `before` for the next page; missing on the last one
+    var nextBefore: String?
+
+    enum CodingKeys: String, CodingKey { case jobs, keepDays, nextBefore }
+}
+
+extension AIJobList {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        jobs = c.loose(.jobs) ?? []
+        keepDays = c.loose(.keepDays) ?? 0
+        nextBefore = c.loose(.nextBefore)
+    }
+}
+
 struct AppCatalog: Codable, Hashable, Sendable {
     /// also the ETag: send it back as If-None-Match and an unchanged catalog answers 304
     var version: String = ""
@@ -971,7 +1035,7 @@ struct AppSettings: Codable, Hashable, Sendable {
     /// host of /api/auth
     var authOrigin: String = ""
     var supportUrl: String = ""
-    /// Google OAuth client ids; one that is missing hides that platform's button
+    /// Native OAuth client IDs. Browser availability is advertised by the auth host separately.
     var google: AppSettingsGoogle = AppSettingsGoogle()
     var features: AppSettingsFeatures = AppSettingsFeatures()
     var uploads: UploadStatus = UploadStatus()
@@ -5779,7 +5843,7 @@ extension ReviseResult {
 
 struct SavedVideo: Codable, Hashable, Sendable {
     var video: CreatorVideo = CreatorVideo()
-    /// only when false: the clip is in the library, but its project was too large to keep with it (over 1,000,000 characters)
+    /// Legacy servers may keep a video only. New servers reject snapshots over 3,500,000 UTF-8 bytes with 413.
     var projectSaved: Bool?
 
     enum CodingKeys: String, CodingKey { case video, projectSaved }

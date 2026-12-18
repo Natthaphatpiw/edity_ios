@@ -15,26 +15,38 @@ struct AIFile: Codable, Sendable {
     /// the server takes no larger body; bigger clips go through the store
     private static let direct = 4 << 20
 
-    @MainActor static func of(_ file: MediaFile, run: String) async throws -> AIFile {
+    /// `log`: the request it is for, when that can go on after the app was closed
+    @MainActor static func of(_ file: MediaFile, run: String, log: AIRun? = nil) async throws -> AIFile {
         if let f = kept[file.id] { return f }
+        let step = "upload:\(file.id)"
+        // handed over just before the app was closed
+        if let log, let was = try await AIStage.earlier(step, in: log, free: true, within: 46 * 3600), let f: AIFile = was.result.decoded() { return try await ready(f, for: file, sent: was.at) }
         let small = await copy(of: file)
         defer { if small != file.url { try? FileManager.default.removeItem(at: small) } }
         let name = small == file.url ? file.name : (file.name as NSString).deletingPathExtension + ".mp4", type = Upload.mime(small).hasPrefix("video/") ? Upload.mime(small) : "video/mp4"
         let bytes = (try? small.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-        var f: AIFile
+        let f: AIFile
         if bytes <= direct { f = try await post(small, name: name, type: type, run: run) } else {
             let stored = try await Upload.file(small, as: .ai, name: name, type: type)
-            guard let got: AIFile = try await AIStage.run("upload", ["blobUrl": .string(stored.url), "name": .string(name), "mimeType": .string(type)], run: run).decoded() else { throw APIError(status: 502, message: "อัปโหลดคลิปไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่") }
+            let body: JSONObject = ["blobUrl": .string(stored.url), "name": .string(name), "mimeType": .string(type)]
+            let answer = if let log { try await AIStage.run("upload", body, in: log, step: step) } else { try await AIStage.run("upload", body, run: run) }
+            guard let got: AIFile = answer.decoded() else { throw APIError(status: 502, message: "อัปโหลดคลิปไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่") }
             f = got
         }
+        return try await ready(f, for: file, sent: .now)
+    }
+
+    /// waits until the AI can read it
+    @MainActor private static func ready(_ file: AIFile, for media: MediaFile, sent: Date) async throws -> AIFile {
+        var f = file
         let started = Date.now
         while let s = f.state, s != "ACTIVE" {
             guard Date.now.timeIntervalSince(started) < 600 else { throw APIError(status: 504, message: "ใช้เวลาเตรียมคลิปนานเกินไป ลองคลิปที่สั้นลง") }
             try await Task.sleep(for: .seconds(3))
             f = try await API.get("/v1/ai/files/\(f.name.replacingOccurrences(of: "files/", with: ""))")
         }
-        f.sent = .now
-        kept[file.id] = f
+        f.sent = sent
+        kept[media.id] = f
         return f
     }
 

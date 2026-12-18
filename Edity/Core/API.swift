@@ -6,6 +6,8 @@ struct APIError: LocalizedError, Equatable {
     let message: String
     /// the server's reason: "credits", "plan", "verify", "payments_closed"…
     var code: String?
+    /// what the answer is about, when the server names it: the job that does this already
+    var id: String?
 
     var errorDescription: String? { message }
 
@@ -14,6 +16,8 @@ struct APIError: LocalizedError, Equatable {
     var needsPlan: Bool { code == "plan" }
     var aiBlocked: Bool { code == "suspended" }
     var offline: Bool { status == 0 }
+    /// the server no longer has an answer that was paid for. Doing the step again costs credits again, so the person decides
+    var expired: Bool { code == "expired" }
 }
 
 extension Error {
@@ -87,16 +91,24 @@ enum API {
         if http.statusCode == 401, let token, token == Keychain.read(.api) { await Session.shared.ended() }
         guard (200..<300).contains(http.statusCode) else {
             let e = try? JSONDecoder().decode(Failure.self, from: data)
-            throw APIError(status: http.statusCode, message: e?.error ?? (http.statusCode == 413 ? "ไฟล์ใหญ่เกินที่เซิร์ฟเวอร์รับได้" : "เกิดข้อผิดพลาด (HTTP \(http.statusCode))"), code: e?.code)
+            throw APIError(status: http.statusCode, message: e?.error ?? (http.statusCode == 413 ? "ไฟล์ใหญ่เกินที่เซิร์ฟเวอร์รับได้" : "เกิดข้อผิดพลาด (HTTP \(http.statusCode))"), code: e?.code, id: e?.id)
         }
         if T.self == JSONValue.self, data.isEmpty { return JSONValue.null as! T }
         do { return try JSONDecoder().decode(T.self, from: data) }
         catch { throw APIError(status: http.statusCode, message: "อ่านคำตอบจากเซิร์ฟเวอร์ไม่ได้ ลองอัปเดตแอปแล้วเปิดใหม่") }
     }
 
-    private struct Failure: Decodable { let error: String?; let code: String? }
+    private struct Failure: Decodable { let error: String?; let code: String?; let id: String? }
+
+    #if DEBUG
+    /// the tests answer in the server's place; nil lets the call through
+    @MainActor static var stand: ((URLRequest) -> (status: Int, json: String)?)?
+    #endif
 
     static func load(_ r: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        #if DEBUG
+        if let a = await MainActor.run(body: { stand?(r) }) { return (Data(a.json.utf8), HTTPURLResponse(url: r.url!, statusCode: a.status, httpVersion: nil, headerFields: nil)!) }
+        #endif
         do {
             let (d, res) = try await session.data(for: r)
             return (d, res as! HTTPURLResponse)

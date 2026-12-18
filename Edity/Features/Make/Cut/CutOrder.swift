@@ -1,16 +1,16 @@
 import Foundation
 
 /// What a person asks for: the clips and how to cut them. The choices are the ones of the web's studio.
-struct CutOrder: Hashable {
-    enum Platform: String, CaseIterable { case tiktok, lemon8; var title: String { self == .lemon8 ? "Lemon8" : "TikTok / Reels" } }
-    enum Tier: String, CaseIterable {
+struct CutOrder: Hashable, Codable {
+    enum Platform: String, CaseIterable, Codable { case tiktok, lemon8; var title: String { self == .lemon8 ? "Lemon8" : "TikTok / Reels" } }
+    enum Tier: String, CaseIterable, Codable {
         case pro, balanced
         var title: String { self == .pro ? "ละเอียดระดับโปร" : "สมดุล" }
         var text: String { self == .pro ? "ดูคลิปและตรวจงานละเอียดทุกขั้น เหมาะกับงานลูกค้าและคลิปสำคัญ" : "ตัดไวและประหยัดเครดิตลงราว 30% โดยยังวางแผนตัดต่อระดับโปรครบถ้วน" }
     }
     struct Vibe: Identifiable, Hashable { let id: String; let label: String; let display: String; var text: String { id.isEmpty ? "Edity เลือกแนวจากคำสั่งและเนื้อหาคลิป" : Labels.stylePresets[id] } }
     /// a picture or an extra clip, with the person's words on where it goes
-    struct Extra: Identifiable, Hashable { let file: MediaFile; var note = ""; var id: String { file.id } }
+    struct Extra: Identifiable, Hashable, Codable { let file: MediaFile; var note = ""; var id: String { file.id } }
 
     static let vibes = [
         Vibe(id: "", label: "ให้ Edity เลือกเอง", display: ""),
@@ -48,6 +48,8 @@ struct CutOrder: Hashable {
     var follows: Bool { mode == .reference }
     var aspect: AspectRatio { platform == .lemon8 ? .n34 : .n916 }
     enum Missing { case reference, clips }
+    /// everything it needs on this phone
+    var files: [MediaFile] { clips + pictures.map(\.file) + extras.map(\.file) + (reference.map { [$0] } ?? []) }
     var missing: Missing? { follows && reference == nil && style == nil ? .reference : clips.isEmpty ? .clips : nil }
 
     /// what the AI reads: the note and the options picked on the desk

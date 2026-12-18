@@ -26,6 +26,7 @@ struct ProjectList: View {
             .buttonStyle(.inkLarge)
         }
         .onAppear { model.picture() }
+        .task { await projects.held.look() }
         .confirmationDialog("ลบ “\(dropping?.name ?? "")” ไหม", isPresented: Binding { dropping != nil } set: { if !$0 { dropping = nil } }, titleVisibility: .visible, presenting: dropping) { c in
             Button("ลบโปรเจกต์", role: .destructive) { drop(c) }
             Button("เก็บไว้", role: .cancel) {}
@@ -44,6 +45,7 @@ struct ProjectList: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(c.name).font(.app(.body, .medium)).foregroundStyle(.ink).lineLimit(2).multilineTextAlignment(.leading)
                         Text("ยาว \(TimeScale.clock(c.duration))").font(.app(.small)).monospacedDigit().foregroundStyle(.ink2)
+                        if let h = projects.held.states[c.id] { Text(h.inList).font(.app(.small, .medium)).foregroundStyle(h.isTrouble ? .bad : .skyDeep) }
                         Text(here ? "เปิดอยู่" : "แก้ล่าสุด \(Fmt.thai(c.changed))").font(.app(.small)).foregroundStyle(here ? .skyDeep : .ink2)
                     }
                     Spacer(minLength: 0)

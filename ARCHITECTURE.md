@@ -59,6 +59,10 @@ All models are forgiving: an unknown value stays as text (`LooseText`), a missin
 
 `edity://gallery` opens every shared piece on one screen in a debug build; any web address works the same way (`edity://orders/ord_1`).
 
+## AI edits outlive the app
+
+`Cut` and `EditorChat` write each request down as a `HeldCut` beside the account's projects: one for the studio, one per project. Opening the app or the project goes on with it. Every AI call names its step (MOBILE_API 5.5), and the server does and charges a step of a run once, so going on means asking the same steps again under the same run id. Two rules keep it from charging twice: a new request always gets a new `AIRun`, and whatever a step returned is put in `CutWork.Kept` before the next one starts. `HeldState` holds the wording for every place that shows it.
+
 ## Servers
 
 A debug build talks to `localhost:8787` (API), `localhost:3000` (sign-in) and `localhost:8798` (files) on this Mac; a release build to the live ones. See `Core/Hosts.swift`.
