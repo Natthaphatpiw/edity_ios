@@ -1,15 +1,16 @@
 import SwiftUI
 
-/// The greeting with น้อง Edity behind the two big tiles, the tools, then what is new.
+/// The greeting, น้อง Edity walking on the card with the next task, the two big tiles, the tools, then what is new.
 struct HomeScreen: View {
     @State private var session = Session.shared
     @State private var jobs = Loader<Paged<JobPost>> { try await API.get("/v1/market/jobs", ["limit": "4"]) }
     @State private var templates = Loader<Paged<ClipTemplate>> { try await API.get("/v1/templates", ["sort": "popular", "limit": "60"]) }
     @State private var people = Loader<Paged<ServiceCard>> { try await API.get("/v1/market/services", ["sort": "recommended", "limit": "3"]) }
     @State private var next: PlannerItem?
+    /// whose planner was read; until then the card says nothing
+    @State private var read: String?
     @State private var scrolled = false
     @Environment(\.dynamicTypeSize) private var type
-    @Environment(\.horizontalSizeClass) private var width
     private var router: Router { .shared }
 
     var body: some View {
@@ -45,43 +46,37 @@ struct HomeScreen: View {
 
     /// the nearest thing on the planner that is not posted yet
     private func loadNext() async {
-        guard session.signedIn, let p: PlannerData = try? await API.get("/v1/hub/planner") else { next = nil; return }
+        let me = session.user?.id
+        if read != me { next = nil }
+        guard let me, let p: PlannerData = try? await API.get("/v1/hub/planner") else { next = nil; return }
+        read = me
         let today = Fmt.day()
         next = p.items.filter { ($0.date ?? "") >= today && $0.status != .posted }.min { "\($0.date ?? "") \($0.time ?? "99")" < "\($1.date ?? "") \($1.time ?? "99")" }
     }
 
     // MARK: hero
 
-    /// with large type the words need the whole width of a phone, so น้อง Edity steps aside
-    private var big: Bool { type.isAccessibilitySize || type >= .xxLarge && width != .regular }
-
     private var hero: some View {
-        VStack(spacing: 18) {
-            HStack(alignment: .top, spacing: 0) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("วันนี้ตัดคลิป\nอะไรดี").font(.app(.hero, .semibold)).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
-                    if let next {
-                        Button { router.go(to: .me, .planner) } label: {
-                            HStack(alignment: .firstTextBaseline, spacing: 6) { Text("\(when(next)) \(next.title)").lineLimit(2).multilineTextAlignment(.leading); Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)) }
-                                .font(.app(.small, .medium)).foregroundStyle(.n700).frame(minHeight: Metrics.touch).contentShape(.rect)
-                        }
-                        .buttonStyle(Press())
-                    } else { Text("ใส่คลิปแล้วให้ Edity ตัด\nหรือเลือกเครื่องมือด้านล่าง").font(.app(.small)).foregroundStyle(.n700) }
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.leading, 8).padding(.top, big ? 12 : 26).frame(maxWidth: .infinity, alignment: .leading)
-                if !big { Color.clear.frame(width: 160, height: 1) }
+        VStack(alignment: .leading, spacing: 10) {
+            Text("วันนี้ตัดคลิปอะไรดี").font(.app(.hero, .semibold)).foregroundStyle(.ink).padding(.leading, 8).padding(.top, 14).accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0) {
+                // the largest sizes need the screen for the words
+                if !type.isAccessibilitySize { WalkingMascot(seen: router.place == .home && router.atRoot && router.cover == nil && router.sheet == nil) }
+                Card(padding: 0) { nextTask.padding(.horizontal, Metrics.cardPadding).padding(.vertical, 5) }
             }
-            // the words may grow; the tiles are always under them
-            .frame(minHeight: big ? nil : 152, alignment: .top)
             // side by side there is no room left for a whole word at the largest sizes
             (type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))) {
                 BigTile(.scissors, "ตัดคลิป", "เริ่มใหม่") { router.openStudio(.init()) }
                 BigTile(.briefcase, "หางาน", "จากแบรนด์") { router.workSide = .take; router.go(to: .work) }
             }
         }
-        // her feet stand behind the tiles
-        .background(alignment: .topTrailing) { if !big { Image(.star).resizable().scaledToFit().frame(width: 176).padding(.top, 6).accessibilityHidden(true) } }
+    }
+
+    @ViewBuilder private var nextTask: some View {
+        if let next { Row(.calendar, next.title, sub: "งานถัดไป \(when(next))") { router.go(to: .me, .planner) }.lineLimit(2) }
+        else if session.ready, !session.signedIn { Row(.calendar, "เริ่มใช้ได้ฟรี", sub: "บัญชีเดียวใช้ได้ทั้งตัดคลิป ลงแผนโพสต์ และรับงาน") { router.signIn() } }
+        else if read != nil { Row(.calendar, "ยังไม่มีงานข้างหน้า", sub: "ใส่วันถ่ายและวันลงโพสต์ไว้ แล้วจะขึ้นที่นี่") { router.go(to: .me, .planner) } }
+        else { Row(.calendar, "งานถัดไป", sub: "ดูแผนของคุณในแพลนเนอร์") { router.go(to: .me, .planner) } }
     }
 
     private func when(_ i: PlannerItem) -> String {
@@ -128,7 +123,7 @@ struct HomeScreen: View {
     }
 }
 
-/// one of the two big white tiles the mascot stands behind
+/// one of the two big white tiles
 private struct BigTile: View {
     let icon: DuoIcon, title: String, sub: String
     let action: () -> Void
