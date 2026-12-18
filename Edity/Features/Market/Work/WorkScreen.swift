@@ -23,7 +23,8 @@ struct WorkScreen: View {
                 withAnimation(.move) { searching.toggle() }
                 if searching { typing = true } else { typing = false; query.wrappedValue = "" }
             }
-            RoundButton("plus", "ลงประกาศงาน", ink: true) { router.needAccount { router.go(.jobNew) } }
+            // the feed of posts has its own line to start one
+            if router.workSide == .hire { RoundButton("plus", "ลงประกาศงาน", ink: true) { router.needAccount { router.go(.jobNew) } } }
         }
         .onChange(of: router.workSide) { _, _ in typing = false; searching = !query.wrappedValue.isEmpty }
     }

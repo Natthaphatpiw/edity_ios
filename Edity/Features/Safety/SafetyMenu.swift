@@ -10,12 +10,15 @@ struct SafetyMenu: View {
     var person: OtherPerson?
     /// `.bar` for the round button of a screen's top bar, `.plain` for the dots inside a card
     var look = Look.bar
+    /// "แชร์" as the first line, where the bar has no room for a button of its own
+    var page: PageLink?
     /// after a block the page may no longer be theirs to see
     var onBlocked: () async -> Void = {}
     @State private var open: SafetyAsk?
 
     var body: some View {
         Menu {
+            if let page { page.link { Label("แชร์", systemImage: "square.and.arrow.up") } }
             Button(label, systemImage: "flag") { Router.shared.needAccount { open = .report } }
             if let person { Button("บล็อก \(person.name)", systemImage: "nosign") { Router.shared.needAccount { open = .block } } }
         } label: {

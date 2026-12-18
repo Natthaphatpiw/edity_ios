@@ -45,6 +45,8 @@ struct Screen<Content: View, Trailing: View, Bottom: View>: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.onClose) private var onClose
     @State private var scrolled = false
+    /// what the buttons at the right take up; the title keeps clear of it and stays in the middle
+    @State private var buttons: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var type
 
     init(_ title: String, sub: String? = nil, tall: Bool = false, closes: Bool = false, spacing: CGFloat = Metrics.gap, refresh: (() async -> Void)? = nil,
@@ -78,12 +80,11 @@ struct Screen<Content: View, Trailing: View, Bottom: View>: View {
                 Text(title).font(.app(.lead, .semibold)).foregroundStyle(.ink).lineLimit(type.isAccessibilitySize ? 4 : type >= .xxLarge ? 2 : 1).minimumScaleFactor(0.8).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
                 if let sub { Text(sub).font(.app(.tiny)).foregroundStyle(.n700).multilineTextAlignment(.center) }
             }
-            .padding(.horizontal, 64)
+            .padding(.horizontal, max(64, buttons + 8))
             HStack {
                 if !closes { RoundButton("chevron.left", "กลับ") { leave() } }
                 Spacer()
-                trailing
-                if closes { RoundButton("xmark", "ปิด") { leave() } }
+                HStack { trailing; if closes { RoundButton("xmark", "ปิด") { leave() } } }.onGeometryChange(for: CGFloat.self) { $0.size.width } action: { buttons = $0 }
             }
         }
         .frame(maxWidth: Metrics.column)
@@ -157,7 +158,8 @@ struct BottomBar<Content: View>: View {
         VStack(spacing: 10) { content }
             .frame(maxWidth: Metrics.column).padding(.horizontal, Metrics.gutter).padding(.top, 14).padding(.bottom, 8).frame(maxWidth: .infinity)
             .dynamicTypeSize(...Metrics.barType)
-            .background { LinearGradient(stops: [.init(color: .desk.opacity(0), location: 0), .init(color: .desk, location: 0.28), .init(color: .desk, location: 1)], startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
+            // solid by the time the first line starts, however much stands in the bar
+            .background { VStack(spacing: 0) { LinearGradient(colors: [.desk.opacity(0), .desk], startPoint: .top, endPoint: .bottom).frame(height: 20); Color.desk }.ignoresSafeArea() }
     }
 }
 

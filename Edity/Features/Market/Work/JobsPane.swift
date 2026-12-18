@@ -16,6 +16,8 @@ final class JobBoard {
     var category = ""
     let list = Pages<Paged<JobPost>>("/v1/market/jobs")
     private(set) var offered: [Offer] = []
+    /// answered from the feed, before the server's list of offers is read again
+    private var answered: Set<String> = []
 
     struct Key: Hashable { let q, platform, category: String }
     var key: Key { Key(q: q.trimmingCharacters(in: .whitespaces), platform: platform, category: category) }
@@ -28,6 +30,9 @@ final class JobBoard {
         await list.load()
     }
     func reload() async { async let a: Void = look(); async let b: Void = readMine(); _ = await (a, b) }
+    func has(_ j: JobPost) -> Bool { j.applied == true || answered.contains(j.id) || offered.contains { $0.job.id == j.id } }
+    func sent(_ j: JobPost) async { withAnimation(.move) { _ = answered.insert(j.id) }; await readMine() }
+    func forget() { answered = []; offered = [] }
     func readMine() async { offered = Session.shared.signedIn ? ((try? await API.get("/v1/market/jobs/mine") as Mine)?.offered ?? offered) : [] }
 }
 
@@ -38,6 +43,7 @@ struct JobsPane: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.gap) {
+            AskForCreators()
             ChipRow {
                 PlatformMenu(value: $board.platform)
                 Chip("ทุกหมวด", on: board.category.isEmpty) { board.category = "" }
@@ -49,13 +55,14 @@ struct JobsPane: View {
                     EmptyNote(.megaphone, "ยังไม่มีประกาศที่ตรงเงื่อนไข", "ลองเลือกทุกหมวดหรือทุกช่องทาง ประกาศใหม่จะขึ้นที่หน้านี้", button: board.filtered ? "ล้างตัวกรอง" : nil) { board.clear() }
                 } else {
                     HowMany(board.list.total, "ประกาศ")
-                    LazyVStack(spacing: Metrics.gap) { ForEach(page.items) { JobCard(job: $0) } }
+                    LazyVStack(spacing: Metrics.gap) { ForEach(page.items) { j in JobCard(job: j, applied: board.has(j)) { await board.look() } onSent: { await board.sent(j) } } }
                     MoreRows(board.list)
                 }
-            } skeleton: { CardBones() }
+            } skeleton: { PostBones() }
         }
-        .task(id: session.user?.id) { await board.readMine() }
-        .onAppear { if !board.offered.isEmpty { Task { await board.readMine() } } }
+        // an offer may have been sent from the job's own page
+        .onAppear { Task { await board.readMine() } }
+        .onChange(of: session.user?.id) { board.forget(); Task { await board.readMine(); if board.list.value != nil { await board.look() } } }
         .task(id: board.key) {
             // the first reading is the Load's own; typing waits for a pause
             guard board.list.value != nil else { return }
@@ -70,6 +77,38 @@ struct JobsPane: View {
         return Card(padding: 14) {
             Row(.deal, "ข้อเสนอที่คุณยื่นไว้", sub: won > 0 ? "\(board.offered.count) งาน แบรนด์รับแล้ว \(won)" : "\(board.offered.count) งาน รอแบรนด์ตัดสินใจ", action: { showOffers = true }).padding(.vertical, -8)
         }
+    }
+}
+
+/// Where a post starts, in the place people look for it: a line to write in.
+private struct AskForCreators: View {
+    @State private var session = Session.shared
+    var body: some View {
+        Button { Router.shared.needAccount { Router.shared.go(.jobNew) } } label: {
+            HStack(spacing: 12) {
+                if let u = session.user { Avatar(u.name, image: u.image, size: 40) }
+                Text("กำลังหาครีเอเตอร์แบบไหน").font(.app(.body)).foregroundStyle(.ink2).multilineTextAlignment(.leading).padding(.horizontal, 16).padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: Metrics.touch, alignment: .leading).background(.n100, in: .rect(cornerRadius: 22, style: .continuous))
+            }
+            .padding(14).cardSurface()
+        }
+        .buttonStyle(Press()).accessibilityLabel("ลงประกาศงาน").accessibilityHint("กำลังหาครีเอเตอร์แบบไหน")
+    }
+}
+
+/// posts on their way, in the shape they come in
+private struct PostBones: View {
+    var body: some View {
+        VStack(spacing: Metrics.gap) {
+            ForEach(0..<3, id: \.self) { _ in
+                Card(spacing: 14) {
+                    HStack(spacing: 12) { Bone(width: 44, height: 44, radius: 22); VStack(alignment: .leading, spacing: 8) { Bone(width: 150); Bone(width: 90, height: 12) } }
+                    Bone(width: 240, height: 20)
+                    VStack(alignment: .leading, spacing: 8) { Bone(); Bone(width: 200) }
+                    Bone(height: 110, radius: Metrics.innerRadius)
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore).accessibilityLabel("กำลังโหลดประกาศ")
     }
 }
 

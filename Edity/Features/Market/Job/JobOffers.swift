@@ -32,7 +32,7 @@ struct JobOffers: View {
         return VStack(alignment: .leading, spacing: 12) {
             Button { Router.shared.go(.creator(p.creatorId)) } label: {
                 Beside(alignment: .top, spacing: 12) {
-                    Avatar(p.creator?.name ?? "?", size: 48)
+                    Avatar(p.creator?.name ?? "?", image: p.creator?.avatar, size: 48)
                     VStack(alignment: .leading, spacing: 3) {
                         PersonName(p.creator?.name ?? "", verified: p.creator?.verified ?? false)
                         FactLine(p.creator.map { Labels.levelLabel[$0.level] }, p.creator?.platforms.top.flatMap { $0.followers > 0 ? "ผู้ติดตาม \(Fmt.count($0.followers))" : nil })
@@ -44,7 +44,7 @@ struct JobOffers: View {
                 .contentShape(.rect)
             }
             .buttonStyle(RowPress())
-            Text(p.message).font(.app(.body)).foregroundStyle(.ink).textSelection(.enabled)
+            if !p.message.isEmpty { Text(p.message).font(.app(.body)).foregroundStyle(.ink).textSelection(.enabled) }
             HStack(spacing: 8) {
                 // the date goes under the button where there is no room beside it
                 Flow(spacing: 12) {

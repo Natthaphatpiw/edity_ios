@@ -21,6 +21,23 @@ private struct ActivityView: UIViewControllerRepresentable {
 /// the public address of a page of the website
 func siteLink(_ path: String) -> URL { URL(string: path, relativeTo: Hosts.site)!.absoluteURL }
 
+/// A page of the website, handed to another app by its address: a job, a service, a creator, a template.
+struct PageLink {
+    let path: String, title: String
+    init(_ path: String, _ title: String) { self.path = path; self.title = title }
+    /// without a preview of its own, so the system shows the name and the picture the page itself has
+    @MainActor func link(@ViewBuilder _ face: () -> some View) -> some View {
+        ShareLink(item: siteLink(path), subject: Text(title), label: face).buttonStyle(Press()).accessibilityLabel("แชร์ \(title)")
+    }
+}
+
+/// the round button of a screen's top bar for it
+struct ShareRound: View {
+    let page: PageLink
+    init(_ path: String, _ title: String) { page = PageLink(path, title) }
+    var body: some View { page.link { RoundFace(symbol: "square.and.arrow.up") } }
+}
+
 /// A QR code drawn sharp at any size.
 struct QRPicture: View {
     let text: String

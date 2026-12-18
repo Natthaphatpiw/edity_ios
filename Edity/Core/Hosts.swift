@@ -35,8 +35,8 @@ enum Hosts {
     #else
     static let blob: URL? = nil
     #endif
-    /// the address people see and share, whatever the build talks to
-    static let site = URL(string: "https://www.edityaicreate.com")!
+    /// The address people see and share: the website this build belongs to, so a link made on a test server never leads to the live site.
+    static var site: URL { web }
 
     /// Pictures and sounds of the site itself arrive as `/brand/…`.
     static func media(_ address: String?) -> URL? {

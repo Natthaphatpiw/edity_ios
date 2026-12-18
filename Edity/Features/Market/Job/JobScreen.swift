@@ -14,6 +14,7 @@ struct JobScreen: View {
         Screen("ประกาศงาน", refresh: { await page.load() }) {
             Load(page) { d in content(d) } skeleton: { Bone(width: 260, height: 26); CardBones(count: 3, height: 210) }
         } trailing: {
+            if let d = page.value, !d.job.removed { ShareRound("/jobs/\(d.job.id)", d.job.title) }
             if let d = page.value, !d.isOwner {
                 SafetyMenu(what: .init(target: .job, id: d.job.id, name: d.job.title), label: "รายงานประกาศนี้", person: .init(id: d.job.ownerId, name: d.job.brandName)) { Router.shared.back() }
             }
@@ -28,10 +29,15 @@ struct JobScreen: View {
 
     @ViewBuilder private func content(_ d: JobPage) -> some View {
         let j = d.job
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             Text(j.title).font(.app(.title, .semibold)).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
-            HStack(spacing: 8) { Text(j.brandName).font(.app(.body)).foregroundStyle(.n700); if j.isRush { Tag("งานด่วน", .warn) }; if j.isFeatured { Tag("โปรโมต") } }
+            HStack(spacing: 12) {
+                Avatar(j.employer?.name ?? j.brandName, image: j.employer?.logo, size: 40)
+                VStack(alignment: .leading, spacing: 1) { PersonName(j.brandName, verified: j.employer?.verified ?? false); FactLine(Fmt.ago(j.createdAt), Labels.marketCategories[j.category]) }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if j.isRush || j.isFeatured { HStack(spacing: 6) { if j.isRush { Tag("งานด่วน", .warn) }; if j.isFeatured { Tag("โปรโมต") } } }
         }
+        .padding(.horizontal, 2)
         if j.removed { RemovedNote(.job) }
         if let mine = d.mine { sent(mine) }
         if d.isOwner { JobOffers(page: d, picking: $picking) { await page.load() }; JobMoneyCard(job: j) } else { JobMoneyCard(job: j) }
@@ -96,6 +102,7 @@ private struct JobBriefCard: View {
             CardHead("รายละเอียดงาน")
             // a campaign writes its post from the same brief: showing both would say everything twice
             if !(job.campaignId != nil && !brief.isEmpty) { Text(job.body).font(.app(.body)).foregroundStyle(.ink).textSelection(.enabled) }
+            Photos(job.images, of: job.title)
             part("สิ่งที่ต้องส่ง") { Points(job.deliverables) }
             BriefFacts(brief: brief, evergreen: job.evergreen ?? false, threeHooks: job.threeHooks ?? false)
             VStack(spacing: 0) {
