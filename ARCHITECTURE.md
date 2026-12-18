@@ -65,6 +65,8 @@ All models are forgiving: an unknown value stays as text (`LooseText`), a missin
 
 `Cut` and `EditorChat` write each request down as a `HeldCut` beside the account's projects: one for the studio, one per project. Opening the app or the project goes on with it. Every AI call names its step (MOBILE_API 5.5), and the server does and charges a step of a run once, so going on means asking the same steps again under the same run id. Two rules keep it from charging twice: a new request always gets a new `AIRun`, and whatever a step returned is put in `CutWork.Kept` before the next one starts. `HeldState` holds the wording for every place that shows it.
 
+The smaller tools (a picture, a template, the openings of a clip) use `HeldTool`: one request at a time, kept as a small file in the account's `drafts/…/tools` folder (`ToolShelf`) and asked again under its run when the tool opens. What came back but was not used yet (a drawn-up template, picked openings, filmed takes) lies in the same folder. `ToolStopped`, `ToolWorking` and `MayClose` are the views for it. What was heard in a clip is kept under the clip's own run, so it is paid for once whoever needs it.
+
 ## Servers
 
 A debug build talks to `localhost:8787` (API), `localhost:3000` (sign-in) and `localhost:8798` (files) on this Mac; a release build to the live ones. See `Core/Hosts.swift`.

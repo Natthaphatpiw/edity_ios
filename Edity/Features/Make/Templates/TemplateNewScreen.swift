@@ -5,6 +5,7 @@ struct TemplateNewScreen: View {
     @State private var maker = TemplateMaker.shared
     @State private var config = AppConfig.shared
     @State private var session = Session.shared
+    @State private var clearing = false
 
     var body: some View {
         ScrollViewReader { to in
@@ -14,13 +15,18 @@ struct TemplateNewScreen: View {
                 if let s = maker.spec { result(s).id("result"); publish } else { sample }
             } bottom: {
                 if let p = maker.problem { Note(p, .bad) }
-                if maker.busy == .making { working }
+                ToolStopped(tool: maker.tool, asked: \.words)
+                if maker.busy == .making {
+                    MayClose("เทมเพลต")
+                    ToolWorking(title: maker.tool.resumed ? "วางเทมเพลตที่ค้างไว้ต่อ" : "AI กำลังวางเทมเพลต") { maker.tool.giveUp() }
+                }
                 else if maker.spec != nil { Button(maker.busy == .opening ? "กำลังเปิด Editor" : "ลองใช้ใน Editor") { Task { await maker.tryOut() } }.buttonStyle(.inkLarge).disabled(maker.busy != nil) }
                 else { Button { maker.make() } label: { PillWords("ให้ AI วางเทมเพลต", note: cost) }.buttonStyle(.inkLarge) }
             }
             .onChange(of: maker.cards) { if maker.spec != nil { Task { try? await Task.sleep(for: .milliseconds(200)); withAnimation(.move) { to.scrollTo("result", anchor: .top) } } } }
         }
-        .task { await AI.shared.load() }
+        .task(id: session.user?.id) { await maker.open() }
+        .onChange(of: [maker.title, maker.desc, "\(maker.premium)"]) { maker.keep() }
     }
 
     private var cost: String? { session.freeAI ? nil : AI.shared.status?.credits?.typical?.template.map { "ราว \(Int($0)) เครดิต" } }
@@ -64,23 +70,17 @@ struct TemplateNewScreen: View {
         }
     }
 
-    private var working: some View {
-        HStack(spacing: 12) {
-            ProgressView().tint(.ink)
-            Text("AI กำลังวางเทมเพลต").font(.app(.body, .medium)).foregroundStyle(.ink)
-            Spacer(minLength: 8)
-            Button("ยกเลิก") { maker.stop() }.buttonStyle(.lineSmall)
-        }
-        .padding(.leading, 18).padding(.trailing, 12).frame(minHeight: 60).background(.white, in: .capsule).lift()
-    }
-
     // MARK: what came back
 
     private func result(_ s: TemplateSpec) -> some View {
         Card(spacing: 16) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("\(s.slots.count) ช่อง \(Int(maker.length.rounded())) วินาที").font(.app(.heading, .semibold)).monospacedDigit().foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
-                FactLine("หมวด\(Labels.templateCategories[s.category])", TemplateWords.song(s.music), "โทน\(TemplateWords.look(s.filterPreset))")
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("\(s.slots.count) ช่อง \(Int(maker.length.rounded())) วินาที").font(.app(.heading, .semibold)).monospacedDigit().foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
+                    FactLine("หมวด\(Labels.templateCategories[s.category])", TemplateWords.song(s.music), "โทน\(TemplateWords.look(s.filterPreset))")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                TextLink("ล้าง") { clearing = true }.disabled(maker.busy != nil).confirmationDialog("ล้างเทมเพลตนี้ไหม", isPresented: $clearing, titleVisibility: .visible) { Button("ล้างเทมเพลตนี้", role: .destructive) { withAnimation(.move) { maker.clear() } }; Button("เก็บไว้", role: .cancel) {} }
             }
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 12) {

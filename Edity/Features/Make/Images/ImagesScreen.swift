@@ -38,7 +38,11 @@ private struct ImageStudio: View {
                 ImageShelfPart(desk: desk, room: max(1, room)) { Task { let f = await desk.files(room); if !f.isEmpty { await use(f) } } }.id("shelf")
             } bottom: {
                 if let p = desk.problem { Note(p, .bad) }
-                if desk.busy { working } else {
+                if desk.busy {
+                    if desk.tool.ask?.job != .find { MayClose("ภาพ") }
+                    ToolWorking(title: working, began: desk.tool.began) { desk.tool.giveUp() }
+                } else {
+                    ToolStopped(tool: desk.tool, asked: \.words) { desk.dry = true }
                     Button { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil); desk.go() } label: {
                         PillWords(label, note: desk.job != .find && !session.freeAI ? desk.cost.map { "ราว \($0) เครดิตต่อภาพ" } : nil)
                     }
@@ -52,16 +56,8 @@ private struct ImageStudio: View {
 
     private var label: String { desk.job == .find ? "หาภาพ" : desk.editing ? "แก้ภาพนี้" : desk.all.isEmpty ? "วาดภาพ" : "วาดภาพใหม่อีกภาพ" }
 
-    private var working: some View {
-        HStack(spacing: 12) {
-            ProgressView().tint(.ink)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(desk.working == .edit ? "กำลังแก้ภาพ" : desk.working == .find ? "กำลังหาภาพ" : "กำลังวาดภาพ").font(.app(.body, .medium)).foregroundStyle(.ink)
-                TimelineView(.periodic(from: .now, by: 1)) { t in Text("ผ่านไป \(Int(max(0, t.date.timeIntervalSince(desk.started ?? t.date)))) วินาที").font(.app(.small)).monospacedDigit().foregroundStyle(.ink2) }
-            }
-            Spacer(minLength: 8)
-            Button("ยกเลิก") { desk.stop() }.buttonStyle(.lineSmall)
-        }
-        .padding(.leading, 18).padding(.trailing, 12).frame(minHeight: 60).background(.white, in: .capsule).lift()
+    private var working: String {
+        let j = desk.tool.ask?.job
+        return desk.tool.resumed ? "ทำภาพที่ค้างไว้ต่อ" : j == .edit ? "กำลังแก้ภาพ" : j == .find ? "กำลังหาภาพ" : "กำลังวาดภาพ"
     }
 }

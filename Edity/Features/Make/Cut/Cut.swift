@@ -43,7 +43,8 @@ final class Cut {
     @ObservationIgnored private var waiting: CheckedContinuation<CutQuestions.Reply, Error>?
     @ObservationIgnored private var rendered = 0.0
     @ObservationIgnored private var ticker: Task<Void, Never>?
-    @ObservationIgnored private var leftAt = Date.distantPast
+    /// when the app was last put away
+    @ObservationIgnored private(set) var leftAt = Date.distantPast
 
     private init() {
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in MainActor.assumeIsolated { Cut.shared.leftAt = .now } }

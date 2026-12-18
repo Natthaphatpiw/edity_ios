@@ -13,19 +13,23 @@ final class AIRun {
         /// step → job; "" when it ran inside one long call and the job is not known
         var jobs: [String: String] = [:]
         var since = Date.now
+        /// the server lets go of its answers after a week
+        var old: Bool { !jobs.isEmpty && Date.now.timeIntervalSince(since) > AIRun.week }
     }
     private(set) var kept: Kept
     /// there is something new to write down
     var changed: () -> Void = {}
     /// the screen goes away and the work waits: a job that runs on the server is left to finish
-    var leaving = false
+    var leaving: Bool { get { left || parent?.leaving == true } set { left = newValue } }
+    private var left = false
+    /// the request this one is a part of
+    weak var parent: AIRun?
 
     init(_ k: Kept) { kept = k }
     convenience init(projectId: String) { self.init(Kept(projectId: projectId)) }
 
     var id: String { kept.id }
     var begun: Bool { !kept.jobs.isEmpty }
-    /// the server lets go of its answers after a week
     nonisolated static let week: TimeInterval = 7 * 86_400
     func job(_ step: String) -> String? { kept.jobs[step].flatMap { $0.isEmpty ? nil : $0 } }
     func started(_ step: String, _ job: String = "") { kept.jobs[step] = job; changed() }
@@ -53,7 +57,7 @@ struct HeldCut: Codable {
     var selection: [String] = []
     var time = 0.0
 
-    var old: Bool { !run.jobs.isEmpty && job != .render && Date.now.timeIntervalSince(run.since) > AIRun.week }
+    var old: Bool { job != .render && run.old }
     /// what can be said without asking the server
     var state: HeldState {
         if old { return .expired }
@@ -146,10 +150,7 @@ final class HeldCuts {
         drop(slot)
         let desk = CutDesk.shared.order.files
         if slot == Self.studio { for f in h.work?.files ?? [] where !desk.contains(f) { MediaFile.discard(f) } }
-        Task {
-            guard let l: AIJobList = try? await API.get("/v1/ai/jobs", ["run": h.run.id]) else { return }
-            for j in l.jobs where j.status == "queued" || j.status == "running" { API.quietly("DELETE", "/v1/ai/jobs/\(j.id)") }
-        }
+        AIStage.letGo(h.run.id)
     }
 
     /// an unfinished request still needs this file

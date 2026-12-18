@@ -10,6 +10,7 @@ struct EditorRoom: View {
     @State private var timeline = TimelineState()
     @State private var film = Filmstrips()
     @State private var chat: EditorChat
+    @State private var maker: PictureMaker
     @State private var tips = EditorTips()
     @State private var full = false
     @State private var exporting = false
@@ -25,6 +26,7 @@ struct EditorRoom: View {
         self.model = model
         self.words = words
         _chat = State(initialValue: EditorChat(model))
+        _maker = State(initialValue: PictureMaker(model))
     }
 
     var body: some View {
@@ -73,9 +75,10 @@ struct EditorRoom: View {
         }
         .task { await AI.shared.load() }
         // what น้อง Edity was doing on this project goes on
-        .onAppear { chat.goOn() }
-        .onChange(of: model.project.id) { chat.turn() }
+        .onAppear { maker.goOn(); chat.goOn() }
+        .onChange(of: model.project.id) { maker.turn(); chat.turn() }
         .onDisappear {
+            maker.tool.leave()
             chat.leave()
             model.leave()
         }
@@ -91,7 +94,7 @@ struct EditorRoom: View {
         let tall = model.panel == .timeline ? (size.height * 0.4).clamped(230...420) : (size.height * (model.panel == .chat ? 0.46 : 0.41)).clamped(256...460)
         return VStack(spacing: 8) {
             if model.panel != .timeline, !tight { ScrubLine(model: model).padding(.horizontal, 18) }
-            Group { if model.panel == .timeline { rows } else { EditorTool(model: model, chat: chat) } }
+            Group { if model.panel == .timeline { rows } else { EditorTool(model: model, chat: chat, maker: maker) } }
                 .frame(height: wide ? nil : tight ? size.height * 0.62 : tall).frame(maxHeight: wide ? .infinity : nil)
                 .frame(maxWidth: .infinity)
                 .background(.white, in: .rect(cornerRadius: 28, style: .continuous)).clipShape(.rect(cornerRadius: 28, style: .continuous)).lift()
@@ -124,6 +127,7 @@ struct EditorRoom: View {
 private struct EditorTool: View {
     let model: EditorModel
     let chat: EditorChat
+    let maker: PictureMaker
 
     var body: some View {
         switch model.panel {
@@ -139,7 +143,7 @@ private struct EditorTool: View {
         case .effects: EffectPanel(model: model)
         case .transitions: TransitionPanel(model: model)
         case .backdrop: BackdropPanel(model: model)
-        case .pictures: PicturePanel(model: model)
+        case .pictures: PicturePanel(model: model, maker: maker)
         case .clip: ClipPanel(model: model)
         case .project: ProjectPanel(model: model)
         case .chat: ChatPanel(model: model, chat: chat)

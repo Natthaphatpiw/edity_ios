@@ -1,7 +1,7 @@
 import Observation
 import SwiftUI
 
-/// A template being made from a sentence. One for the app: what the AI drew up stays when the screen is left.
+/// A template being made from a sentence. One for the app: what the AI drew up stays when the screen is left or the app is closed.
 @MainActor @Observable
 final class TemplateMaker {
     static let shared = TemplateMaker()
@@ -20,9 +20,9 @@ final class TemplateMaker {
     private(set) var spec: TemplateSpec?
     /// the empty slots drawn as cards
     private(set) var cards: [String] = []
-    private(set) var busy: Busy?
+    private var doing: Busy?
+    var busy: Busy? { tool.busy ? .making : doing }
     var problem: String?
-    private var task: Task<Void, Never>?
 
     var length: Double { spec?.slots.reduce(0) { $0 + $1.duration } ?? 0 }
     private var named: TemplateSpec? {
@@ -33,49 +33,67 @@ final class TemplateMaker {
         return s
     }
 
+    /// what a template is asked for; written down, so it can be asked again after the app was closed
+    struct Ask: Codable, Equatable { var words: String, aspect: String, seconds: Int, base: TemplateSpec? }
+    let tool = HeldTool<Ask>("template") { try await TemplateMaker.shared.draw($0, $1) }
+    /// the template that is here, until it is published, kept or cleared
+    private struct Made: Codable { var spec: TemplateSpec, idea: String, aspect: String, seconds: Int, title: String, desc: String, premium: Bool }
+    private static let made = "template-made"
+    private var home: URL?
+
+    /// the screen opened: what was made before the app was closed is still here, and what was under way goes on
+    func open() async {
+        if home != ToolShelf.folder {
+            // what was typed before signing in comes along; what another account made stays with that account
+            if let home, !home.path.contains("/guest/") { empty() }
+            home = ToolShelf.folder
+            if let m: Made = ToolShelf.read(Self.made) { (idea, aspect, seconds) = (m.idea, m.aspect, m.seconds); show(m.spec); (title, desc, premium) = (m.title, m.desc, m.premium) }
+        }
+        await AI.shared.load()
+        if tool.open(), let a = tool.ask {
+            if a.base != nil { if tweak.isEmpty { tweak = a.words } } else if idea.isEmpty { (idea, aspect, seconds) = (a.words, a.aspect, a.seconds) }
+        }
+    }
+    func keep() { if let spec { ToolShelf.write(Made(spec: spec, idea: idea, aspect: aspect, seconds: seconds, title: title, desc: desc, premium: premium), Self.made) } }
+
     /// from the idea, or the one that is here with a wish
     func make(again: Bool = false) {
         let base = again ? spec : nil, words = (again ? tweak : idea).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words.isEmpty else { problem = again ? "พิมพ์ว่าอยากปรับตรงไหน" : "พิมพ์ไอเดียเทมเพลตก่อน"; Haptic.failed(); return }
         problem = nil
-        Router.shared.needAccount { [weak self] in self?.ask(words, base) }
-    }
-
-    private func ask(_ words: String, _ base: TemplateSpec?) {
-        guard busy == nil else { return }
-        busy = .making
-        task = Task {
-            defer { busy = nil }
-            do {
-                var body: JSONObject = ["prompt": .string(words), "aspectRatio": .string(aspect), "seconds": .number(Double(seconds))]
-                if let base { body["base"] = JSONValue(encoding: base) }
-                let a = try await AIStage.run("template", body, run: AI.newRun())
-                guard let s = a["spec"]?.decoded(TemplateSpec.self), !s.slots.isEmpty else { throw APIError(status: 502, message: "วางเทมเพลตไม่สำเร็จ ลองอีกครั้ง") }
-                withAnimation(.move) { spec = s; cards = s.slots.enumerated().map { SlotCard.address($0.offset, of: s.slots.count, $0.element.label, $0.element.hint, s.aspectRatio) } }
-                title = s.title; desc = s.description; tweak = ""
-                Haptic.done()
-                await Session.shared.refresh()
-            } catch {
-                guard !Task.isCancelled else { return }
-                Haptic.failed()
-                problem = error.thai
-                if error.api?.outOfCredits == true, AppConfig.shared.digitalSales { Router.shared.sheet = .topUp }
-            }
+        Router.shared.needAccount { [weak self] in
+            guard let self, busy == nil else { return }
+            tool.dry = { if AppConfig.shared.digitalSales { Router.shared.sheet = .topUp } }
+            tool.begin(Ask(words: words, aspect: aspect, seconds: seconds, base: base))
         }
     }
-    func stop() { task?.cancel(); busy = nil }
+
+    private func draw(_ ask: Ask, _ run: AIRun) async throws {
+        var body: JSONObject = ["prompt": .string(ask.words), "aspectRatio": .string(ask.aspect), "seconds": .number(Double(ask.seconds))]
+        if let base = ask.base { body["base"] = JSONValue(encoding: base) }
+        let a = try await AIStage.run("template", body, in: run)
+        try Task.checkCancellation()
+        guard let s = a["spec"]?.decoded(TemplateSpec.self), !s.slots.isEmpty else { throw APIError(status: 502, message: "วางเทมเพลตไม่สำเร็จ ลองอีกครั้ง") }
+        withAnimation(.move) { show(s) }
+        tweak = ""
+        keep()
+    }
+    private func show(_ s: TemplateSpec) {
+        spec = s; cards = s.slots.enumerated().map { SlotCard.address($0.offset, of: s.slots.count, $0.element.label, $0.element.hint, s.aspectRatio) }
+        title = s.title; desc = s.description
+    }
 
     func tryOut() async {
         guard let s = named, busy == nil else { return }
-        busy = .opening
+        doing = .opening
         await TemplateUse.open(s, name: s.title, files: [])
-        busy = nil
+        doing = nil
     }
 
     func publish(_ out: Bool) async {
         guard let s = named, busy == nil else { return }
-        busy = out ? .publishing : .keeping
-        defer { busy = nil }
+        doing = out ? .publishing : .keeping
+        defer { doing = nil }
         problem = nil
         struct Answer: Decodable { struct One: Decodable { var id: String }; var template: One }
         do {
@@ -89,7 +107,8 @@ final class TemplateMaker {
             Router.shared.back(); Router.shared.go(out ? .template(a.template.id) : .myTemplates)
         } catch { problem = error.thai; Haptic.failed() }
     }
-    private func clear() { spec = nil; cards = []; idea = ""; title = ""; desc = ""; tweak = ""; premium = false }
+    func clear() { ToolShelf.drop(Self.made, home); empty() }
+    private func empty() { problem = nil; spec = nil; cards = []; idea = ""; title = ""; desc = ""; tweak = ""; premium = false }
 }
 
 /// The cover of a template nobody has filmed yet: its name, its length, and the slots as wide as they are long.

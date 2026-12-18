@@ -12,6 +12,7 @@ final class Session {
             guard oldValue?.id != user?.id else { return }
             if oldValue != nil {
                 Cut.shared.putAside()
+                ToolShelf.putAside()
                 CutDesk.shared.forgetAccount()
                 Router.shared.cover = nil
                 Router.shared.dropAfterSignIn()

@@ -29,7 +29,18 @@ struct AIStatus: Decodable, Sendable {
 final class AI {
     static let shared = AI()
     private(set) var status: AIStatus?
-    func load(force: Bool = false) async { if force || status == nil { status = (try? await API.get("/v1/ai/status")) ?? status } }
+    @ObservationIgnored private var asking: Task<Void, Never>?
+    func load(force: Bool = false) async {
+        // one question at a time: an older answer must not replace a newer one
+        while let asking { await asking.value }
+        guard force || status == nil else { return }
+        let t = Task {
+            status = (try? await API.get("/v1/ai/status")) ?? status
+            asking = nil
+        }
+        asking = t
+        await t.value
+    }
     var bonus: Int? { status?.credits?.signupBonus.flatMap { $0 > 0 ? Int($0) : nil } }
     /// one id for all calls of one clip: the credit history shows them as one line
     nonisolated static func newRun() -> String { "run_" + UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased().prefix(20) }
