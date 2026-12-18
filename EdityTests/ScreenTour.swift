@@ -23,6 +23,8 @@ import UIKit
             var wait: Double?
             /// points to scroll the page down before the picture
             var scroll: Double?
+            /// other sizes the open window is pulled to afterwards, [width, height] each, with a picture "name-1", "name-2" …
+            var then: [[Double]]?
         }
         var out: String
         /// the server the tour is meant for, "http://localhost:…": it stops when the app talks to another one
@@ -74,10 +76,11 @@ import UIKit
                 (r.sheet, r.cover, r.paths, r.place) = (nil, nil, [:], .home)
                 host = UIHostingController(rootView: RootView().dynamicTypeSize(size))
             }
-            if !own {
-                window.traitOverrides.horizontalSizeClass = stop.width >= 700 ? .regular : .compact
-                window.traitOverrides.verticalSizeClass = stop.height < 480 ? .compact : .regular
+            func classes(_ w: Double, _ h: Double) {
+                window.traitOverrides.horizontalSizeClass = w >= 700 ? .regular : .compact
+                window.traitOverrides.verticalSizeClass = h < 480 ? .compact : .regular
             }
+            if !own { classes(stop.width, stop.height) }
             window.traitOverrides.preferredContentSizeCategory = UIContentSizeCategory(size)
             window.rootViewController = host
             window.makeKeyAndVisible()
@@ -94,13 +97,23 @@ import UIKit
                 s.setContentOffset(CGPoint(x: s.contentOffset.x, y: min(y, max(0, s.contentSize.height - s.bounds.height + s.adjustedContentInset.bottom))), animated: false)
                 try await Task.sleep(for: .milliseconds(700))
             }
-            let f = UIGraphicsImageRendererFormat()
-            f.scale = 2
-            let picture = UIGraphicsImageRenderer(size: window.bounds.size, format: f).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
-            try picture.pngData()?.write(to: out.appending(path: "\(stop.name).png"))
-            var found: [Found] = []
-            Self.walk(window, in: window, &found, depth: 0)
-            seen.append(Seen(name: stop.name, path: stop.path, width: window.bounds.width, height: window.bounds.height, type: stop.type ?? "large", found: found))
+            func take(_ name: String) throws {
+                let f = UIGraphicsImageRendererFormat()
+                f.scale = 2
+                let picture = UIGraphicsImageRenderer(size: window.bounds.size, format: f).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+                try picture.pngData()?.write(to: out.appending(path: "\(name).png"))
+                var found: [Found] = []
+                Self.walk(window, in: window, &found, depth: 0)
+                seen.append(Seen(name: name, path: stop.path, width: window.bounds.width, height: window.bounds.height, type: stop.type ?? "large", found: found))
+            }
+            try take(stop.name)
+            for (i, size) in (stop.then ?? []).enumerated() {
+                classes(size[0], size[1])
+                window.frame.size = CGSize(width: size[0], height: size[1])
+                window.layoutIfNeeded()
+                try await Task.sleep(for: .seconds(1.5))
+                try take("\(stop.name)-\(i + 1)")
+            }
             if own { print("TOUR", stop.name, window.bounds.size, host.view.safeAreaInsets) }
             window.isHidden = true
             window.rootViewController = nil
