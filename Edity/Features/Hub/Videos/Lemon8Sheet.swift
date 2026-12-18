@@ -62,7 +62,7 @@ struct Lemon8Sheet: View {
         Card(spacing: 12) {
             CardHead("แคปชัน")
             Text(caption(w)).font(.app(.body)).foregroundStyle(.ink).textSelection(.enabled)
-            Button("คัดลอกแคปชัน", systemImage: "doc.on.doc") { copy(caption(w), "คัดลอกแคปชันแล้ว") }.buttonStyle(.line)
+            CopyButton("คัดลอกแคปชัน", caption(w))
         }
     }
 

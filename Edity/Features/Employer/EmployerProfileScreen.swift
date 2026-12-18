@@ -39,7 +39,7 @@ private struct EmployerProfileForm: View {
             seen
             FormCard("ร้านหรือแบรนด์", sub: "ส่วนนี้ครีเอเตอร์เห็นบนประกาศงานของคุณ") {
                 PictureInput("โลโก้หรือรูปร้าน", address: Binding { f.logo ?? "" } set: { f.logo = $0 }, shape: .round)
-                TextInput("ชื่อร้านหรือแบรนด์", text: $f.name, error: errors[.name], limit: 60).textContentType(.organizationName).focused($focus, equals: .name)
+                TextInput("ชื่อร้านหรือแบรนด์", text: $f.name, error: errors[.name], limit: 60) { badName }.textContentType(.organizationName).focused($focus, equals: .name)
                 Field("ประเภท") { ChipPicks(Labels.employerKinds, picked: Binding { [f.kind] } set: { f.kind = $0.first ?? f.kind }, single: true) }
                 TextInput("เกี่ยวกับร้าน", text: $f.about, help: "ไม่บังคับ ขายอะไร ขายมานานแค่ไหน ลูกค้าเป็นใคร เขียนสั้น ๆ พอ", lines: 3...9, limit: 600)
                 Field("หมวดสินค้า", help: "ไม่บังคับ เลือกได้ไม่เกิน 4") { ChipPicks(productCategories, picked: $f.categories, max: 4) }
@@ -52,11 +52,11 @@ private struct EmployerProfileForm: View {
             FormCard("ผู้ติดต่อ", sub: "ไม่แสดงต่อสาธารณะ ครีเอเตอร์จะได้ข้อมูลนี้เฉพาะในออเดอร์ที่ตกลงจ้างกันแล้วเท่านั้น") {
                 TextInput("ชื่อผู้ติดต่อ", text: $f.contactName, help: "ไม่บังคับ", limit: 60).textContentType(.name)
                 TextInput("LINE ID", text: $f.contactLine, help: "ไม่บังคับ", limit: 60).textInputAutocapitalization(.never).autocorrectionDisabled()
-                TextInput("เบอร์โทร", text: Binding { f.contactPhone } set: { f.contactPhone = $0.filter { $0.isASCII && $0.isNumber || "+- ".contains($0) } }, help: "ไม่บังคับ", limit: 20).keyboardType(.phonePad).textContentType(.telephoneNumber)
+                TextInput("เบอร์โทร", text: Binding { f.contactPhone } set: { f.contactPhone = $0.filter { $0.isASCII && $0.isNumber || "+- ".contains($0) } }, help: "ไม่บังคับ", limit: 20) { Check.phoneProblem(f.contactPhone) }.keyboardType(.phonePad).textContentType(.telephoneNumber)
             }
             if done { TextLink("ลงประกาศงาน") { Router.shared.go(.jobNew) }.padding(.horizontal, 4) }
         } bottom: {
-            ActionButton(saved == nil ? "บันทึกและเริ่มใช้งาน" : "บันทึกข้อมูล", busy: "กำลังบันทึก") { try await save() }.disabled(saved != nil && f == kept)
+            ActionButton(saved == nil ? "บันทึกและเริ่มใช้งาน" : "บันทึกข้อมูล", busy: "กำลังบันทึก", ticks: true) { try await save() }.disabled(saved != nil && f == kept)
         }
         .asksBeforeLeaving(f != kept)
         .onChange(of: f) { old, new in
@@ -87,12 +87,14 @@ private struct EmployerProfileForm: View {
     }
 
     private func address(_ title: String, _ text: Binding<String>, _ prompt: String, _ help: String, _ part: Part) -> some View {
-        TextInput(title, text: text, prompt: prompt, help: help, error: errors[part], limit: 200).keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().focused($focus, equals: part)
+        TextInput(title, text: text, prompt: prompt, help: help, error: errors[part], limit: 200) { Check.linkProblem(text.wrappedValue) }.keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().focused($focus, equals: part)
     }
+
+    private var badName: String? { Check.short(f.name, 2, "ใส่ชื่อร้านหรือแบรนด์ อย่างน้อย 2 ตัวอักษร") }
 
     private func save() async throws {
         func clean(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines) }
-        guard clean(f.name).count >= 2 else { errors[.name] = "ใส่ชื่อร้านหรือแบรนด์ อย่างน้อย 2 ตัวอักษร"; focus = .name; Haptic.failed(); return }
+        if let badName { errors[.name] = badName; focus = .name; Haptic.failed(); throw Unready() }
         focus = nil
         let shop = clean(f.shopUrl), site = clean(f.website)
         let body: JSONValue = [
@@ -101,7 +103,7 @@ private struct EmployerProfileForm: View {
             "contactName": .string(f.contactName), "contactLine": .string(f.contactLine), "contactPhone": .string(f.contactPhone),
         ]
         let r: MyEmployer = try await API.send("PUT", "/v1/employer/profile", body)
-        guard let out = r.employer else { return }
+        guard let out = r.employer else { throw Unready() }
         saved = out
         // the server keeps a link only when it is a real address; say so instead of dropping it quietly
         let lostShop = !shop.isEmpty && out.shopUrl.isEmpty, lostSite = !site.isEmpty && out.website.isEmpty
@@ -111,11 +113,12 @@ private struct EmployerProfileForm: View {
         if lostSite { next.website = f.website }
         f = next
         done = true
-        guard lostShop || lostSite else { Toast.show("บันทึกแล้ว"); return }
+        guard lostShop || lostSite else { return }
         // after the change above has cleared the old messages
         try? await Task.sleep(for: .milliseconds(60))
         if lostShop { errors[.shop] = "ลิงก์นี้ใช้ไม่ได้ จึงยังไม่ได้บันทึก ตรวจว่าพิมพ์ครบ เช่น shopee.co.th/ชื่อร้าน" }
         if lostSite { errors[.website] = "ลิงก์นี้ใช้ไม่ได้ จึงยังไม่ได้บันทึก ตรวจว่าพิมพ์ครบ เช่น www.ชื่อร้าน.com" }
         Toast.show("บันทึกส่วนอื่นแล้ว แต่มีลิงก์ที่ใช้ไม่ได้ ดูที่ช่องลิงก์", .bad)
+        throw Unready()
     }
 }

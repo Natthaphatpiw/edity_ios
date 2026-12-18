@@ -3,6 +3,8 @@ import SwiftUI
 struct CampaignProductStep: View {
     @Binding var d: CampaignDraft
     let errors: [CampaignDraft.Part: String]
+    /// what is wrong right now, whether it was said or not
+    let problems: [CampaignDraft.Part: String]
     var focus: FocusState<CampaignDraft.Part?>.Binding
     let packed: Bool
     let agency: Bool
@@ -11,8 +13,8 @@ struct CampaignProductStep: View {
     var body: some View {
         Text(intro).font(.app(.small)).foregroundStyle(.n700).padding(.horizontal, 4)
         FormCard("อยากได้งานแบบไหน") {
-            TextInput("ชื่อสินค้า", text: $d.product, prompt: "เช่น สบู่สมุนไพรบ้านสวน", error: errors[.product], limit: 120).focused(focus, equals: .product)
-            TextInput("ชื่อแคมเปญ", text: $d.title, prompt: "เช่น รีวิวสบู่สมุนไพร ใช้จริง 7 วัน", help: "ครีเอเตอร์เห็นชื่อนี้ในคำชวนและบนบอร์ดงาน", error: errors[.title], limit: 120).focused(focus, equals: .title)
+            TextInput("ชื่อสินค้า", text: $d.product, prompt: "เช่น สบู่สมุนไพรบ้านสวน", error: errors[.product], limit: 120) { problems[.product] }.focused(focus, equals: .product)
+            TextInput("ชื่อแคมเปญ", text: $d.title, prompt: "เช่น รีวิวสบู่สมุนไพร ใช้จริง 7 วัน", help: "ครีเอเตอร์เห็นชื่อนี้ในคำชวนและบนบอร์ดงาน", error: errors[.title], limit: 120) { problems[.title] }.focused(focus, equals: .title)
             if agency { TextInput("แบรนด์ของลูกค้า", text: $d.brandName, help: "ไม่บังคับ ขึ้นแทนชื่อคุณในแคมเปญนี้ เว้นว่างไว้จะใช้ชื่อในข้อมูลนายจ้าง", limit: 60) }
             if !packed {
                 Field("รูปแบบงาน") {
@@ -30,6 +32,8 @@ struct CampaignProductStep: View {
 struct CampaignBriefStep: View {
     @Binding var d: CampaignDraft
     let errors: [CampaignDraft.Part: String]
+    /// what is wrong right now, whether it was said or not
+    let problems: [CampaignDraft.Part: String]
     var focus: FocusState<CampaignDraft.Part?>.Binding
     @Binding var warnings: [String]
     let fixedPrice: Bool
@@ -49,7 +53,7 @@ struct CampaignBriefStep: View {
                 }
                 .padding(14).frame(maxWidth: .infinity, alignment: .leading).background(.warnTint, in: .rect(cornerRadius: Metrics.innerRadius, style: .continuous))
             }
-            TextInput("จุดขายที่ต้องพูด", text: $d.points, prompt: "ไม่มีน้ำหอม\nก้อนหนึ่งใช้ได้ราวหนึ่งเดือน", help: "บรรทัดละข้อ เรียงจากสำคัญที่สุด", error: errors[.points], lines: 4...10, limit: 2000).focused(focus, equals: .points)
+            TextInput("จุดขายที่ต้องพูด", text: $d.points, prompt: "ไม่มีน้ำหอม\nก้อนหนึ่งใช้ได้ราวหนึ่งเดือน", help: "บรรทัดละข้อ เรียงจากสำคัญที่สุด", error: errors[.points], lines: 4...10, limit: 2000) { problems[.points] }.focused(focus, equals: .points)
             TextInput("คำหรือคำอ้างที่ห้ามใช้", text: $d.banned, prompt: "รักษาสิว\nขาวใน 7 วัน", help: "ไม่บังคับ บรรทัดละข้อ โดยเฉพาะสินค้าที่ อย. ดูแล", lines: 3...8, limit: 2000)
             TextInput("ต้องเห็นอะไรในคลิป", text: $d.mustShow, prompt: "เช่น ฉลากหน้ากล่อง และเนื้อสบู่ตอนขึ้นฟอง", help: "ไม่บังคับ", lines: 1...3, limit: 300)
             NumberInput("ความยาวคลิป", value: $d.lengthSec, unit: "วินาที", help: "ไม่บังคับ เว้นว่างไว้ให้ครีเอเตอร์เลือกเอง")
@@ -67,8 +71,12 @@ struct CampaignBriefStep: View {
 struct CampaignMoneyStep: View {
     @Binding var d: CampaignDraft
     let errors: [CampaignDraft.Part: String]
+    /// what is wrong right now, whether it was said or not
+    let problems: [CampaignDraft.Part: String]
     var focus: FocusState<CampaignDraft.Part?>.Binding
     let plan: EmployerPlanInfo
+    /// people the plan allows for one campaign
+    let most: Double
     let packed: Bool
     let isNew: Bool
     @State private var fees = Fees.shared
@@ -76,22 +84,18 @@ struct CampaignMoneyStep: View {
     var body: some View {
         FormCard("ค่าจ้าง สิทธิ์ และเวลา") {
             if !packed {
-                number(d.goal == .barter ? "เงินเพิ่มต่อคน" : "ค่าจ้างต่อคน", $d.budget, "บาท", (d.goal == .barter ? "ไม่บังคับ " : "") + "ครีเอเตอร์เสนอราคาอื่นได้ คุณเลือกว่าจะจ้างใคร", .budget)
-                number("อยากได้กี่คน", $d.wanted, "คน", "แพ็กเกจ\(plan.name)ได้ไม่เกิน \(Int(plan.maxCreatorsPerCampaign)) คน", .wanted)
+                NumberInput(d.goal == .barter ? "เงินเพิ่มต่อคน" : "ค่าจ้างต่อคน", value: $d.budget, unit: "บาท", help: (d.goal == .barter ? "ไม่บังคับ " : "") + "ครีเอเตอร์เสนอราคาอื่นได้ คุณเลือกว่าจะจ้างใคร", error: errors[.budget]) { problems[.budget] }.focused(focus, equals: .budget)
+                StepInput("อยากได้กี่คน", value: $d.wanted, in: 1...max(1, most), unit: "คน", help: "แพ็กเกจ\(plan.name)ได้ไม่เกิน \(Int(plan.maxCreatorsPerCampaign)) คน", error: errors[.wanted])
                 Field("สิทธิ์เอาคลิปไปยิงแอด", help: "เขียนลงข้อตกลงของทุกงานให้เอง ครีเอเตอร์มักคิดค่าจ้างเพิ่มตามจำนวนวัน") {
                     ChipWrap { ForEach(adRightsDays, id: \.0) { days, label in Chip(label, on: d.sparkAdsDays == days) { d.sparkAdsDays = days } } }
                 }
                 SwitchRow("ขอไฟล์โปรเจกต์ไปแก้ต่อ", sub: "\(Fmt.baht(fees.now.editableHandoffThb)) ต่อคน เปิดใน Edity แล้วเปลี่ยนข้อความหรือตัดใหม่เองได้", on: $d.editableHandoff)
             }
-            number("ส่งร่างแรกภายใน", $d.days, "วัน", d.sendsProduct ? "นับจากวันที่ครีเอเตอร์ได้รับสินค้า" : "นับจากวันที่เริ่มงาน", .days)
+            StepInput("ส่งร่างแรกภายใน", value: $d.days, in: 1...60, unit: "วัน", help: d.sendsProduct ? "นับจากวันที่ครีเอเตอร์ได้รับสินค้า" : "นับจากวันที่เริ่มงาน", error: errors[.days])
             SwitchRow("ส่งสินค้าให้ครีเอเตอร์", sub: "ใส่เลขพัสดุของแต่ละคนได้ในหน้าแคมเปญหลังจ้าง", on: $d.sendsProduct)
             TextInput("ข้อตกลงเพิ่มเติม", text: $d.agreementText, prompt: "เช่น ไม่ต้องคืนสินค้า", help: "ไม่บังคับ รอบแก้ การจ่ายเงิน และสิทธิ์ยิงแอดมีในข้อตกลงมาตรฐานแล้ว", lines: 3...10, limit: 3000)
             if isNew { SwitchRow("เปิดรับสมัครบนบอร์ดงานด้วย", sub: "ครีเอเตอร์ที่สนใจยื่นเข้ามาเอง ไม่มีค่าลงประกาศ ปิดรับเมื่อไรก็ได้", on: $d.publish) }
         }
-    }
-
-    private func number(_ title: String, _ value: Binding<Double>, _ unit: String, _ help: String, _ part: CampaignDraft.Part) -> some View {
-        Field("", error: errors[part]) { NumberInput(title, value: value, unit: unit, help: errors[part] == nil ? help : nil).focused(focus, equals: part) }
     }
 }
 

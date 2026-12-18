@@ -86,7 +86,7 @@ private struct InquiryRow: View {
             if !q.message.isEmpty { Text(q.message).font(.app(.body)).foregroundStyle(.ink).plate() }
             Beside(spacing: 12) {
                 VStack(alignment: .leading, spacing: 0) { Text("ติดต่อกลับ").font(.app(.small)).foregroundStyle(.ink2); Text(q.contact).font(.app(.body, .medium)).foregroundStyle(.ink).textSelection(.enabled) }.frame(maxWidth: .infinity, alignment: .leading)
-                Button("คัดลอก") { copy(q.contact, "คัดลอกแล้ว") }.buttonStyle(.lineSmall).accessibilityLabel("คัดลอกช่องทางติดต่อของ \(q.brandName)")
+                CopyButton("คัดลอก", q.contact, style: .lineSmall).accessibilityLabel("คัดลอกช่องทางติดต่อของ \(q.brandName)")
             }
             ChipWrap { ForEach([("new", "ใหม่"), ("replied", "ตอบแล้ว"), ("converted", "ได้งานแล้ว")], id: \.0) { s in Chip(s.1, on: q.status == s.0) { mark(s.0) } } }
             if let id = q.plannerItemId, !id.isEmpty { TextLink("อยู่ในแพลนเนอร์แล้ว") { Router.shared.go(.plannerItem(id)) } }

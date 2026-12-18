@@ -67,7 +67,7 @@ struct CampaignMemberRow: View {
     @ViewBuilder private func parcel(_ o: CampaignMemberOrder) -> some View {
         if !o.trackingNo.isEmpty {
             HStack(spacing: 4) {
-                CopyLine(o.carrier.isEmpty ? "เลขพัสดุ" : o.carrier, o.trackingNo, said: "คัดลอกเลขพัสดุแล้ว")
+                CopyLine(o.carrier.isEmpty ? "เลขพัสดุ" : o.carrier, o.trackingNo)
                 if canShip { TextLink("แก้") { shipping = true }.padding(.horizontal, 10).accessibilityLabel("แก้เลขพัสดุ") }
             }
         } else if campaign.sendsProduct {
@@ -84,7 +84,7 @@ struct CampaignMemberRow: View {
                 if let post { TextLink("ดูโพสต์จริง") { UIApplication.shared.open(post) } }
             }
         }
-        if !o.sparkCode.isEmpty { CopyLine("โค้ด Spark Ads", o.sparkCode, said: "คัดลอกโค้ดแล้ว") }
+        if !o.sparkCode.isEmpty { CopyLine("โค้ด Spark Ads", o.sparkCode) }
     }
 
     @ViewBuilder private var actions: some View {
@@ -112,14 +112,14 @@ struct CampaignMemberRow: View {
 
 /// a code or a number that is copied with one press
 struct CopyLine: View {
-    let title: String, text: String, said: String
-    init(_ title: String, _ text: String, said: String) { self.title = title; self.text = text; self.said = said }
+    let title: String, text: String
+    init(_ title: String, _ text: String) { self.title = title; self.text = text }
     var body: some View {
-        Button { copy(text, said) } label: {
+        Copier(text) { done in
             HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 0) { Text(title).font(.app(.tiny)).foregroundStyle(.ink2); Text(text).font(.app(.label, .medium)).foregroundStyle(.ink).monospacedDigit().multilineTextAlignment(.leading) }
+                VStack(alignment: .leading, spacing: 0) { Text(done ? "คัดลอกแล้ว" : title).font(.app(.tiny)).foregroundStyle(done ? .good : .ink2); Text(text).font(.app(.label, .medium)).foregroundStyle(.ink).monospacedDigit().multilineTextAlignment(.leading) }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "doc.on.doc").font(.system(size: 14, weight: .medium)).foregroundStyle(.ink2).accessibilityHidden(true)
+                Image(systemName: done ? "checkmark" : "doc.on.doc").font(.system(size: 14, weight: .medium)).foregroundStyle(done ? .good : .ink2).accessibilityHidden(true)
             }
             .plate(12).contentShape(.rect)
         }

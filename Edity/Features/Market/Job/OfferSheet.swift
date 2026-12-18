@@ -50,7 +50,7 @@ struct OfferSheet: View {
             Beside(alignment: .top, spacing: 12) {
                 if let f = job.fixedPrice { Field("ค่าจ้าง") { Text(Fmt.baht(f)).oneLine().font(.app(.heading, .semibold)).monospacedDigit().foregroundStyle(.ink).frame(minHeight: 52) } }
                 else { NumberInput("ราคาที่เสนอ", value: $price, unit: "บาท") }
-                NumberInput("ส่งร่างใน", value: $days, unit: "วัน").onChange(of: days) { _, n in if n > 90 { days = 90 } }
+                StepInput("ส่งร่างใน", value: $days, in: 1...90, unit: "วัน")
             }
             if job.fixedPrice != nil { Text("แบรนด์จ่ายล่วงหน้าไว้แล้ว ค่าจ้างเท่ากันทุกคน ถ้าแบรนด์รับข้อเสนอ งานเริ่มทันที").font(.app(.small)).foregroundStyle(.ink2) }
             if !priceOK { Text("ราคาอย่างน้อย \(Fmt.baht(Self.minPrice))").font(.app(.small)).foregroundStyle(.bad) }

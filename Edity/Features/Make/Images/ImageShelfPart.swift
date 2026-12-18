@@ -55,7 +55,7 @@ struct ImageShelfPart: View {
 
     private func buttons(_ i: ShelfImage) -> some View {
         ChipWrap {
-            Button("บันทึกลงรูปภาพ") { Task { do { try await ClipLibrary.toPhotos(i.url); Toast.show("บันทึกลงรูปภาพแล้ว") } catch { Problem.show(error) } } }.buttonStyle(.line)
+            ActionButton("บันทึกลงรูปภาพ", busy: "กำลังบันทึก", style: .line, ticks: true) { try await ClipLibrary.toPhotos(i.url) }
             if desk.job != .edit { Button("แก้ภาพนี้") { withAnimation(.move) { desk.job = .edit } }.buttonStyle(.line) }
             if i.drawn, i.editedFrom == nil { Button("ใช้คำสั่งนี้อีกครั้ง") { withAnimation(.move) { desk.reuse(i) } }.buttonStyle(.line) }
             Button("แชร์") { sharing = ShareThing(i.url) }.buttonStyle(.line)
@@ -91,7 +91,7 @@ struct ImageShelfPart: View {
             Text("เครดิตภาพจากคลัง").font(.app(.body, .medium)).foregroundStyle(.ink)
             Text("วางไว้ใต้โพสต์ ตามเงื่อนไขของผู้ถ่ายภาพ").font(.app(.small)).foregroundStyle(.ink2)
             ForEach(lines, id: \.self) { Text($0).font(.app(.small)).foregroundStyle(.n700) }
-            Button("คัดลอก") { copy(lines.joined(separator: "\n"), "คัดลอกแล้ว") }.buttonStyle(.lineSmall)
+            CopyButton("คัดลอก", lines.joined(separator: "\n"), style: .lineSmall)
         }
         .plate()
     }

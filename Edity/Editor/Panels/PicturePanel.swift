@@ -124,12 +124,10 @@ struct PicturePanel: View {
         let used = Set(model.project.clips.filter(\.isImage).compactMap(\.assetId))
         let lines = model.project.assets.filter { used.contains($0.id) && $0.credit?.owed == true }.compactMap(\.credit?.line).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
         if !lines.isEmpty {
-            PanelPart("เครดิตภาพจากคลัง", action: "คัดลอก", run: {
-                UIPasteboard.general.string = lines.joined(separator: "\n")
-                model.say("คัดลอกแล้ว", .good)
-            }) {
+            PanelPart("เครดิตภาพจากคลัง") {
                 PanelHint("วางไว้ใต้โพสต์ ตามเงื่อนไขของผู้ถ่ายภาพ")
                 ForEach(lines, id: \.self) { Text($0).font(.app(.small)).foregroundStyle(.n700).textSelection(.enabled) }
+                CopyButton("คัดลอก", lines.joined(separator: "\n"), style: .lineSmall)
             }
         }
     }

@@ -25,7 +25,7 @@ struct KitSettingsScreen: View {
                 if desk.dirty { Text("หน้าจริงยังไม่เปลี่ยนจนกว่าจะบันทึก").font(.app(.small)).foregroundStyle(.ink2) }
                 Beside(spacing: 10) {
                     Button("ดูตัวอย่าง") { previewing = true }.buttonStyle(.lineLarge)
-                    ActionButton("บันทึก", busy: "กำลังบันทึก") { try await desk.save() }.disabled(!desk.dirty)
+                    ActionButton("บันทึก", busy: "กำลังบันทึก", ticks: true) { try await desk.save() }.disabled(!desk.dirty)
                 }
             }
         }

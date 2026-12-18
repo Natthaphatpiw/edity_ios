@@ -20,7 +20,7 @@ struct OrderStepCard: View {
                 if o.status == .inProgress || o.status == .revisionRequested, d.canCreator, let no = o.trackingNo, !no.isEmpty, (o.productReceivedAt ?? "").isEmpty { ParcelNumber(o: o) }
                 if o.status == .draftSubmitted, d.isBuyer { DraftChecklist(d: d) }
                 if o.status == .completed, d.isBuyer { OrderResults(desk: desk, d: d) }
-                if !s.links.isEmpty { Flow(spacing: 8) { ForEach(s.links, id: \.self) { b in Button(b.title) { Task { do { try await desk.press(b.act) } catch { Problem.show(error) } } }.buttonStyle(.line) } } }
+                if !s.links.isEmpty { Flow(spacing: 8) { ForEach(s.links, id: \.self) { b in ActionButton(b.title, style: .line) { try await desk.press(b.act) } } } }
                 if let t = desk.stale { Note("หน้านี้อาจไม่ใช่ข้อมูลล่าสุด \(t)", .bad) }
             }
         }
@@ -40,7 +40,7 @@ struct ParcelNumber: View {
                 Text(o.trackingNo ?? "").font(.app(.body, .semibold)).monospacedDigit().foregroundStyle(.ink).textSelection(.enabled)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button("คัดลอก", systemImage: "doc.on.doc") { copy(o.trackingNo ?? "", "คัดลอกเลขพัสดุแล้ว") }.buttonStyle(.lineSmall).accessibilityLabel("คัดลอกเลขพัสดุ")
+            CopyButton("คัดลอก", o.trackingNo ?? "", style: .lineSmall).accessibilityLabel("คัดลอกเลขพัสดุ")
         }
         .padding(14).background(.white, in: .rect(cornerRadius: Metrics.innerRadius, style: .continuous))
     }
@@ -123,7 +123,7 @@ private struct OrderResults: View {
                 line("ไฟล์คลิปฉบับจริง", (o.sparkAdsDays ?? 0) > 0 && !o.needsSpark ? "ไม่มีลายน้ำ \(adRights(o.sparkAdsDays))" : "ไม่มีลายน้ำ ดาวน์โหลดได้ในห้องตรวจ") { Button("เปิดห้องตรวจ") { Router.shared.go(.review(token: t)) }.buttonStyle(.lineSmall) }
             }
             if o.needsSpark {
-                line("ยิงแอดจากโพสต์ของครีเอเตอร์", o.missesSpark ? "ครีเอเตอร์ยังไม่ได้ส่งรหัส" + o.tip(" ทักขอในแชตได้") : "\(adRights(o.sparkAdsDays)) วางรหัสนี้ใน TikTok Ads Manager") { if let c = o.sparkCode, !c.isEmpty { Button("คัดลอกรหัส") { copy(c, "คัดลอกรหัสแล้ว") }.buttonStyle(.lineSmall) } }
+                line("ยิงแอดจากโพสต์ของครีเอเตอร์", o.missesSpark ? "ครีเอเตอร์ยังไม่ได้ส่งรหัส" + o.tip(" ทักขอในแชตได้") : "\(adRights(o.sparkAdsDays)) วางรหัสนี้ใน TikTok Ads Manager") { if let c = o.sparkCode, !c.isEmpty { CopyButton("คัดลอกรหัส", c, style: .lineSmall) } }
             }
             if o.editableHandoff == true {
                 line("แก้คลิปเองใน Edity", o.editableProject == nil ? "ครีเอเตอร์ยังไม่ได้แนบโปรเจกต์" + o.tip(" ทักขอในแชตได้") : "เปลี่ยนข้อความ ราคา หรือช่วงเปิดคลิปได้") { EmptyView() }

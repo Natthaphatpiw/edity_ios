@@ -46,7 +46,7 @@ struct ReviewLinkRow: View {
                 .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 12).contentShape(.rect)
             }
             .buttonStyle(RowPress())
-            Button { copy(link.address.absoluteString) } label: { Image(systemName: "doc.on.doc").font(.system(size: 17, weight: .medium)).foregroundStyle(.ink).frame(width: 44, height: 44) }.accessibilityLabel("คัดลอกลิงก์ \(link.title)")
+            CopyIcon("คัดลอกลิงก์ \(link.title)", link.address.absoluteString)
             menu
         }
         .sheet(item: $asking) { what in

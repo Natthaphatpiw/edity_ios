@@ -12,10 +12,11 @@ struct KitLinkCard: View {
     var body: some View {
         Card(.sky) {
             CardHead("ลิงก์ของคุณ", sub: "แปะไว้ในโปรไฟล์ TikTok หรือส่งให้แบรนด์ได้ทันที")
-            Button { copy(address.absoluteString) } label: {
+            Copier(address.absoluteString) { done in
                 HStack(spacing: 10) {
                     Text(address.absoluteString.replacing("https://", with: "")).font(.app(.body, .medium)).foregroundStyle(.ink).lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "doc.on.doc").font(.system(size: 15, weight: .semibold)).foregroundStyle(.ink2)
+                    if done { Text("คัดลอกแล้ว").font(.app(.small, .medium)).foregroundStyle(.good).fixedSize() }
+                    Image(systemName: done ? "checkmark" : "doc.on.doc").font(.system(size: 15, weight: .semibold)).foregroundStyle(done ? .good : .ink2)
                 }
                 .fieldBox(face: true)
             }

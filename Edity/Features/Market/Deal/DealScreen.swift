@@ -124,7 +124,7 @@ private struct DealPrice: View {
             Text("นี่คือหน้าที่ลูกค้าจะเห็น ส่งลิงก์นี้ให้เขากดรับ").font(.app(.body)).foregroundStyle(.ink)
             Beside(spacing: 8) {
                 ShareLink(item: url) { Label("ส่งลิงก์", systemImage: "square.and.arrow.up") }.buttonStyle(.ink)
-                Button("คัดลอกลิงก์", systemImage: "doc.on.doc") { copy(url.absoluteString) }.buttonStyle(.line)
+                CopyButton("คัดลอกลิงก์", url.absoluteString)
             }
         }
     }

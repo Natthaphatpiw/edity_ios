@@ -10,10 +10,9 @@ struct ProfileIdentity: View {
         FormCard("ตัวตน", sub: "ชื่อ รูป และคำแนะนำตัวสั้น ๆ ที่ขึ้นบนสุดของโปรไฟล์") {
             PictureInput("ใส่รูปโปรไฟล์", address: $f.avatar, shape: .round)
             TextInput("ชื่อที่ใช้ในวงการ", text: $f.name, help: "ชื่อช่องหรือชื่อที่คนดูรู้จัก", limit: 60).textContentType(.nickname)
-            TextInput("ชื่อลิงก์โปรไฟล์", text: Binding(get: { f.handle }, set: { f.handle = String($0.lowercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "." || $0 == "_") }.prefix(24)) }),
-                      prompt: "a-z ตัวเลข จุด ขีดล่าง", help: "ลิงก์ของคุณ: edity/hire/creators/\(f.handle.isEmpty ? "ชื่อลิงก์" : f.handle)").textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.asciiCapable)
+            HandleInput(handle: $f.handle)
             TextInput("คำโปรย", text: $f.tagline, prompt: "เช่น รีวิวสกินแคร์ผิวแพ้ง่าย พูดตรง ไม่อวย", help: "บรรทัดเดียวใต้ชื่อ บอกว่าคุณทำคลิปแนวไหนให้ใครดู", lines: 1...3, limit: 80)
-            TextInput("แนะนำตัว", text: $f.bio, help: "ทำคอนเทนต์แนวไหน จุดเด่นคืออะไร คนดูเป็นใคร รับงานแบบไหน", error: written > 0 && written < 40 ? "อีก \(40 - written) ตัวอักษรถึงขั้นต่ำ" : nil, lines: 4...12, limit: 600)
+            TextInput("แนะนำตัว", text: $f.bio, help: "ทำคอนเทนต์แนวไหน จุดเด่นคืออะไร คนดูเป็นใคร รับงานแบบไหน", lines: 4...12, limit: 600) { written > 0 && written < 40 ? "อีก \(40 - written) ตัวอักษรถึงขั้นต่ำ" : nil }
             OfferBox("นึกไม่ออก ให้ AI ร่างคำโปรยและแนะนำตัวให้เลือก ใช้เครดิตตามจริง", button: draft == nil ? "ให้ AI ช่วยร่าง" : "ร่างใหม่", busy: "กำลังร่าง", action: write) {
                 if let draft {
                     Hairline()
@@ -46,6 +45,30 @@ struct ProfileIdentity: View {
     }
 }
 
+/// The name in the profile's address. Whether someone has it already is asked while typing, a moment after the last letter;
+/// when the question gets no answer the field says nothing, since saving checks again.
+private struct HandleInput: View {
+    @Binding var handle: String
+    @State private var answer: (of: String, ok: Bool, message: String?)?
+    @State private var first: String?
+    private struct Answer: Decodable { let ok: Bool; let message: String? }
+
+    var body: some View {
+        let known = answer.flatMap { $0.of == handle ? $0 : nil }
+        TextInput("ชื่อลิงก์โปรไฟล์", text: Binding(get: { handle }, set: { handle = String($0.lowercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "." || $0 == "_") }.prefix(24)) }),
+                  prompt: "a-z ตัวเลข จุด ขีดล่าง", help: (known?.ok == true ? "ชื่อนี้ใช้ได้ " : "") + "ลิงก์ของคุณ: edity/hire/creators/\(handle.isEmpty ? "ชื่อลิงก์" : handle)",
+                  error: known?.ok == false ? known?.message : nil) { Check.handleProblem(handle) }
+            .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.asciiCapable)
+            .onAppear { first = first ?? handle }
+            .task(id: handle) {
+                guard let first, handle != first, !handle.isEmpty, Check.handleProblem(handle) == nil else { return }
+                try? await Task.sleep(for: .milliseconds(400))
+                guard !Task.isCancelled, let a: Answer = try? await API.get("/v1/hub/handle", ["value": handle]), !Task.isCancelled else { return }
+                answer = (handle, a.ok, a.message)
+            }
+    }
+}
+
 /// the channels with their numbers: pick one, its three fields open under it
 struct ProfileChannels: View {
     @Binding var platforms: [PlatformStat]
@@ -60,7 +83,7 @@ struct ProfileChannels: View {
                     HStack(spacing: 8) { PlatformMark(p.platform, 22); Text(Labels.platforms[p.platform]).font(.app(.lead, .semibold)).foregroundStyle(.ink) }
                     NumberInput("ผู้ติดตาม", value: $p.followers, unit: "คน")
                     NumberInput("ยอดดูเฉลี่ยต่อคลิป", value: $p.avgViews, unit: "ครั้ง")
-                    TextInput("ลิงก์ช่อง", text: Binding(get: { p.url ?? "" }, set: { p.url = $0 }), prompt: "https://", limit: 200).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    TextInput("ลิงก์ช่อง", text: Binding(get: { p.url ?? "" }, set: { p.url = $0 }), prompt: "https://", limit: 200) { Check.linkProblem(p.url ?? "") }.keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                 }
             }
         }

@@ -93,16 +93,17 @@ private struct CampaignForm: View {
 
     private var editing: Bool { setup.campaign != nil }
     private var plan: EmployerPlanInfo { (plans.state ?? setup.plan).current }
+    private var problems: [CampaignDraft.Part: String] { d.problems(max: most, pack: setup.pack != nil) }
     private var most: Double { max(plan.maxCreatorsPerCampaign, setup.campaign?.creatorsWanted ?? 0) }
 
     var body: some View {
         Screen(title) {
             StepChips(step: step, free: editing) { go($0) }
             switch step {
-            case 0: CampaignProductStep(d: $d, errors: errors, focus: $focus, packed: setup.pack != nil, agency: (plans.state ?? setup.plan).plan == .agency, intro: intro)
-            case 1: CampaignBriefStep(d: $d, errors: errors, focus: $focus, warnings: $warnings, fixedPrice: setup.pack != nil)
+            case 0: CampaignProductStep(d: $d, errors: errors, problems: problems, focus: $focus, packed: setup.pack != nil, agency: (plans.state ?? setup.plan).plan == .agency, intro: intro)
+            case 1: CampaignBriefStep(d: $d, errors: errors, problems: problems, focus: $focus, warnings: $warnings, fixedPrice: setup.pack != nil)
             default:
-                CampaignMoneyStep(d: $d, errors: errors, focus: $focus, plan: plan, packed: setup.pack != nil, isNew: !editing)
+                CampaignMoneyStep(d: $d, errors: errors, problems: problems, focus: $focus, plan: plan, most: most, packed: setup.pack != nil, isNew: !editing)
                 CampaignSummary(d: d, plan: plan, pack: setup.pack, clips: setup.order?.clipsTotal)
             }
         } bottom: {
@@ -126,7 +127,7 @@ private struct CampaignForm: View {
         .task { await Fees.shared.load() }
         .onChange(of: d) { _, new in
             if !editing { KeptDraft.last = (key, new) }
-            if !errors.isEmpty { let now = new.problems(max: most, pack: setup.pack != nil); errors = errors.reduce(into: [:]) { $0[$1.key] = now[$1.key] } }
+            if !errors.isEmpty { let now = problems; errors = errors.reduce(into: [:]) { $0[$1.key] = now[$1.key] } }
         }
     }
 
@@ -141,7 +142,7 @@ private struct CampaignForm: View {
     /// on the way forward only this step has to be right; the last button checks everything
     private func send() async throws {
         let last = step == 2 || editing
-        let all = d.problems(max: most, pack: setup.pack != nil)
+        let all = problems
         errors = last ? all : all.filter { $0.key.step == step }
         if let first = CampaignDraft.Part.allCases.filter({ errors[$0] != nil }).min(by: { $0.step < $1.step }) {
             Haptic.failed()

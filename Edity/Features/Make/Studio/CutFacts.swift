@@ -19,7 +19,7 @@ struct CutFacts: View {
                         ForEach(Array(credits.enumerated()), id: \.offset) { _, c in
                             if let p = c.pageUrl, let u = URL(string: p) { Link(destination: u) { Text(c.line).multilineTextAlignment(.leading) }.font(.app(.small)).foregroundStyle(.skyDeep) } else { Text(c.line).font(.app(.small)).foregroundStyle(.ink2) }
                         }
-                        Button("คัดลอกเครดิต") { copy(credits.map(\.line).joined(separator: "\n"), "คัดลอกแล้ว") }.buttonStyle(.lineSmall)
+                        CopyButton("คัดลอกเครดิต", credits.map(\.line).joined(separator: "\n"), style: .lineSmall)
                         if credits.contains(where: { $0.source == "openverse" }) { Text("ค้นภาพผ่าน Openverse ซึ่งไม่ได้รับรองหรือเกี่ยวข้องกับ Edity").font(.app(.tiny)).foregroundStyle(.ink2) }
                     }
                     .padding(.top, 8).frame(maxWidth: .infinity, alignment: .leading)

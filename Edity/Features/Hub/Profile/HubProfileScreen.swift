@@ -85,8 +85,8 @@ struct HubProfileScreen: View {
         }
         FormCard("ช่องทางติดต่อ", sub: "ไม่แสดงในโปรไฟล์ นายจ้างจะเห็นก็ต่อเมื่อสั่งงานและชำระเงินเข้า Safe Pay แล้วเท่านั้น") {
             TextInput("LINE ID", text: $f.line, limit: 60).textInputAutocapitalization(.never).autocorrectionDisabled()
-            TextInput("เบอร์โทร", text: Binding(get: { f.phone }, set: { f.phone = $0.filter { $0.isNumber || "+- ".contains($0) } }), limit: 20).keyboardType(.phonePad).textContentType(.telephoneNumber)
-            TextInput("อีเมลรับงาน", text: $f.email, limit: 120).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+            TextInput("เบอร์โทร", text: Binding(get: { f.phone }, set: { f.phone = $0.filter { $0.isNumber || "+- ".contains($0) } }), limit: 20) { Check.phoneProblem(f.phone) }.keyboardType(.phonePad).textContentType(.telephoneNumber)
+            TextInput("อีเมลรับงาน", text: $f.email, limit: 120) { Check.emailProblem(f.email) }.keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
         }
     }
 }

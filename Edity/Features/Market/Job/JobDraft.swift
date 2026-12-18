@@ -18,7 +18,8 @@ final class JobDraft {
     }
     enum Spot: String, Hashable { case brandName, product, title, body, deliverables, platforms, referenceUrl, budget, due }
 
-    var f = Form() { didSet { if !bad.isEmpty { recheck(oldValue) } } }
+    /// what was said after the button was pressed follows the typing until it is right
+    var f = Form() { didSet { if !bad.isEmpty { let now = problems; bad = bad.reduce(into: [:]) { $0[$1.key] = now[$1.key] } } } }
     var bad: [Spot: String] = [:]
     private(set) var ai: SmartBriefDraft?
     private(set) var before: Form?
@@ -87,7 +88,7 @@ final class JobDraft {
     /// the order of the screen, so the first wrong field is the first one to show
     static let order: [Spot] = [.brandName, .product, .title, .body, .deliverables, .platforms, .referenceUrl, .budget, .due]
 
-    func check() -> Spot? {
+    var problems: [Spot: String] {
         var b: [Spot: String] = [:]
         if employer == nil, trimmed(f.brandName).count < 2 { b[.brandName] = "ใส่ชื่อร้านหรือแบรนด์ อย่างน้อย 2 ตัวอักษร" }
         if trimmed(f.product).count < 2 { b[.product] = "ใส่ชื่อสินค้าหรือบริการ" }
@@ -99,16 +100,9 @@ final class JobDraft {
         if [DealType.paid, .retainer].contains(f.dealType), f.top <= 0 { b[.budget] = "ใส่งบที่จ่ายได้ต่อครีเอเตอร์ 1 คน" }
         else if f.budgetMax > 0, f.budgetMin > f.budgetMax { b[.budget] = "งบต่ำสุดมากกว่างบสูงสุด สลับตัวเลขให้ถูก" }
         if let d = f.due { if d < Self.day(0) { b[.due] = "วันส่งงานผ่านมาแล้ว เลือกวันใหม่" } } else { b[.due] = "เลือกวันที่ต้องการให้ส่งงาน" }
-        bad = b
-        return Self.order.first { b[$0] != nil }
+        return b
     }
-
-    /// a field that was touched loses its message
-    private func recheck(_ old: Form) {
-        func gone(_ s: Spot, _ same: Bool) { if !same { bad[s] = nil } }
-        gone(.brandName, old.brandName == f.brandName); gone(.product, old.product == f.product); gone(.title, old.title == f.title); gone(.body, old.body == f.body); gone(.deliverables, old.deliverables == f.deliverables)
-        gone(.platforms, old.platforms == f.platforms); gone(.referenceUrl, old.referenceUrl == f.referenceUrl); gone(.budget, old.budgetMin == f.budgetMin && old.budgetMax == f.budgetMax); gone(.due, old.due == f.due)
-    }
+    func check() -> Spot? { bad = problems; return Self.order.first { bad[$0] != nil } }
 
     func post() async throws -> JobPost {
         struct Answer: Decodable { let job: JobPost }

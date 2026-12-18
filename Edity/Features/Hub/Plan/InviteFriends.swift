@@ -13,7 +13,7 @@ struct InviteFriends: View {
                     Text((r.rewardedCount > 0 ? "ชวนสำเร็จ \(Int(r.rewardedCount)) คน ได้แล้ว \(Int(r.totalCreditsEarned)) เครดิต" : "ยังไม่มีเพื่อนที่สมัครครบขั้นตอน") + (r.pendingCount > 0 ? " รอยืนยันอีเมล \(Int(r.pendingCount)) คน" : "")).foregroundStyle(.ink)
                     Flow(spacing: 8) {
                         if let u = URL(string: r.link) { ShareLink(item: u) { Text("ส่งลิงก์ชวนเพื่อน") }.buttonStyle(.line) }
-                        Button("คัดลอกลิงก์") { copy(r.link) }.buttonStyle(.line)
+                        CopyButton("คัดลอกลิงก์", r.link)
                     }
                 }
                 .font(.app(.small))

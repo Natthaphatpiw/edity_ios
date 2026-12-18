@@ -46,9 +46,8 @@ final class KitDesk {
         c.featuredIds = featured
         let a: Answer = try await API.send("PUT", "/v1/mediakit/hub/config", c)
         saved = a.mediaKit; draft = a.mediaKit
-        Haptic.done()
-        Toast.show("บันทึกแล้ว")
-        await page.load()
+        // the tick of the button comes first, the page behind it can follow
+        Task { await page.load() }
     }
 
     // MARK: clips

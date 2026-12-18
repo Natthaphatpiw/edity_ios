@@ -43,8 +43,8 @@ struct DealLinkForm: View {
                 Text(d.address.absoluteString).font(.app(.body)).foregroundStyle(.ink).textSelection(.enabled).plate()
                 Text("ใช้ได้ถึง \(Fmt.thai(d.expiresAt)) ใครมีลิงก์นี้เปิดอ่านได้ คนแรกที่กดรับจะเป็นผู้จ้าง").font(.app(.small)).foregroundStyle(.ink2)
                 Flow(spacing: 8) {
-                    Button("คัดลอกลิงก์") { copy(d.address.absoluteString) }.buttonStyle(.line)
-                    Button("คัดลอกพร้อมข้อความ") { copy(d.message, "คัดลอกแล้ว") }.buttonStyle(.line)
+                    CopyButton("คัดลอกลิงก์", d.address.absoluteString)
+                    CopyButton("คัดลอกพร้อมข้อความ", d.message)
                 }
             }
             Text("ลูกค้ากดรับและชำระเงินแล้ว งานจะขึ้นใน “งานที่กำลังทำ” เริ่มถ่ายหลังเงินเข้า Safe Pay เท่านั้น").font(.app(.small)).foregroundStyle(.ink2).padding(.horizontal, 4)
@@ -57,16 +57,12 @@ struct DealLinkForm: View {
                 Text("คุยงานกันที่อื่นแล้ว ให้ลูกค้าอ่านข้อตกลง กดรับ และจ่ายผ่าน Safe Pay ในลิงก์เดียว").font(.app(.small)).foregroundStyle(.n700).padding(.horizontal, 4)
                 FormCard("งานและราคา") {
                     TextInput("ชื่อแบรนด์หรือลูกค้า (ไม่บังคับ)", text: $client, limit: 80).textContentType(.organizationName)
-                    TextInput("งานอะไร", text: $title, prompt: "เช่น รีวิวครีมกันแดดลง TikTok", error: tried ? badTitle : nil, limit: 100).id(Spot.title)
-                    VStack(alignment: .leading, spacing: 6) {
-                        NumberInput("ราคา", value: $price, unit: "บาท")
-                        if tried, let badPrice { Text(badPrice).font(.app(.small)).foregroundStyle(.bad) }
-                    }
-                    .id(Spot.price)
+                    TextInput("งานอะไร", text: $title, prompt: "เช่น รีวิวครีมกันแดดลง TikTok", error: tried ? badTitle : nil, limit: 100) { badTitle }.id(Spot.title)
+                    NumberInput("ราคา", value: $price, unit: "บาท", error: tried ? badPrice : nil) { badPrice }.id(Spot.price)
                     if price >= 300 { money }
-                    HStack(alignment: .top, spacing: 12) {
-                        NumberInput("ส่งร่างแรกใน", value: Binding { days } set: { days = min(90, $0) }, unit: "วัน")
-                        NumberInput("แก้ได้", value: Binding { revisions } set: { revisions = min(10, $0) }, unit: "ครั้ง")
+                    Beside(alignment: .top, spacing: 12) {
+                        StepInput("ส่งร่างแรกใน", value: $days, in: 1...90, unit: "วัน")
+                        StepInput("แก้ได้", value: $revisions, in: 0...10, unit: "ครั้ง")
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         LinesInput("สิ่งที่จะส่ง", lines: $items, prompt: "เช่น คลิปแนวตั้ง 1 คลิป", help: "ไม่เกิน 8 ข้อ")

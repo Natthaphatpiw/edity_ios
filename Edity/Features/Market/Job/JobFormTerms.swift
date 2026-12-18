@@ -38,6 +38,7 @@ struct AdRightsPicker: View {
 
 struct JobBudgetPart: View {
     @Bindable var d: JobDraft
+    @State private var leftBudget = false
 
     private var help: String {
         switch d.f.dealType {
@@ -54,12 +55,14 @@ struct JobBudgetPart: View {
             if d.f.goal == .organic || d.f.goal == .ugcAds { Segmented([(false, "จ่ายต่อคลิป"), (true, Labels.dealTypes["retainer"])], value: $d.f.monthly) }
             VStack(alignment: .leading, spacing: 7) {
                 HStack(alignment: .top, spacing: 12) { NumberInput("งบต่ำสุด", value: $d.f.budgetMin, unit: "บาท"); NumberInput("งบสูงสุด", value: $d.f.budgetMax, unit: "บาท") }
-                Text(d.bad[.budget] ?? help).font(.app(.small)).foregroundStyle(d.bad[.budget] == nil ? .ink2 : .bad)
+                    .leaves($leftBudget, after: [d.f.budgetMin, d.f.budgetMax])
+                let wrong = d.bad[.budget] ?? (leftBudget ? d.problems[.budget] : nil)
+                Text(wrong ?? help).font(.app(.small)).foregroundStyle(wrong == nil ? .ink2 : .bad)
             }
             .id(JobDraft.Spot.budget)
             coach
             HStack(alignment: .top, spacing: 12) {
-                NumberInput("รับกี่คน", value: $d.f.creatorsWanted, unit: "คน").onChange(of: d.f.creatorsWanted) { _, n in if n > 50 { d.f.creatorsWanted = 50 } }
+                StepInput("รับกี่คน", value: $d.f.creatorsWanted, in: 1...50, unit: "คน")
                 NumberInput("ผู้ติดตามขั้นต่ำ", value: $d.f.followerMin, help: d.f.followerMin == 0 ? "ไม่กำหนด" : nil)
             }
             VStack(alignment: .leading, spacing: 7) {

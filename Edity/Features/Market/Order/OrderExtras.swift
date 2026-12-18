@@ -32,7 +32,7 @@ struct SparkCard: View {
                 CardHead("รหัสยิงแอดใน TikTok (Spark Ads)", sub: adRights(o.sparkAdsDays))
                 if let code = o.sparkCode, !code.isEmpty {
                     Text(code).font(.system(size: 14, design: .monospaced)).foregroundStyle(.ink).textSelection(.enabled).plate()
-                    Button("คัดลอกรหัส", systemImage: "doc.on.doc") { copy(code, "คัดลอกรหัสแล้ว") }.buttonStyle(.line)
+                    CopyButton("คัดลอกรหัส", code)
                     if d.isBuyer {
                         Folded("วิธีนำรหัสไปยิงแอด", open: $how) {
                             VStack(alignment: .leading, spacing: 10) {

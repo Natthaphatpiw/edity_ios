@@ -38,7 +38,7 @@ private struct EmployerStart: View {
             }
             .padding(.horizontal, 4).padding(.bottom, 4)
             Card(spacing: 20) {
-                TextInput("ชื่อร้านหรือแบรนด์", text: $name, prompt: "เช่น สบู่บ้านสวน", error: bad, limit: 60).textContentType(.organizationName).focused($typing).onChange(of: name) { bad = nil }
+                TextInput("ชื่อร้านหรือแบรนด์", text: $name, prompt: "เช่น สบู่บ้านสวน", error: bad, limit: 60) { Check.short(name, 2, "ใส่ชื่อร้านหรือแบรนด์ อย่างน้อย 2 ตัวอักษร") }.textContentType(.organizationName).focused($typing).onChange(of: name) { bad = nil }
                 Field("ประเภท") { ChipPicks(Labels.employerKinds, picked: $kind, single: true) }
                 Field("หมวดสินค้า", help: "ไม่บังคับ เลือกได้ไม่เกิน 4") { ChipPicks(productCategories, picked: $categories, max: 4) }
             }

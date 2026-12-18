@@ -155,13 +155,12 @@ private struct StepButtons: View {
     var body: some View {
         if let m = step.main {
             HStack(spacing: 8) {
-                if let b = step.beside { Button(b.title) { run(b) }.buttonStyle(PillStyle(kind: .line, large: true)).disabled(b.off).frame(maxWidth: 130) }
+                if let b = step.beside { ActionButton(b.title, style: .lineLarge) { try await desk.press(b.act) }.disabled(b.off).frame(maxWidth: 130) }
                 ActionButton(m.title, style: PillStyle(kind: step.quiet ? .line : .ink, large: true)) { try await desk.press(m.act) }.disabled(m.off)
             }
             .id(m.title)
         }
     }
-    private func run(_ b: OrderStep.Button) { Task { do { try await desk.press(b.act) } catch { Problem.show(error) } } }
 }
 
 private struct ChatBones: View {

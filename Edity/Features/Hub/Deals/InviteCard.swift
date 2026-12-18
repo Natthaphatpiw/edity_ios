@@ -80,10 +80,7 @@ struct InviteAnswer: View {
         Panel(accept ? "ตอบรับคำชวน" : "ตอบว่าไม่สะดวก", accept ? "\(c.brandName): \(c.title)" : "บอกเหตุผลสั้น ๆ ได้ แบรนด์จะได้ชวนใหม่คราวหน้า") {
             if accept {
                 if i.fixedPrice { Text("ค่าจ้าง \(Fmt.baht(c.budgetPerCreator)) แบรนด์จ่ายไว้ล่วงหน้าแล้ว").font(.app(.body, .medium)).foregroundStyle(.ink).plate() } else {
-                    VStack(alignment: .leading, spacing: 6) {
-                        NumberInput("ราคาของคุณ", value: $price, unit: "บาท", help: c.budgetPerCreator > 0 ? "แบรนด์ตั้งงบไว้ \(Fmt.baht(c.budgetPerCreator)) ต่อคน เสนอต่างจากนี้ได้" : nil)
-                        if !barter, price > 0, price < 100 { Text("ราคาอย่างน้อย ฿100").font(.app(.small)).foregroundStyle(.bad) }
-                    }
+                    NumberInput("ราคาของคุณ", value: $price, unit: "บาท", help: c.budgetPerCreator > 0 ? "แบรนด์ตั้งงบไว้ \(Fmt.baht(c.budgetPerCreator)) ต่อคน เสนอต่างจากนี้ได้" : nil) { !barter && price < 100 ? "ราคาอย่างน้อย ฿100" : nil }
                 }
                 if price >= 100 {
                     VStack(alignment: .leading, spacing: 0) {

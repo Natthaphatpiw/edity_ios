@@ -47,7 +47,7 @@ struct PortfolioForm: View {
                     TextInput("ชื่อผลงาน", text: $draft.title, help: "สินค้าและแนวคลิป เช่น รีวิวเซรั่ม 7 วัน", limit: 80)
                     TextInput("แบรนด์ที่ทำให้", text: $draft.brand, prompt: "ไม่บังคับ", limit: 60)
                     Field("ลงที่ช่องไหน") { ChipPicks(Labels.platforms, picked: Binding { [draft.platform] } set: { if let p = $0.first { draft.platform = p } }, single: true) }
-                    TextInput("ลิงก์โพสต์จริง", text: $draft.url, prompt: "https://", help: "นายจ้างกดไปดูคลิปและยอดจริงได้", limit: 300).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    TextInput("ลิงก์โพสต์จริง", text: $draft.url, prompt: "https://", help: "นายจ้างกดไปดูคลิปและยอดจริงได้", limit: 300) { Check.linkProblem(draft.url) }.keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     NumberInput("ยอดดู", value: $draft.views, unit: "ครั้ง")
                 }
             } bottom: {

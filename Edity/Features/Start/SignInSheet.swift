@@ -163,17 +163,12 @@ private struct NewPasswordForm: View {
 
 // MARK: pieces (the account screens use them too)
 
-enum Check {
-    static func tidy(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
-    static func email(_ s: String) -> Bool { tidy(s).wholeMatch(of: /[^\s@]+@[^\s@]+\.[^\s@]{2,}/) != nil }
-}
-
 struct EmailInput: View {
     @Binding var email: String
     var title = "อีเมล"
     let problem: String?
     var body: some View {
-        TextInput(title, text: $email, prompt: "you@example.com", error: problem).textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+        TextInput(title, text: $email, prompt: "you@example.com", error: problem) { Check.emailProblem(email) }.textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
     }
 }
 
@@ -183,16 +178,24 @@ struct PasswordInput: View {
     var new = false
     var problem: String?
     @State private var shown = false
+    @State private var left = false
     init(_ title: String, text: Binding<String>, new: Bool = false, problem: String? = nil) { self.title = title; _text = text; self.new = new; self.problem = problem }
 
     var body: some View {
-        Field(title, help: new ? "อย่างน้อย 8 ตัวอักษร" : nil, error: problem ?? (new && !text.isEmpty && text.count < 8 ? "รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร" : nil)) {
-            HStack {
-                Group { if shown { TextField("", text: $text) } else { SecureField("", text: $text) } }.textContentType(new ? .newPassword : .password).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityLabel(title)
-                Button { shown.toggle() } label: { Image(systemName: shown ? "eye.slash" : "eye").foregroundStyle(.ink2).frame(width: 44, height: 44).contentShape(.rect) }.buttonStyle(Press()).padding(.vertical, -10).accessibilityLabel(shown ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน")
-            }
-            .fieldBox(bad: problem != nil)
+        let said = problem ?? (new && left && text.count < 8 ? "รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร" : nil)
+        VStack(alignment: .leading, spacing: 10) {
+            Field(title, help: new ? "อย่างน้อย 8 ตัวอักษร" : nil, error: said) { box(said) }
+            if new { PasswordMeter(password: text) }
         }
+    }
+
+    private func box(_ said: String?) -> some View {
+        HStack {
+            Group { if shown { TextField("", text: $text) } else { SecureField("", text: $text) } }.textContentType(new ? .newPassword : .password).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityLabel(title).accessibilityHint(said ?? "")
+            Button { shown.toggle() } label: { Image(systemName: shown ? "eye.slash" : "eye").foregroundStyle(.ink2).frame(width: 44, height: 44).contentShape(.rect) }.buttonStyle(Press()).padding(.vertical, -10).accessibilityLabel(shown ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน")
+        }
+        .fieldBox(bad: said != nil)
+        .leaves($left, after: text)
     }
 }
 

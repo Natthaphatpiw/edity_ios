@@ -108,7 +108,7 @@ private struct LinkReady: View {
             Text(link.orderId != nil ? "ส่งร่างให้ผู้จ้างแล้ว" : link.round > 1 ? "อัปเดตเป็นรอบที่ \(Int(link.round)) แล้ว ลิงก์เดิมใช้ได้เลย" : "ลิงก์พร้อมส่งแล้ว").font(.app(.heading, .semibold)).foregroundStyle(.ink)
             Text(url.absoluteString).font(.app(.small)).foregroundStyle(.ink).textSelection(.enabled).padding(14).frame(maxWidth: .infinity, alignment: .leading).background(.n100, in: .rect(cornerRadius: 16, style: .continuous))
             Flow(spacing: 8) {
-                Button("คัดลอกลิงก์", systemImage: "doc.on.doc") { copy(url.absoluteString) }.buttonStyle(.line)
+                CopyButton("คัดลอกลิงก์", url.absoluteString)
                 ShareLink(item: url) { Label("ส่งต่อ", systemImage: "square.and.arrow.up") }.buttonStyle(.line)
                 Button("ดูแบบที่ลูกค้าเห็น", action: look).buttonStyle(.line)
             }
@@ -125,17 +125,17 @@ struct LinkGate {
     var emails = ""
     /// 0 never ends; nil leaves the end date as it is
     var days: Int? = 30
-    var badPassword: String?
-    var badEmails: String?
+    /// the button was pressed once: what is missing is said
+    var tried = false
 
     private var list: [String] { emails.split { $0.isWhitespace || ",;".contains($0) }.map(String.init) }
 
     /// `keeps`: the link has a password already, an empty field leaves it
+    func passwordProblem(keeps: Bool) -> String? { let p = password.trimmingCharacters(in: .whitespaces); return p.count < 6 && !(keeps && p.isEmpty) ? "อย่างน้อย 6 ตัวอักษร" : nil }
+    var emailsProblem: String? { list.isEmpty ? "ใส่อย่างน้อย 1 อีเมล" : list.first { !Check.email($0) }.map { "“\($0)” ยังไม่ใช่อีเมล" } }
     mutating func check(keeps: Bool) -> Bool {
-        let p = password.trimmingCharacters(in: .whitespaces)
-        badPassword = access == .password && p.count < 6 && !(keeps && p.isEmpty) ? "อย่างน้อย 6 ตัวอักษร" : nil
-        badEmails = access == .emails && !list.contains { $0.wholeMatch(of: /\S+@\S+\.\S+/) != nil } ? "ใส่อย่างน้อย 1 อีเมล" : nil
-        return badPassword == nil && badEmails == nil
+        tried = true
+        return access == .password ? passwordProblem(keeps: keeps) == nil : access == .emails ? emailsProblem == nil : true
     }
     var body: [String: JSONValue] {
         var b: [String: JSONValue] = ["accessMode": .string(access.rawValue)]
@@ -158,10 +158,10 @@ struct LinkGateFields: View {
     var body: some View {
         Field("ใครเปิดดูได้") { ChipWrap { ForEach(Self.access, id: \.0) { m, t in Chip(t, on: gate.access == m) { withAnimation(.move) { gate.access = m } } } } }
         if gate.access == .password {
-            TextInput("รหัสผ่าน", text: $gate.password, prompt: keeps ? "เว้นว่างไว้ถ้าใช้รหัสเดิม" : "", help: "ส่งรหัสให้ลูกค้าแยกจากลิงก์", error: gate.badPassword, limit: 64).textInputAutocapitalization(.never).autocorrectionDisabled()
+            TextInput("รหัสผ่าน", text: $gate.password, prompt: keeps ? "เว้นว่างไว้ถ้าใช้รหัสเดิม" : "", help: "ส่งรหัสให้ลูกค้าแยกจากลิงก์", error: gate.tried ? gate.passwordProblem(keeps: keeps) : nil, limit: 64) { gate.passwordProblem(keeps: keeps) }.textInputAutocapitalization(.never).autocorrectionDisabled()
         }
         if gate.access == .emails {
-            TextInput("อีเมลที่เปิดได้", text: $gate.emails, help: "คั่นด้วยเว้นวรรคหรือจุลภาค คนที่เปิดต้องเข้าสู่ระบบ Edity ด้วยอีเมลนี้", error: gate.badEmails, lines: 2...5).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+            TextInput("อีเมลที่เปิดได้", text: $gate.emails, help: "คั่นด้วยเว้นวรรคหรือจุลภาค คนที่เปิดต้องเข้าสู่ระบบ Edity ด้วยอีเมลนี้", error: gate.tried ? gate.emailsProblem : nil, lines: 2...5) { gate.emailsProblem }.keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
         }
         Field("เปิดได้นานแค่ไหน", help: until.map { $0.isEmpty ? "ตอนนี้ไม่หมดอายุ" : "ตอนนี้เปิดได้ถึง \(Fmt.thai($0)) เลือกใหม่จะนับจากวันนี้" }) {
             ChipWrap { ForEach(spans, id: \.0) { d, t in Chip(t, on: gate.days == d) { gate.days = until != nil && gate.days == d ? nil : d } } }

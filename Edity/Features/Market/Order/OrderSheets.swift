@@ -10,7 +10,7 @@ struct OrderSheetView: View {
             switch sheet {
             case .approve: approve(d)
             case .release: AskPanel(title: "ยืนยันโพสต์และปล่อยเงิน", text: "ปล่อยเงินแล้วเรียกคืนไม่ได้ ถ้าโพสต์ยังไม่ตรงกับร่างที่อนุมัติ \(d.order.closed ? "" : "คุยในแชตหรือ")แจ้งปัญหาก่อน", yes: "ปล่อยเงิน", no: "ยังก่อน") { try await desk.act(.confirmPost) }
-            case .cancel: AskPanel(title: "ยกเลิกออเดอร์นี้", text: "ยังไม่มีการชำระเงิน ยกเลิกแล้วเปิดกลับมาไม่ได้ ถ้าเปลี่ยนใจต้องสร้างออเดอร์ใหม่", yes: Labels.actionLabel[OrderAction.cancel], no: "ยังก่อน", deletes: true) { try await desk.act(.cancel) }
+            case .cancel: AskPanel(title: "ยกเลิกออเดอร์นี้", text: "ยังไม่มีการชำระเงิน ยกเลิกแล้วเปิดกลับมาไม่ได้ ถ้าเปลี่ยนใจต้องสร้างออเดอร์ใหม่", yes: Labels.actionLabel[OrderAction.cancel], no: "ยังก่อน", hold: "กดค้างเพื่อยกเลิกออเดอร์") { try await desk.act(.cancel) }
             case .revise: ReviseSheet(desk: desk, d: d)
             case .tracking: TrackingSheet(desk: desk, o: d.order)
             case .draft: DraftSheet(desk: desk, d: d)

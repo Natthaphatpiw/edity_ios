@@ -32,11 +32,11 @@ struct IssuerSheet: View {
         Screen("ผู้ออกเอกสารและรับเงิน", closes: true) {
             FormCard("ผู้ออกเอกสาร") {
                 TextInput("ชื่อ นามสกุล หรือชื่อบริษัท", text: $f.fullName, help: "ตรงกับบัตรประชาชนหรือทะเบียนบริษัท", limit: 120).textContentType(.name)
-                TextInput("เลขประจำตัวผู้เสียภาษี (ไม่บังคับ)", text: $f.taxId.digits, help: "บุคคลธรรมดาใช้เลขบัตรประชาชน 13 หลัก", error: badTax ? "ต้องมี 13 หลัก" : nil, limit: 20).keyboardType(.numbersAndPunctuation)
+                TextInput("เลขประจำตัวผู้เสียภาษี (ไม่บังคับ)", text: $f.taxId.digits, help: "บุคคลธรรมดาใช้เลขบัตรประชาชน 13 หลัก", limit: 20) { badTax ? "ต้องมี 13 หลัก" : nil }.keyboardType(.numbersAndPunctuation)
                 TextInput("ที่อยู่ (ไม่บังคับ)", text: $f.address, lines: 2...5, limit: 300).textContentType(.fullStreetAddress)
             }
             FormCard("บัญชีรับเงิน") {
-                TextInput("พร้อมเพย์ (ไม่บังคับ)", text: $f.promptPayId.digits, help: "ใช้ทำ QR ในใบแจ้งหนี้", error: badPay ? "ใส่เบอร์มือถือ 10 หลัก หรือเลข 13 หลัก" : nil, limit: 20).keyboardType(.numbersAndPunctuation)
+                TextInput("พร้อมเพย์ (ไม่บังคับ)", text: $f.promptPayId.digits, help: "ใช้ทำ QR ในใบแจ้งหนี้", limit: 20) { badPay ? "ใส่เบอร์มือถือ 10 หลัก หรือเลข 13 หลัก" : nil }.keyboardType(.numbersAndPunctuation)
                 TextInput("ธนาคาร (ไม่บังคับ)", text: $f.bankName, help: "เช่น กสิกรไทย", limit: 60)
                 TextInput("เลขที่บัญชี (ไม่บังคับ)", text: $f.bankAccount.digits, help: "ชื่อบัญชีต้องตรงกับชื่อด้านบน", limit: 40).keyboardType(.numbersAndPunctuation)
             }
