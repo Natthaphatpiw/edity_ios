@@ -17,6 +17,8 @@ struct EditorRoom: View {
     @State private var told = false
     @State private var listing = false
     @State private var typing = false
+    /// a text field has the keyboard: its keys are letters again, and delete takes a letter and not a clip
+    @State private var writing = false
     /// the box for typing a moment, held here because the keyboard it raises hides the player bar that opens it
     @State private var asking = false
     @State private var typed = ""
@@ -49,7 +51,7 @@ struct EditorRoom: View {
                 }
             }
         }
-        .background { if !model.exporting, !listing { EditorKeys(model: model, stage: stage, timeline: timeline, full: $full, export: export) } }
+        .background { if !model.exporting, !listing, !writing { EditorKeys(model: model, stage: stage, timeline: timeline, full: $full, export: export) } }
         .background { if full { Color.ink.ignoresSafeArea() } else { SkyTop() } }
         // a desk of small tools around a picture: past this size the words push the picture out, so names stay readable by the large content viewer
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
@@ -58,6 +60,7 @@ struct EditorRoom: View {
         .overlay { if model.exporting { ExportScreen(model: model) { withAnimation(.move) { model.exporting = false } }.transition(Motion.less ? .opacity : .move(edge: .bottom)) } }
         .sheet(isPresented: $listing) { ProjectList(model: model) }
         .followsKeyboard($typing)
+        .followsWriting($writing)
         .alert("ไปที่เวลา", isPresented: $asking) {
             TextField("00:04.25", text: $typed).keyboardType(.numbersAndPunctuation)
             Button("ไป") { if let t = TimeScale.parse(typed) { model.seek(t) } else { model.say("พิมพ์เวลาแบบ 4.25 หรือ 1:02.5", .bad) } }

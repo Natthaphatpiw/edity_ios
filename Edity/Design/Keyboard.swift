@@ -3,6 +3,12 @@ import SwiftUI
 extension View {
     /// true while the keyboard on the screen takes room; keys outside the screen do not count
     func followsKeyboard(_ up: Binding<Bool>) -> some View { modifier(FollowsKeyboard(up: up)) }
+
+    /// `on` while a text field has the keys, also those of a keyboard that takes no room on the screen
+    func followsWriting(_ on: Binding<Bool>) -> some View {
+        onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification).merge(with: NotificationCenter.default.publisher(for: UITextView.textDidBeginEditingNotification))) { _ in on.wrappedValue = true }
+            .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidEndEditingNotification).merge(with: NotificationCenter.default.publisher(for: UITextView.textDidEndEditingNotification))) { _ in on.wrappedValue = false }
+    }
 }
 
 private struct FollowsKeyboard: ViewModifier {
