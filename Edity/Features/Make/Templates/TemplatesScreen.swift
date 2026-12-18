@@ -10,12 +10,16 @@ private struct TemplateShop: View {
     @State private var shelf: TemplateShelf
     @State private var packs = StyleShelf()
     @State private var config = AppConfig.shared
+    @State private var router = Router.shared
+    /// tiles in a row of a wide page
+    @State private var across = 5
+    @Environment(\.dynamicTypeSize) private var type
 
     init(_ side: Side, category: String = "all") { _side = State(initialValue: side); _shelf = State(initialValue: TemplateShelf(category)) }
 
     var body: some View {
-        Screen(side == .styles ? "สไตล์ตัดต่อ" : "เทมเพลตวิดีโอ", refresh: { if side == .styles { await packs.load() } else { await shelf.list.load() } }) {
-            Segmented([(Side.templates, "เทมเพลต"), (.styles, "สไตล์ตัดต่อ")], value: $side)
+        Screen(side == .styles ? "สไตล์ตัดต่อ" : "เทมเพลตวิดีโอ", wide: true, refresh: { if side == .styles { await packs.load() } else { await shelf.list.load() } }) {
+            Segmented([(Side.templates, "เทมเพลต"), (.styles, "สไตล์ตัดต่อ")], value: $side).reading()
             if side == .styles { StylePacksPart(shelf: packs) } else { templates }
         } trailing: { if side == .templates { RoundButton("plus", "สร้างเทมเพลตด้วย AI", ink: true) { Router.shared.go(.templateNew) } } }
     }
@@ -28,6 +32,7 @@ private struct TemplateShop: View {
             } label: { RoundFace(symbol: "arrow.up.arrow.down") }
             .accessibilityLabel("เรียงตาม \(TemplateShelf.sorts.first { $0.0 == shelf.sort }?.1 ?? "")")
         }
+        .reading()
         ChipRow {
             Chip("ทั้งหมด", on: shelf.category == "all") { shelf.category = "all" }
             ForEach(Labels.templateCategories.items) { c in Chip(c.label, on: shelf.category == c.id) { shelf.category = c.id } }
@@ -42,11 +47,14 @@ private struct TemplateShop: View {
             EmptyNote(.templates, "ยังไม่มีเทมเพลตแบบนี้", "ลองให้ AI วางเทมเพลตจากไอเดียของคุณดู", button: "สร้างเทมเพลตด้วย AI") { TemplateMaker.shared.idea = shelf.words; Router.shared.go(.templateNew) }
         } else {
             Text("\(Fmt.number(page.total)) เทมเพลต").font(.app(.small)).monospacedDigit().foregroundStyle(.ink2).padding(.horizontal, 4)
+            // after two rows of a phone, after the first of a wide page
+            let first = router.wide ? across : 4
             Group {
-                columns { ForEach(items.prefix(4)) { TemplateTile(template: $0.template, owned: $0.owned) } }
-                OwnSampleCard()
-                columns { ForEach(items.dropFirst(4)) { TemplateTile(template: $0.template, owned: $0.owned) } }
+                columns { ForEach(items.prefix(first)) { TemplateTile(template: $0.template, owned: $0.owned) } }
+                OwnSampleCard().reading()
+                columns { ForEach(items.dropFirst(first)) { TemplateTile(template: $0.template, owned: $0.owned) } }
             }
+            .onGeometryChange(for: Int.self) { [type] in TileGrid<EmptyView>.across($0.size.width, big: type.isAccessibilitySize) } action: { across = $0 }
             .opacity(shelf.list.stale ? 0.6 : 1)
             MoreRows(shelf.list)
         }

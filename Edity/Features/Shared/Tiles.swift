@@ -1,14 +1,18 @@
 import SwiftUI
 
-/// Covers side by side, two on a phone. At the accessibility sizes one to a row, so that a name can be read.
+/// Covers side by side, two on a phone, as many as fit on a wide page. At the accessibility sizes one to a row, so that a name can be read.
 struct TileGrid<Content: View>: View {
     var gap: CGFloat = 12
     var row: CGFloat = 20
     @ViewBuilder var content: Content
     @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.widePage) private var wide
+    nonisolated private static func smallest(big: Bool, wide: Bool) -> CGFloat { big ? 300 : wide ? 180 : 140 }
+    /// how many stand in a row of a wide page this wide, for what is put between two rows
+    nonisolated static func across(_ width: CGFloat, big: Bool) -> Int { max(1, Int((width + 12) / (smallest(big: big, wide: true) + 12))) }
     init(gap: CGFloat = 12, row: CGFloat = 20, @ViewBuilder content: () -> Content) { self.gap = gap; self.row = row; self.content = content() }
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: type.isAccessibilitySize ? 300 : 140), spacing: gap, alignment: .topLeading)], alignment: .leading, spacing: row) { content }
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: Self.smallest(big: type.isAccessibilitySize, wide: wide)), spacing: gap, alignment: .topLeading)], alignment: .leading, spacing: row) { content }.scrollTargetLayout()
     }
 }
 

@@ -48,7 +48,12 @@ struct CreatorListRow: View {
     }
 }
 
+/// rows of one card on a phone, a card each on a wide page
 struct CreatorListCard: View {
     let creators: [CreatorCard]
-    var body: some View { Card(padding: 0) { Rows(creators) { CreatorListRow(creator: $0) }.padding(.horizontal, Metrics.cardPadding).padding(.vertical, 4) } }
+    @Environment(\.widePage) private var wide
+    var body: some View {
+        if wide { CardGrid { ForEach(creators) { c in Card(padding: 0) { CreatorListRow(creator: c).frame(maxHeight: .infinity, alignment: .top).padding(.horizontal, Metrics.cardPadding).padding(.vertical, 4) } } } }
+        else { Card(padding: 0) { Rows(creators) { CreatorListRow(creator: $0) }.scrollTargetLayout().padding(.horizontal, Metrics.cardPadding).padding(.vertical, 4) } }
+    }
 }

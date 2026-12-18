@@ -14,15 +14,15 @@ struct HirePane: View {
             head
             if board.what == .services {
                 Load(board.services) { page in
-                    if page.items.isEmpty { nobody } else { LazyVStack(spacing: Metrics.gap) { ForEach(page.items) { ServiceTile(service: $0) } }; MoreRows(board.services) }
+                    if page.items.isEmpty { nobody } else { CardGrid { ForEach(page.items) { ServiceTile(service: $0) } }; MoreRows(board.services) }
                 } skeleton: { CardBones(height: 200) }
             } else {
                 Load(board.people) { page in
                     if page.items.isEmpty { nobody } else { CreatorListCard(creators: page.items); MoreRows(board.people) }
                 } skeleton: { CardBones(height: 200) }
             }
-            findWithAI
-            SafePayNote()
+            findWithAI.reading()
+            SafePayNote().reading()
         }
         .task(id: board.key) {
             guard board.found != nil else { return }

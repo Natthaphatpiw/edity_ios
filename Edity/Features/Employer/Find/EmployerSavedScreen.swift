@@ -6,7 +6,7 @@ struct EmployerSavedScreen: View {
 
     var body: some View {
         EmployerGate {
-            Screen("ครีเอเตอร์ที่เก็บไว้", refresh: { await list.load() }) {
+            Screen("ครีเอเตอร์ที่เก็บไว้", wide: true, refresh: { await list.load() }) {
                 Load(list) { page in
                     if page.items.isEmpty {
                         Card { EmptyNote(.star, "ยังไม่ได้เก็บครีเอเตอร์คนไหน", "กดรูปดาวท้ายแถวของครีเอเตอร์ หรือปุ่มเก็บไว้ก่อนในผลที่ AI หาให้", button: "ไปหาครีเอเตอร์") { Router.shared.go(.employerFind) } }

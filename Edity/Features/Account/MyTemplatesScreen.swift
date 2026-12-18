@@ -9,7 +9,7 @@ struct MyTemplatesScreen: View {
     @State private var deleting: ClipTemplate?
 
     var body: some View {
-        Screen("เทมเพลตของฉัน", refresh: { await mine.load() }) {
+        Screen("เทมเพลตของฉัน", wide: true, refresh: { await mine.load() }) {
             Load(mine) { m in content(m) } skeleton: { CardBones(count: 3, height: 120) }
         } trailing: { RoundButton("plus", "สร้างเทมเพลตใหม่", ink: true) { Router.shared.go(.templateNew) } }
         .confirmationDialog("ลบเทมเพลต \(deleting?.title ?? "")?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } }, titleVisibility: .visible, presenting: deleting) { t in
@@ -22,10 +22,10 @@ struct MyTemplatesScreen: View {
         if m.made.isEmpty, m.bought.isEmpty, m.saved.isEmpty {
             EmptyNote(.templates, "ยังไม่มีเทมเพลตในบัญชีนี้", "กดบันทึกไว้จากหน้าเทมเพลต หรือสร้างจากไอเดียของคุณ แล้วจะรวมอยู่ที่นี่", button: "ดูเทมเพลต") { Router.shared.go(.templates(category: nil)) }
         } else {
-            if m.earnings > 0 { Card(.sky) { Pair("ส่วนแบ่งจากเทมเพลตพรีเมียม", Fmt.baht(m.earnings), strong: true) } }
-            Segmented([(.made, "ที่ฉันสร้าง"), (.bought, "ปลดล็อกไว้"), (.saved, "บันทึกไว้")], value: $side)
+            if m.earnings > 0 { Card(.sky) { Pair("ส่วนแบ่งจากเทมเพลตพรีเมียม", Fmt.baht(m.earnings), strong: true) }.reading() }
+            Segmented([(.made, "ที่ฉันสร้าง"), (.bought, "ปลดล็อกไว้"), (.saved, "บันทึกไว้")], value: $side).reading()
             switch side {
-            case .made: if m.made.isEmpty { none("ยังไม่ได้สร้างเทมเพลต", "เล่าไอเดีย แล้วให้ AI ช่วยวางให้", "สร้างเทมเพลตใหม่") { Router.shared.go(.templateNew) } } else { Card(padding: 0) { Rows(m.made) { own($0) }.padding(.horizontal, Metrics.cardPadding).padding(.vertical, 4) } }
+            case .made: if m.made.isEmpty { none("ยังไม่ได้สร้างเทมเพลต", "เล่าไอเดีย แล้วให้ AI ช่วยวางให้", "สร้างเทมเพลตใหม่") { Router.shared.go(.templateNew) } } else { Card(padding: 0) { Rows(m.made) { own($0) }.padding(.horizontal, Metrics.cardPadding).padding(.vertical, 4) }.reading() }
             case .bought: tiles(m.bought, owned: true, "ยังไม่มีเทมเพลตที่ปลดล็อก")
             case .saved: tiles(m.saved, owned: false, "ยังไม่มีเทมเพลตที่บันทึกไว้")
             }

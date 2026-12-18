@@ -18,7 +18,7 @@ struct ServiceTile: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Text(service.title).font(.app(.body)).foregroundStyle(.ink).lineLimit(2)
+                Text(service.title).font(.app(.body)).foregroundStyle(.ink).lineLimit(2).frame(maxHeight: .infinity, alignment: .top)
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .firstTextBaseline) { Rating(service.rating, service.reviewCount); answers; Spacer(minLength: 8); price }
                     HStack(alignment: .firstTextBaseline) { VStack(alignment: .leading, spacing: 2) { Rating(service.rating, service.reviewCount); answers }; Spacer(minLength: 8); price }

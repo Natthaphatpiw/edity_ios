@@ -9,9 +9,9 @@ struct EmployerFindScreen: View {
     var body: some View {
         EmployerGate {
             // on the side of the AI there is nothing to read again
-            Screen("หาครีเอเตอร์", refresh: { if way == .list { await page.load() } }) {
-                Segmented([(Way.brief, "ให้ AI ช่วยหา"), (.list, "เลือกดูเอง")], value: $way)
-                if way == .brief { BriefSide() } else { CreatorBrowse(page: page) }
+            Screen("หาครีเอเตอร์", wide: true, refresh: { if way == .list { await page.load() } }) {
+                Segmented([(Way.brief, "ให้ AI ช่วยหา"), (.list, "เลือกดูเอง")], value: $way).reading()
+                if way == .brief { BriefSide().reading() } else { CreatorBrowse(page: page) }
             } trailing: { RoundButton("star", "ครีเอเตอร์ที่เก็บไว้") { Router.shared.go(.employerSaved) } }
         }
     }
@@ -61,6 +61,7 @@ private struct CreatorBrowse: View {
             }
             .buttonStyle(Press()).accessibilityLabel("ตัวกรอง").accessibilityValue(filter.active.isEmpty ? "" : "ใช้อยู่ \(filter.active.count) ข้อ")
         }
+        .reading()
         if !filter.active.isEmpty {
             ChipRow {
                 ForEach(filter.active) { a in

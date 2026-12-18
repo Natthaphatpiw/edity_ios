@@ -15,23 +15,24 @@ struct ServicesScreen: View {
     private var fee: Double { Session.shared.isPro ? fees.now.creatorProPct : fees.now.creatorPct }
 
     var body: some View {
-        Screen("บริการที่ขาย", refresh: { await read() }) {
+        Screen("บริการที่ขาย", wide: true, refresh: { await read() }) {
             if overview.value != nil, !open {
                 Card(spacing: 6) {
                     Text("โปรไฟล์ของคุณยังเป็นฉบับร่าง บริการจะขึ้นให้นายจ้างเห็นเมื่อเปิดโปรไฟล์แล้ว").font(.app(.body)).foregroundStyle(.warn)
                     TextLink("ไปเปิดโปรไฟล์") { Router.shared.go(.hubProfile) }
                 }
+                .reading()
             }
             Load(services) { _ in
                 if items.isEmpty {
                     Card { EmptyNote(.store, "ยังไม่มีบริการ", "บริการคือสิ่งที่คุณรับทำเป็นประจำ เช่น รีวิวสินค้า 1 คลิป ตั้งราคาและวันส่งไว้ครั้งเดียว ไม่ต้องตอบคำถามเรื่องราคาซ้ำทุกครั้ง", button: "ลงบริการแรก") { Router.shared.go(.serviceEdit(nil)) } }
                 } else {
-                    ForEach(items) { s in OwnServiceCard(service: s, open: open, turn: { try await turn(s, on: $0) }, delete: { leaving = s }) }
+                    CardGrid { ForEach(items) { s in OwnServiceCard(service: s, open: open, turn: { try await turn(s, on: $0) }, delete: { leaving = s }) } }
                     if items.count >= Self.most { Text("ลงบริการได้สูงสุด \(Self.most) รายการ ลบหรือรวมรายการที่ไม่ใช้ก่อนเพิ่มใหม่").font(.app(.small)).foregroundStyle(.ink2).padding(.horizontal, 4) }
                 }
                 Text("นายจ้างสั่งได้เลยแล้วจ่ายผ่าน Safe Pay Edity หักค่าบริการ \(pct(fee)) จากยอดที่คุณตั้งเมื่องานจบ").font(.app(.small)).foregroundStyle(.ink2).padding(.horizontal, 4)
-            } skeleton: { ForEach(0..<3, id: \.self) { _ in Card { Bone(height: 84); Bone(width: 180) } } }
-            if open, items.contains(where: { $0.status == "published" && !$0.removed }) { boost }
+            } skeleton: { CardGrid { ForEach(0..<3, id: \.self) { _ in Card { Bone(height: 84); Bone(width: 180) } } } }
+            if open, items.contains(where: { $0.status == "published" && !$0.removed }) { boost.reading() }
         } bottom: {
             if !items.isEmpty, items.count < Self.most { Button("ลงบริการใหม่") { Router.shared.go(.serviceEdit(nil)) }.buttonStyle(.inkLarge) }
         }
@@ -98,7 +99,7 @@ private struct OwnServiceCard: View {
                 }
                 .contentShape(.rect)
             }
-            .buttonStyle(RowPress())
+            .buttonStyle(RowPress()).frame(maxHeight: .infinity, alignment: .top)
             if service.removed { RemovedNote(.service) }
             HStack(spacing: 8) {
                 Flow(spacing: 8) {
@@ -121,7 +122,7 @@ private struct OwnServiceCard: View {
                 SavingSwitch("เปิดขาย", sub: live ? nil : open ? "นายจ้างยังไม่เห็นบริการนี้" : "เปิดโปรไฟล์ก่อน แล้วค่อยเปิดขาย", on: live, save: turn).disabled(!switches).padding(.vertical, -6)
             }
         }
-        .swipes(switches ? [SwipeAction(live ? "พัก" : "เปิด", live ? "pause.fill" : "play.fill", live ? .plain : .good) { change(to: !live) }] : [])
+        .swipes(switches && !Router.shared.wide ? [SwipeAction(live ? "พัก" : "เปิด", live ? "pause.fill" : "play.fill", live ? .plain : .good) { change(to: !live) }] : [])
     }
     /// a draft may open only once the profile is open
     private var switches: Bool { !service.removed && (live || open) }

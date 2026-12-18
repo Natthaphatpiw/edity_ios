@@ -12,15 +12,16 @@ struct VideosScreen: View {
     @State private var leaving: CreatorVideo?
     /// the clip a client is to check
     @State private var checking: CreatorVideo?
+    @State private var router = Router.shared
 
     init(orderId: String? = nil, links: Bool = false) { _order = State(initialValue: orderId); _side = State(initialValue: links ? .links : .clips) }
 
     var body: some View {
-        Screen("คลังวิดีโอ", refresh: { await store.reload() }) {
-            if let order { forOrder(order) }
-            Load(store.plan) { StorageCard(plan: $0) } skeleton: { Card { Bone(width: 120, height: 24); Bone(height: 10) } }
-            Segmented([(.clips, title("คลิป", store.clips.total)), (.links, title("ลิงก์ตรวจงาน", store.links.total))], value: $side)
-            if side == .clips { clips } else { ReviewLinkList(store: store) }
+        Screen("คลังวิดีโอ", wide: true, refresh: { await store.reload() }) {
+            if let order { forOrder(order).reading() }
+            Load(store.plan) { StorageCard(plan: $0).reading() } skeleton: { Card { Bone(width: 120, height: 24); Bone(height: 10) }.reading() }
+            Segmented([(.clips, title("คลิป", store.clips.total)), (.links, title("ลิงก์ตรวจงาน", store.links.total))], value: $side).reading()
+            if side == .clips { clips } else { ReviewLinkList(store: store).reading() }
         } bottom: {
             if store.upload.busy || store.upload.error != nil { ClipJobNote(job: store.upload) }
             if !store.upload.busy { Button("อัปโหลดคลิป") { asking = true }.buttonStyle(.inkLarge) }
@@ -63,7 +64,8 @@ struct VideosScreen: View {
                         ClipTile(video: v, dots: true) { Router.shared.go(order.map { .videoFor(v.id, order: $0) } ?? .video(v.id)) }
                             .overlay(alignment: .bottomTrailing) { Menu { commands(v) } label: { MoreDots() }.accessibilityLabel("ตัวเลือกของ \(v.title)") }
                             .contextMenu { commands(v) }
-                            .swipes([SwipeAction("ลิงก์ตรวจงาน", "link") { checking = v }, SwipeAction("ลบ", "trash", .danger) { leaving = v }], tall: true)
+                            // between other tiles there is no room to pull one aside: the menu has the same commands
+                            .swipes(router.wide ? [] : [SwipeAction("ลิงก์ตรวจงาน", "link") { checking = v }, SwipeAction("ลบ", "trash", .danger) { leaving = v }], tall: true)
                     }
                 }
                 .padding(.top, 2)

@@ -37,6 +37,8 @@ struct Screen<Content: View, Trailing: View, Bottom: View>: View {
     var tall = false
     /// shown as a sheet's first screen: a close button at the right instead of back
     var closes = false
+    /// a list of cards that stands in columns in a wide window, see WidePage.swift
+    var wide = false
     var spacing: CGFloat = Metrics.gap
     var refresh: (() async -> Void)?
     @ViewBuilder var content: Content
@@ -49,21 +51,26 @@ struct Screen<Content: View, Trailing: View, Bottom: View>: View {
     @State private var buttons: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var type
 
-    init(_ title: String, sub: String? = nil, tall: Bool = false, closes: Bool = false, spacing: CGFloat = Metrics.gap, refresh: (() async -> Void)? = nil,
+    init(_ title: String, sub: String? = nil, tall: Bool = false, closes: Bool = false, wide: Bool = false, spacing: CGFloat = Metrics.gap, refresh: (() async -> Void)? = nil,
          @ViewBuilder content: () -> Content, @ViewBuilder trailing: () -> Trailing = { EmptyView() }, @ViewBuilder bottom: () -> Bottom = { EmptyView() }) {
-        self.title = title; self.sub = sub; self.tall = tall; self.closes = closes; self.spacing = spacing; self.refresh = refresh
+        self.title = title; self.sub = sub; self.tall = tall; self.closes = closes; self.wide = wide; self.spacing = spacing; self.refresh = refresh
         self.content = content(); self.trailing = trailing(); self.bottom = bottom()
     }
+
+    /// the page has the whole window to itself
+    private var open: Bool { wide && Router.shared.wide }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: spacing) { content }
-                .frame(maxWidth: Metrics.column, alignment: .leading)
+                .environment(\.widePage, open)
+                .frame(maxWidth: open ? Metrics.page : Metrics.column, alignment: .leading)
                 .padding(.horizontal, Metrics.gutter).padding(.top, 8).padding(.bottom, 32)
                 .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
         .modifier(Pull(refresh: refresh))
+        .modifier(KeepsPlace())
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 6 } action: { _, now in scrolled = now }
         .safeAreaInset(edge: .top, spacing: 0) { bar }
         .safeAreaInset(edge: .bottom, spacing: 0) { if Bottom.self != EmptyView.self { BottomBar { bottom } } }
@@ -87,7 +94,7 @@ struct Screen<Content: View, Trailing: View, Bottom: View>: View {
                 HStack { trailing; if closes { RoundButton("xmark", "ปิด") { leave() } } }.onGeometryChange(for: CGFloat.self) { $0.size.width } action: { buttons = $0 }
             }
         }
-        .frame(maxWidth: Metrics.column)
+        .frame(maxWidth: open ? Metrics.page : Metrics.column)
         .padding(.horizontal, Metrics.gutter).padding(.vertical, 6)
         .frame(maxWidth: .infinity)
         // what stands still grows up to here, as the bars of iOS do; the rest of the screen is for the content
@@ -99,25 +106,31 @@ struct Screen<Content: View, Trailing: View, Bottom: View>: View {
 /// The root of a tab: its name large at the left, buttons at the right, room for the tabs.
 struct TabScreen<Content: View, Trailing: View>: View {
     let title: String
+    /// a list of cards that stands in columns in a wide window, see WidePage.swift
+    var wide = false
     var spacing: CGFloat = Metrics.gap
     var refresh: (() async -> Void)?
     @ViewBuilder var content: Content
     @ViewBuilder var trailing: Trailing
     @State private var scrolled = false
 
-    init(_ title: String, spacing: CGFloat = Metrics.gap, refresh: (() async -> Void)? = nil, @ViewBuilder content: () -> Content, @ViewBuilder trailing: () -> Trailing = { EmptyView() }) {
-        self.title = title; self.spacing = spacing; self.refresh = refresh; self.content = content(); self.trailing = trailing()
+    init(_ title: String, wide: Bool = false, spacing: CGFloat = Metrics.gap, refresh: (() async -> Void)? = nil, @ViewBuilder content: () -> Content, @ViewBuilder trailing: () -> Trailing = { EmptyView() }) {
+        self.title = title; self.wide = wide; self.spacing = spacing; self.refresh = refresh; self.content = content(); self.trailing = trailing()
     }
+
+    private var open: Bool { wide && Router.shared.wide }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: spacing) { content }
-                .frame(maxWidth: Metrics.column, alignment: .leading)
+                .environment(\.widePage, open)
+                .frame(maxWidth: open ? Metrics.page : Metrics.column, alignment: .leading)
                 .padding(.horizontal, Metrics.gutter).padding(.top, 6).padding(.bottom, 24)
                 .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
         .modifier(Pull(refresh: refresh))
+        .modifier(KeepsPlace())
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 6 } action: { _, now in scrolled = now }
         .safeAreaInset(edge: .top, spacing: 0) {
             HStack(spacing: 8) {
@@ -125,7 +138,7 @@ struct TabScreen<Content: View, Trailing: View>: View {
                 Spacer(minLength: 8)
                 trailing
             }
-            .frame(minHeight: 48).frame(maxWidth: Metrics.column)
+            .frame(minHeight: 48).frame(maxWidth: open ? Metrics.page : Metrics.column)
             .padding(.horizontal, Metrics.gutter + 2).padding(.vertical, 6).frame(maxWidth: .infinity)
             .background { TopFade(on: scrolled) }
         }

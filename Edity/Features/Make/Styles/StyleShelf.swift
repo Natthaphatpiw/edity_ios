@@ -51,13 +51,13 @@ struct StylePacksPart: View {
     }
 
     @ViewBuilder private var content: some View {
-        Text("เก็บสไตล์ของครีเอเตอร์คนอื่นไว้ในบัญชี แล้วให้ Edity ตัดคลิปของคุณตามสไตล์นั้น").font(.app(.small)).foregroundStyle(.ink2).padding(.horizontal, 4)
-        if session.signedIn { Card(padding: 0) { Row(.sliders, "สไตล์ของฉัน", sub: "สไตล์ที่ Edity อ่านจากคลิปและที่เก็บมา") { Router.shared.go(.myStyles) }.padding(.horizontal, Metrics.cardPadding).padding(.vertical, 4) } }
+        Text("เก็บสไตล์ของครีเอเตอร์คนอื่นไว้ในบัญชี แล้วให้ Edity ตัดคลิปของคุณตามสไตล์นั้น").font(.app(.small)).foregroundStyle(.ink2).padding(.horizontal, 4).reading()
+        if session.signedIn { Card(padding: 0) { Row(.sliders, "สไตล์ของฉัน", sub: "สไตล์ที่ Edity อ่านจากคลิปและที่เก็บมา") { Router.shared.go(.myStyles) }.padding(.horizontal, Metrics.cardPadding).padding(.vertical, 4) }.reading() }
         Load(shelf.list) { page in
             if page.items.isEmpty { EmptyNote(.filter, "ยังไม่มีสไตล์ให้เลือก", "สไตล์ที่ครีเอเตอร์คนอื่นแบ่งปันจะขึ้นที่นี่ ระหว่างนี้ให้ Edity เรียนสไตล์จากคลิปของคุณเองได้ในสตูดิโอ", button: "ตัดตามต้นแบบ") { Router.shared.openStudio(StudioStart(mode: .reference)) } }
             else { HowMany(shelf.list.total, "สไตล์"); columns { ForEach(page.items) { p in PackTile(pack: p) { shown = p } } }; MoreRows(shelf.list, taps: true) }
         } skeleton: { columns { ForEach(0..<4, id: \.self) { _ in Bone().aspectRatio(9 / 16, contentMode: .fit).clipShape(.rect(cornerRadius: 18, style: .continuous)) } } }
-        if session.signedIn { mine }
+        if session.signedIn { mine.reading() }
     }
     private func columns(@ViewBuilder _ content: () -> some View) -> some View { TileGrid(content: content) }
 

@@ -11,13 +11,13 @@ struct WorkScreen: View {
     private var query: Binding<String> { router.workSide == .take ? $jobs.q : $hire.q }
 
     var body: some View {
-        TabScreen("งาน", refresh: { if router.workSide == .take { await jobs.reload() } else { await hire.look() } }) {
-            Segmented([(WorkSide.take, "รับงาน"), (.hire, "จ้างงาน")], value: $router.workSide)
+        TabScreen("งาน", wide: true, refresh: { if router.workSide == .take { await jobs.reload() } else { await hire.look() } }) {
+            Segmented([(WorkSide.take, "รับงาน"), (.hire, "จ้างงาน")], value: $router.workSide).reading()
             if searching || !query.wrappedValue.isEmpty {
                 SearchField(text: query, prompt: router.workSide == .take ? "ค้นหา เช่น เซรั่ม, ร้านอาหาร" : "ค้นหา เช่น สกินแคร์, รีวิวอาหาร").focused($typing)
-                    .transition(.slides(from: .top))
+                    .reading().transition(.slides(from: .top))
             }
-            if router.workSide == .take { JobsPane(board: jobs) } else { HirePane(board: hire) }
+            if router.workSide == .take { JobsPane(board: jobs).reading() } else { HirePane(board: hire) }
         } trailing: {
             RoundButton(searching ? "xmark" : "magnifyingglass", searching ? "ปิดการค้นหา" : "ค้นหา") {
                 withAnimation(.move) { searching.toggle() }

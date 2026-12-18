@@ -55,7 +55,7 @@ struct JobsPane: View {
                     EmptyNote(.megaphone, "ยังไม่มีประกาศที่ตรงเงื่อนไข", "ลองเลือกทุกหมวดหรือทุกช่องทาง ประกาศใหม่จะขึ้นที่หน้านี้", button: board.filtered ? "ล้างตัวกรอง" : nil) { board.clear() }
                 } else {
                     HowMany(board.list.total, "ประกาศ")
-                    LazyVStack(spacing: Metrics.gap) { ForEach(page.items) { j in JobCard(job: j, applied: board.has(j)) { await board.look() } onSent: { await board.sent(j) } } }
+                    LazyVStack(spacing: Metrics.gap) { ForEach(page.items) { j in JobCard(job: j, applied: board.has(j)) { await board.look() } onSent: { await board.sent(j) } } }.scrollTargetLayout()
                     MoreRows(board.list)
                 }
             } skeleton: { PostBones() }
@@ -135,7 +135,7 @@ struct MenuChip: View {
 struct CardBones: View {
     var count = 3
     var height: CGFloat = 190
-    var body: some View { VStack(spacing: Metrics.gap) { ForEach(0..<count, id: \.self) { _ in Bone(height: height, radius: Metrics.cardRadius) } } }
+    var body: some View { CardGrid { ForEach(0..<count, id: \.self) { _ in Bone(height: height, radius: Metrics.cardRadius) } } }
 }
 
 private struct MyOffersPanel: View {

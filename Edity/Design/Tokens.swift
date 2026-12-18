@@ -108,6 +108,8 @@ enum Metrics {
     static let twoColumns: CGFloat = 840
     /// together no wider than this
     static let pair: CGFloat = 1040
+    /// the widest a page of cards gets in a wide window
+    static let page: CGFloat = 1120
     /// room the floating tab bar takes at the bottom of a root screen
     static let tabBar: CGFloat = 84
     /// room the tabs take at the left of a root screen in a wide window
