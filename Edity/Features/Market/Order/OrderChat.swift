@@ -21,12 +21,6 @@ struct OrderChat: View {
     }
     private var me: OrderParty { d.party == .creator || (desk.asCreator && d.actingAsDemoCreator) ? .creator : .buyer }
 
-    @State private var place = ScrollPosition(edge: .bottom)
-    @State private var view = Spot()
-    /// the place of the scroll while older messages are put above it
-    @State private var held: Spot?
-    private struct Spot: Equatable { var y: CGFloat = 0, height: CGFloat = 0 }
-
     var body: some View {
         ScrollViewReader { page in
             ScrollView {
@@ -45,18 +39,42 @@ struct OrderChat: View {
                     Color.clear.frame(height: 1).id("end")
                 }
                 .frame(maxWidth: Metrics.column).padding(.horizontal, Metrics.gutter).padding(.top, 8).padding(.bottom, 12).frame(maxWidth: .infinity)
+                .background(alignment: .top) { HeldPlace(grewAbove: { desk.tookEarlier() }).frame(width: 1, height: 1).accessibilityHidden(true) }
             }
             .defaultScrollAnchor(.bottom).defaultScrollAnchor(.top, for: .alignment)
-            .scrollPosition($place)
-            .onScrollGeometryChange(for: Spot.self) { Spot(y: $0.contentOffset.y, height: $0.contentSize.height) } action: { _, now in
-                // the messages that were in view stay where they are when older ones come above them
-                if let h = held, now.height > h.height { held = nil; place.scrollTo(y: h.y + now.height - h.height) }
-                view = now
-            }
-            .onChange(of: d.order.messages.first?.id) { held = view }
             .scrollDismissesKeyboard(.interactively)
             .refreshable { await desk.look() }
             .onChange(of: desk.said) { _, _ in withAnimation(.move) { page.scrollTo("end", anchor: .bottom) } }
+        }
+    }
+}
+
+/// Keeps what is in view where it is while older messages are put above it, also under a moving finger. SwiftUI lets go
+/// of its anchor once somebody has scrolled, and a correction through `ScrollPosition` comes a frame late and fights the
+/// finger. So the scroll view itself moves on by what its content grew, in the moment it grows.
+private struct HeldPlace: UIViewRepresentable {
+    /// true once for every page that was put above
+    let grewAbove: @MainActor () -> Bool
+
+    func makeUIView(context: Context) -> Watcher { Watcher() }
+    func updateUIView(_ view: Watcher, context: Context) { view.grewAbove = grewAbove }
+
+    final class Watcher: UIView {
+        var grewAbove: @MainActor () -> Bool = { false }
+        private var watch: NSKeyValueObservation?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            watch = nil
+            var up = superview
+            while let v = up, !(v is UIScrollView) { up = v.superview }
+            guard window != nil, let scroll = up as? UIScrollView else { return }
+            watch = scroll.observe(\.contentSize, options: [.old, .new]) { [weak self] scroll, change in
+                MainActor.assumeIsolated {
+                    guard let self, let old = change.oldValue?.height, let new = change.newValue?.height, new > old, self.grewAbove() else { return }
+                    scroll.contentOffset.y += new - old
+                }
+            }
         }
     }
 }
@@ -81,7 +99,11 @@ private struct EarlierRow: View {
         .padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 60)
         .overlay(alignment: .top) { Color.clear.frame(height: 500).onScrollVisibilityChange(threshold: 0.001) { near = $0 }.allowsHitTesting(false).accessibilityHidden(true) }
         .task { try? await Task.sleep(for: .milliseconds(700)); settled = true }
-        .task(id: Turn(near: near && settled, first: desk.d?.order.messages.first?.id)) { if near, settled, desk.earlier == .rest { read() } }
+        .task(id: Turn(near: near && settled, first: desk.d?.order.messages.first?.id)) {
+            // a page that has just come pushes this out of view, which takes a moment to be noticed
+            try? await Task.sleep(for: .milliseconds(120))
+            if !Task.isCancelled, near, settled, desk.earlier == .rest { read() }
+        }
     }
 
     private func read() { Task { await desk.lookEarlier() } }

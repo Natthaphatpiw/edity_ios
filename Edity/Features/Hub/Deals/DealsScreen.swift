@@ -29,7 +29,7 @@ struct DealsScreen: View {
                     } else { ForEach(page.items) { i in InviteCard(i: i, yes: { ask = .yes(i) }, no: { ask = .no(i) }) }; MoreRows(invites, taps: true) }
                 } skeleton: { Card { RowSkeleton(rows: 2) } }
             }
-            part("งานที่กำลังทำ", active.total) { Card { Load(active, rows: 3) { work($0.items) }; Load(done) { over($0.items) } skeleton: { EmptyView() } } }
+            part("งานที่กำลังทำ", active.total) { Card { Load(active, rows: 3) { work($0.items) }; Load(done) { over($0.items) } skeleton: { Color.clear.frame(height: 1) } } }
             part("ลิงก์งานของลูกค้าที่คุณหามาเอง", links.total) {
                 Card {
                     Text("ลูกค้าจ่ายเข้า Safe Pay ก่อนคุณเริ่มงาน หักค่าบริการ \(pct(fees.now.byocPct)) ลูกค้าไม่เสียค่าบริการเพิ่ม ถ้าเคยจ้างกันบน Edity มาก่อน คิดค่าบริการตามปกติ").font(.app(.small)).foregroundStyle(.ink2)

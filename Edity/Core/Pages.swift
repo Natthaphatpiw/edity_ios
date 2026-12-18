@@ -144,7 +144,11 @@ struct MoreRows<P: ListPage>: View {
             .padding(across ? .horizontal : .vertical, 8).frame(minWidth: 76, maxWidth: across ? nil : .infinity, minHeight: 60)
             // reaches up over the last rows, so the next page is asked for before they are read to the end
             .overlay(alignment: across ? .trailing : .bottom) { if !taps { Color.clear.frame(width: across ? 400 : nil, height: across ? nil : 700).onScrollVisibilityChange(threshold: 0.001) { near = $0 }.allowsHitTesting(false).accessibilityHidden(true) } }
-            .task(id: Turn(near: near, cursor: cursor, rests: pages.tail == .rest && !pages.stale)) { if near, pages.tail == .rest { read() } }
+            .task(id: Turn(near: near, cursor: cursor, rests: pages.tail == .rest && !pages.stale)) {
+                // a page that has just come pushes this out of view, which takes a moment to be noticed
+                try? await Task.sleep(for: .milliseconds(80))
+                if !Task.isCancelled, near, pages.tail == .rest { read() }
+            }
         }
     }
 

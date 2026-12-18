@@ -27,6 +27,7 @@ final class OrderDesk {
     /// reading the messages before the oldest one on screen
     private(set) var earlier = Pages<Paged<OrderMessage>>.Tail.rest
     @ObservationIgnored private var log = ChatLog()
+    @ObservationIgnored private var putAbove = false
     @ObservationIgnored private var turn = 0
     @ObservationIgnored private var after: (@MainActor () -> Void)?
 
@@ -54,6 +55,9 @@ final class OrderDesk {
         return r
     }
 
+    /// whether the conversation has just grown at its beginning; true once for every page
+    func tookEarlier() -> Bool { defer { putAbove = false }; return putAbove }
+
     /// the page of messages before the ones on screen
     func lookEarlier() async {
         guard let cursor = log.older, earlier != .busy else { return }
@@ -64,6 +68,7 @@ final class OrderDesk {
             guard log.older == cursor, var r = room.value else { return }
             log.earlier(p)
             r.order.messages = log.messages
+            putAbove = true
             room.set(r)
         } catch { earlier = error.thai.map { .failed($0) } ?? .rest }
     }
