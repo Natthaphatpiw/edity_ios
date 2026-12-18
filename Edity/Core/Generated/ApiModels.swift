@@ -2394,6 +2394,8 @@ struct CloudProject: Codable, Hashable, Sendable, Identifiable {
     var version: Double = 0
     /// the device that saved it last, e.g. "iPhone"
     var device: String = ""
+    /// the save that made this version: a device that never heard back finds its own save here, and it is no conflict
+    var saveId: String = ""
     var keepFiles: Bool = false
     /// the user's own files it uses, and how many of them are kept here
     var files: Double = 0
@@ -2401,7 +2403,7 @@ struct CloudProject: Codable, Hashable, Sendable, Identifiable {
     var createdAt: String = ""
     var updatedAt: String = ""
 
-    enum CodingKeys: String, CodingKey { case id, name, aspectRatio, duration, thumb, version, device, keepFiles, files, filesKept, createdAt, updatedAt }
+    enum CodingKeys: String, CodingKey { case id, name, aspectRatio, duration, thumb, version, device, saveId, keepFiles, files, filesKept, createdAt, updatedAt }
 }
 
 extension CloudProject {
@@ -2414,6 +2416,7 @@ extension CloudProject {
         thumb = c.loose(.thumb)
         version = c.loose(.version) ?? 0
         device = c.loose(.device) ?? ""
+        saveId = c.loose(.saveId) ?? ""
         keepFiles = c.loose(.keepFiles) ?? false
         files = c.loose(.files) ?? 0
         filesKept = c.loose(.filesKept) ?? 0
@@ -2424,8 +2427,8 @@ extension CloudProject {
 
 struct CloudProjectDetail: Codable, Hashable, Sendable {
     var project: CloudProject = CloudProject()
-    /// as it was saved: uploads have no `url`, no thumbnail and no AI upload in it
-    var data: Project = Project()
+    /// as it was saved: uploads have no `url`, no thumbnail and no AI upload in it. Left out when `have` is the version it is at
+    var data: Project?
     var files: [ProjectFile] = []
 
     enum CodingKeys: String, CodingKey { case project, data, files }
@@ -2435,7 +2438,7 @@ extension CloudProjectDetail {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         project = c.loose(.project) ?? CloudProject()
-        data = c.loose(.data) ?? Project()
+        data = c.loose(.data)
         files = c.loose(.files) ?? []
     }
 }
