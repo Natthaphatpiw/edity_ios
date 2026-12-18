@@ -561,7 +561,18 @@ struct ProjectSyncTests {
             // it is open, and nobody touched it: the new one is on screen too
             let m = EditorModel(try #require(shelf.open("prj_one")))
             shelf.sync.enter(m)
-            #expect(shelf.keep(longer(project(), 7), from: shelf.open("prj_one")?.mark).id == "prj_one" && m.length == 7 && !m.canUndo)
+            #expect(shelf.keep(longer(project(), 7), from: shelf.open("prj_one")?.mark).id == "prj_one" && m.length == 7)
+            // and one step back is what was there before
+            m.undo()
+            #expect(m.length == 6)
+            m.redo()
+            m.saveNow()
+            // a finger is on it: it is not pulled away from under it
+            m.beginGesture()
+            let beside = shelf.keep(longer(project(), 9), from: shelf.open("prj_one")?.mark)
+            #expect(beside.id != "prj_one" && m.length == 7)
+            m.endGesture()
+            shelf.delete(beside.id)
             // changed on screen while the AI was at work, and not written down yet
             let then = shelf.open("prj_one")?.mark
             m.commit { self.longer($0, 8) }

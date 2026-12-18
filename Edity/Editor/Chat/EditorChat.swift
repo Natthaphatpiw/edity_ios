@@ -20,6 +20,8 @@ final class EditorChat {
         var held: HeldState?
         /// it was begun before the room was closed
         var resumed = false
+        /// the project the cut became, when the open one could not take it
+        var beside: String?
     }
     struct Message: Identifiable {
         let id: Int
@@ -43,6 +45,8 @@ final class EditorChat {
     @ObservationIgnored private var waiting: CheckedContinuation<CutQuestions.Reply, Error>?
     @ObservationIgnored private var steps: [CutStep] = []
     @ObservationIgnored private var next = 0
+    /// the project the request is about, as `EditorModel.opened` counts them
+    @ObservationIgnored private var room = 0
     /// the request being done as it is written down, and its steps on the server
     @ObservationIgnored private var asked: HeldCut?
     @ObservationIgnored private var run: AIRun?
@@ -81,7 +85,7 @@ final class EditorChat {
     private func perform(_ h: HeldCut, resumed: Bool = false) {
         show(h, Answer(resumed: resumed))
         let mine = next - 1, run = AIRun(h.run)
-        (asked, self.run, busy, shown, steps) = (h, run, true, 0, [CutStep(name: .revise)])
+        (asked, self.run, busy, shown, steps, room) = (h, run, true, 0, [CutStep(name: .revise)], model.opened)
         tick()
         task = Task {
             let hold = UIApplication.shared.beginBackgroundTask(withName: "chat")
@@ -144,10 +148,14 @@ final class EditorChat {
     private func drop(_ r: AIRun) { if r === run { keeping = false; shelf.drop(r.kept.projectId) } }
 
     /// The project opened: a request that was under way on it goes on, one that stopped is shown with a way to go on.
-    func goOn() {
-        guard !busy, Session.shared.signedIn, !messages.contains(where: { $0.answer?.held != nil }), let h = shelf.open(model.project.id) else { return }
-        let state = lost(h) ? .lost : h.state
-        if state != .lost, let k = h.work, !model.project.holds(k.footage) { return goOnBeside(k.project) }
+    func goOn() { goOn(Session.shared.signedIn) }
+    func goOn(_ signedIn: Bool) {
+        guard !busy, signedIn, !messages.contains(where: { $0.answer?.held != nil }), let h = shelf.open(model.project.id) else { return }
+        var state = lost(h) ? .lost : h.state
+        if state != .lost, let k = h.work, !model.project.holds(k.footage) {
+            if k.project.holds(k.footage) { return goOnBeside(k.project) }
+            state = .lost
+        }
         model.panel = .chat
         if state == .going || state == .ready { return perform(h, resumed: true) }
         let why = if case .failed(let w) = state { w } else { state.title }
@@ -240,10 +248,19 @@ final class EditorChat {
         let r = try await AIStage.run("revise", ["request": .string(h.prompt), "timeline": timeline ?? .null, "tier": .string(h.tier.rawValue)], in: run)["result"]
         guard r?["action"]?.string != "replan", let patches = r?["patches"]?.list, !patches.isEmpty else { return false }
         steps = [CutStep(name: .revise, state: .done), CutStep(name: .apply, state: .running)]
-        let a = try await EditStep.run("apply", ["project": EditStep.slim(model.project), "patches": .list(patches)])
-        try Task.checkCancellation()
+        var a = JSONValue.null, sent = model.project, tries = 0
+        // what was changed by hand while the AI was at work is built upon, not lost
+        repeat {
+            guard tries < 5 else { throw APIError(status: 409, message: "คลิปถูกแก้อยู่ตลอด น้อง Edity จึงยังไม่ลงมือ พักมือสักครู่แล้วลองอีกครั้ง") }
+            tries += 1
+            try await atRest()
+            sent = model.project
+            a = try await EditStep.run("apply", ["project": EditStep.slim(sent), "patches": .list(patches)])
+            try await atRest()
+        } while model.project.timeline != sent.timeline
         let applied = a["applied"]?.number ?? 0
-        if applied > 0, let p = a["project"]?.decoded(Project.self) { take(p) }
+        // what the hand has open stays open
+        if applied > 0, let p = a["project"]?.decoded(Project.self) { take(p, select: model.selection.filter { p.clip($0) != nil }) }
         answer(mine) {
             $0.reply = withoutPictographs(plainWords(r?["reply"]?.string ?? ""))
             $0.warnings = (a["warnings"]?.list ?? []).compactMap(\.string)
@@ -260,11 +277,15 @@ final class EditorChat {
         work.use(model.project)
         keep(run)
         steps = work.steps
-        work.say = { [weak self, weak work] s in
+        work.say = { [weak self] s in
             guard let self else { return }
             if let i = steps.firstIndex(where: { $0.name == s.name }) { steps[i] = s } else { steps.append(s) }
-            // what was changed by hand while the AI was thinking is built upon, not lost
-            if s.name == .apply, s.state == .running, let work { work.use(Self.merge(model.project, notes: work.project)) }
+        }
+        // what was changed by hand while the AI was thinking is built upon, not lost; without the footage there is nothing to build upon
+        work.latest = { [weak self, weak work] in
+            guard let self, let work else { throw CancellationError() }
+            try await atRest()
+            return model.project.holds(work.kept.footage) ? Self.merge(model.project, notes: work.project) : nil
         }
         work.ask = { [weak self] q in
             guard let me = self else { throw CancellationError() }
@@ -283,7 +304,8 @@ final class EditorChat {
                 while UIApplication.shared.applicationState != .active { try await Task.sleep(for: .milliseconds(500)) }
             }
         }
-        try Task.checkCancellation()
+        try here()
+        guard let base = work.base, Self.merge(model.project, notes: base).timeline == base.timeline else { return beside(work, mine) }
         take(work.project)
         model.seek(0)
         answer(mine) {
@@ -305,8 +327,33 @@ final class EditorChat {
         work?.next(prompt)
     }
 
-    private func take(_ p: Project) {
-        model.commit(select: []) { now in
+    /// the request is about the project it was asked on: another one that was opened meanwhile is not touched
+    private func here() throws {
+        try Task.checkCancellation()
+        if model.opened != room { run?.leaving = true; throw CancellationError() }
+    }
+    private func atRest() async throws {
+        try here()
+        try await model.still()
+        try here()
+    }
+
+    /// Footage of the cut was taken out of the open project, or it never stood still: that one stays as it is, and the cut is a project of its own.
+    private func beside(_ work: CutWork, _ mine: Int) {
+        let p = work.project.aside
+        Projects.shared.save(p)
+        answer(mine) {
+            $0.reply = "ระหว่างที่ตัด โปรเจกต์นี้ถูกแก้จนใส่คลิปใหม่ลงไปไม่ได้ ของที่คุณทำไว้อยู่ครบ ส่วนคลิปที่ตัดเสร็จเก็บเป็นอีกโปรเจกต์ชื่อ “\(p.name)”"
+            $0.beside = p.id
+        }
+    }
+    func open(beside id: String) {
+        guard !busy, let p = Projects.shared.open(id) else { return model.say("ไม่พบโปรเจกต์นี้แล้ว", .bad) }
+        model.open(p)
+    }
+
+    private func take(_ p: Project, select: [String] = []) {
+        model.commit(select: select) { now in
             var p = p
             (p.id, p.name) = (now.id, now.name)
             return p

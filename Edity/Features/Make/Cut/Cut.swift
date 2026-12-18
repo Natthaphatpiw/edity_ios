@@ -229,8 +229,9 @@ final class Cut {
 
     /// The cut joins the projects of this phone. The stored one it was made from may have been changed since: then that one stays, and the cut is a project of its own.
     private func store(_ work: CutWork, cover: Data?) {
-        let shelf = Projects.shared, p = shelf.keep(work.project, from: from, cover: cover)
+        let shelf = Projects.shared, shown = shelf.sync.screen, before = shown?.project.timeline, p = shelf.keep(work.project, from: from, cover: cover)
         if p.id != work.project.id { Toast.show("โปรเจกต์นี้ถูกแก้ไว้ระหว่างที่ AI ทำงาน คลิปใหม่จึงเก็บเป็นอีกโปรเจกต์", .plain) }
+        else if let shown, shown.project.timeline != before { Toast.show("น้อง Edity แก้โปรเจกต์นี้เสร็จแล้ว กดเลิกทำถ้าอยากได้แบบเดิม") }
         work.use(p)
         project = p
         from = shelf.open(p.id)?.mark

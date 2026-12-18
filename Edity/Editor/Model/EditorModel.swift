@@ -118,6 +118,9 @@ final class EditorModel {
         }
     }
 
+    /// Waits for a finger or the typing to rest: what comes from outside does not pull them away from under it.
+    func still() async throws { for _ in 0..<200 where isGesturing { try await Task.sleep(for: .milliseconds(100)) } }
+
     func cancelGesture() {
         guard let old = base else { return }
         base = nil
@@ -169,10 +172,12 @@ final class EditorModel {
     }
 
     /// Another device worked on it: its version takes the place of this one. The playhead stays, and undo starts again.
-    func refresh(_ p: Project) {
+    /// `asStep`: it was made from this very one on this phone, so undo leads back to it.
+    func refresh(_ p: Project, asStep: Bool = false) {
         saver?.cancel()
-        (past, future, base, saving) = ([], [], nil, false)
         let old = project
+        (base, saving) = (nil, false)
+        if asStep { remember(old) } else { (past, future) = ([], []) }
         project = p
         selection = selection.filter { p.clip($0) != nil }
         changed(from: old)

@@ -41,6 +41,10 @@ final class CutWork {
 
     var say: (CutStep) -> Void = { _ in }
     var ask: (CutQuestions) async throws -> CutQuestions.Reply = { $0.skipped }
+    /// The project as it stands now, in a room where somebody goes on working on it. nil: the cut is made into the one the request was about.
+    var latest: () async throws -> Project? = { nil }
+    /// the one the cut was made into
+    private(set) var base: Project?
 
     private var tier: String { preview ? "balanced" : order.tier.rawValue }
     private var ids: JSONValue { .list(clips.map { .string($0.id) }) }
@@ -387,12 +391,20 @@ final class CutWork {
         guard let script = now.script, let brief = now.brief else { throw APIError(status: 500, message: "แผนตัดต่อไม่มีช่วงวิดีโอที่ใช้ได้") }
         step(.apply, .running)
         warnings += (script["review"]?["warnings"]?.list ?? []).compactMap(\.string)
-        let body: [String: JSONValue?] = [
-            "project": EditStep.slim(project), "assetIds": ids, "script": script, "understanding": understanding ?? .null, "brief": brief, "style": style, "prompt": .string(String(now.typed.prefix(8000))), "holdCards": .bool(now.follows && holdCards),
+        var body: [String: JSONValue?] = [
+            "assetIds": ids, "script": script, "understanding": understanding ?? .null, "brief": brief, "style": style, "prompt": .string(String(now.typed.prefix(8000))), "holdCards": .bool(now.follows && holdCards),
             "pictures": pictures.isEmpty ? nil : .list(pictures.map { .object(["id": .string($0.id), "name": .string($0.file.name), "info": pictureNotes[$0.id]].compactMapValues { $0 }) }),
             "overlays": extras.isEmpty ? nil : .list(extras.map { .object(["id": .string($0.id), "name": .string($0.file.name), "duration": .number($0.file.duration), "info": extraNotes[$0.id]].compactMapValues { $0 }) }),
         ]
-        let a = try await EditStep.run("compile", body.compactMapValues { $0 })
+        var a = JSONValue.null
+        // it was changed by hand while the server put the cut together: once more with that, so nothing of it is lost
+        for _ in 0..<5 {
+            if let p = try await latest() { project = p }
+            body["project"] = EditStep.slim(project)
+            a = try await EditStep.run("compile", body.compactMapValues { $0 })
+            guard let p = try await latest(), p.timeline != project.timeline else { break }
+        }
+        base = project
         guard let p = a["project"]?.decoded(Project.self), !p.clips.isEmpty else { throw APIError(status: 500, message: "ประกอบคลิปไม่สำเร็จ ลองใหม่อีกครั้ง") }
         project = p
         warnings += (a["warnings"]?.list ?? []).compactMap(\.string)

@@ -31,6 +31,7 @@ struct ChatAnswer: View {
                 .disabled(chat.busy)
             }
             if let r = answer.reply, !r.isEmpty { Text(r).font(.app(.body)).foregroundStyle(.ink).fixedSize(horizontal: false, vertical: true) }
+            if let id = answer.beside { Button("เปิดคลิปที่ตัดเสร็จ") { chat.open(beside: id) }.buttonStyle(.lineSmall).environment(\.inCard, false).disabled(chat.busy) }
             if let m = answer.made {
                 if let again = answer.again {
                     VStack(alignment: .leading, spacing: 2) {

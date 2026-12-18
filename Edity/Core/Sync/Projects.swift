@@ -127,10 +127,13 @@ final class Projects {
     /// Answers the project as it is called now.
     func keep(_ p: Project, from: String?, cover: Data? = nil) -> Project {
         sync.screen?.saveNow()
-        let now = open(p.id), mine = now == nil || now?.timeline == p.timeline || now?.mark == from ? p : p.aside
+        let now = open(p.id), shown = sync.screen.flatMap { $0.project.id == p.id ? $0 : nil }
+        // a finger on it, an export or another request: the editor needs it as it is
+        let free = shown?.atWork != true && now?.mark == from
+        let mine = now == nil || now?.timeline == p.timeline || free ? p : p.aside
         save(mine, cover: cover)
-        // the editor shows it: what is on screen is never older than what is kept
-        if let m = sync.screen, m.project.id == mine.id, let p = open(mine.id), m.project.timeline != p.timeline { m.refresh(p) }
+        // what is on screen is never older than what is kept; one step back is what was there before
+        if let shown, mine.id == p.id, let p = open(p.id), shown.project.timeline != p.timeline { shown.refresh(p, asStep: true) }
         return mine
     }
 
