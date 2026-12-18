@@ -37,9 +37,8 @@ enum ClipLibrary {
     static func file(_ v: CreatorVideo, progress: (@MainActor (Double) -> Void)? = nil) async throws -> URL {
         guard let url = Hosts.media(v.url) else { throw APIError(status: 400, message: "โหลดไฟล์คลิปไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่") }
         do {
-            let (got, r) = try await API.session.download(from: url, delegate: progress.map(Arriving.init))
-            guard (r as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-            let ext = r.mimeType == "video/webm" ? "webm" : r.mimeType == "video/quicktime" ? "mov" : "mp4"
+            let (got, type) = try await FilePieces.fetch(url, progress: progress)
+            let ext = type == "video/webm" ? "webm" : type == "video/quicktime" ? "mov" : "mp4"
             let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let name = v.title.map { "/\\:?%*|\"<>\n".contains($0) ? "-" : $0 }
@@ -49,17 +48,6 @@ enum ClipLibrary {
         } catch {
             try Task.checkCancellation()
             throw APIError(status: 0, message: "โหลดไฟล์คลิปไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่")
-        }
-    }
-
-    private final class Arriving: NSObject, URLSessionDownloadDelegate {
-        let report: @MainActor (Double) -> Void
-        init(_ report: @escaping @MainActor (Double) -> Void) { self.report = report }
-        func urlSession(_ s: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {}
-        func urlSession(_ s: URLSession, downloadTask: URLSessionDownloadTask, didWriteData n: Int64, totalBytesWritten got: Int64, totalBytesExpectedToWrite all: Int64) {
-            guard all > 0 else { return }
-            let p = Double(got) / Double(all), report = report
-            Task { @MainActor in report(p) }
         }
     }
 

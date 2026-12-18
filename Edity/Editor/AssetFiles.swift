@@ -22,7 +22,7 @@ enum AssetFiles {
     static func fetch(_ a: MediaAsset) async -> Bool {
         if has(a) { return true }
         guard let from = address(a) else { return false }
-        guard let (file, answer) = try? await URLSession.shared.download(from: from), (answer as? HTTPURLResponse)?.statusCode == 200 else { return false }
+        guard let (file, _) = try? await FilePieces.fetch(from, again: 1) else { return false }
         let ext = from.pathExtension.isEmpty ? (a.isAudio ? "mp3" : a.isImage ? "jpg" : "mp4") : from.pathExtension.lowercased()
         let to = MediaFile.folder.appending(path: "\(a.id).\(ext)")
         try? FileManager.default.removeItem(at: to)

@@ -62,7 +62,7 @@ enum ProjectHandoff {
         if let f = Projects.file(a.id) { return f }
         guard a.url.hasPrefix("http") || a.url.hasPrefix("/"), let u = Hosts.media(a.url) else { throw APIError(status: 404, message: "ฟุตเทจต้นฉบับของโปรเจกต์นี้ไม่ได้อยู่ในเครื่องนี้ เปิดหน้านี้ในเครื่องที่ใช้ตัดคลิปแล้วลองใหม่") }
         let failed = APIError(status: 0, message: "โหลดไฟล์ \(a.name) ไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง")
-        guard let (tmp, res) = try? await URLSession.shared.download(from: u), (res as? HTTPURLResponse)?.statusCode == 200 else { throw failed }
+        let tmp = try await FilePieces.fetch(u, name: a.name).file
         let ext = u.pathExtension.isEmpty ? (a.kind == .image ? "jpg" : a.kind == .audio ? "mp3" : "mp4") : u.pathExtension.lowercased()
         let named = URL.temporaryDirectory.appending(path: "\(a.id).\(ext)")
         try? FileManager.default.removeItem(at: named)

@@ -22,9 +22,13 @@ import Testing
         return (f, SHA256.hash(data: d))
     }
     private func back(_ address: String) async throws -> SHA256.Digest {
-        let (d, r) = try await API.session.data(from: try #require(Hosts.media(address)))
-        #expect((r as? HTTPURLResponse)?.statusCode == 200)
-        return SHA256.hash(data: d)
+        var seen: [Double] = []
+        let (f, type) = try await FilePieces.fetch(try #require(Hosts.media(address))) { seen.append($0) }
+        defer { try? FileManager.default.removeItem(at: f) }
+        #expect(type == "video/mp4")
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(seen.last == 1 && seen == seen.sorted())
+        return SHA256.hash(data: try Data(contentsOf: f, options: .mappedIfSafe))
     }
 
     @Test func aSmallFileGoesWhole() async throws {
@@ -62,17 +66,29 @@ import Testing
         #expect(try await back(try await Upload.file(f, as: .video, held: held)) == was)
     }
 
+    @Test func aFileThatIsGoneSaysSoAtOnce() async throws {
+        let from = try #require(Hosts.media("/v1/files/edity-dev/videos/nobody/none.mp4")), start = Date.now
+        await #expect { try await FilePieces.fetch(from) } throws: { (400..<500).contains($0.api?.status ?? 0) }
+        #expect(Date.now.timeIntervalSince(start) < 5)
+    }
+
     @Test func whatIsNotAllowedSaysWhy() async throws {
         let (f, _) = try file(1 << 10)
         await #expect { try await Upload.file(f, as: .image, name: "a.exe", type: "application/zip") } throws: { $0.api?.status == 400 && $0.api?.message.isEmpty == false }
         await #expect { try await Upload.file(f, as: .project("somebody_else")) } throws: { $0.api?.code == "account" }
     }
 
-    /// the phone's own player follows the API's link to the store: TEST_RUNNER_EDITY_CLIP is the address of a stored clip
+    /// the phone's own player opens the API's address, whether the API sends the file itself or points to the store: TEST_RUNNER_EDITY_CLIP is the address of a stored clip
     @Test(.enabled(if: ProcessInfo.processInfo.environment["EDITY_CLIP"] != nil)) func aStoredClipPlaysFromItsAddress() async throws {
-        let clip = AVURLAsset(url: try #require(Hosts.media(ProcessInfo.processInfo.environment["EDITY_CLIP"])))
-        #expect(try await clip.load(.duration).seconds > 1)
+        let address = try #require(Hosts.media(ProcessInfo.processInfo.environment["EDITY_CLIP"]))
+        let clip = AVURLAsset(url: address), length = try await clip.load(.duration).seconds
+        #expect(length > 1)
         let (frame, _) = try await AVAssetImageGenerator(asset: clip).image(at: CMTime(seconds: 1, preferredTimescale: 600))
         #expect(frame.width > 0)
+        // and brought onto the phone, it is the same clip
+        let here = try await FilePieces.fetch(address).file, film = here.deletingPathExtension().appendingPathExtension("mp4")
+        try FileManager.default.moveItem(at: here, to: film)
+        defer { try? FileManager.default.removeItem(at: film) }
+        #expect(try await AVURLAsset(url: film).load(.duration).seconds == length)
     }
 }
