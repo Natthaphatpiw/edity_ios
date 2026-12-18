@@ -21,7 +21,7 @@ enum Wish {
 }
 
 extension JobPost {
-    var isOpen: Bool { status == "open" }
+    var isOpen: Bool { status == "open" && !removed }
     /// a product swap or a post on commission has no fee to show
     var budget: String { budgetMax <= 0 ? "ไม่มีค่าจ้างเป็นเงิน" : budgetMin <= 0 ? Fmt.baht(budgetMax) : Fmt.baht(budgetMin, budgetMax) }
     /// the brand asked for the work within 48 hours of posting

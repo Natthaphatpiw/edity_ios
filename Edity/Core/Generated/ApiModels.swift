@@ -585,6 +585,16 @@ struct PlannerStatus: LooseText {
     static let all: [PlannerStatus] = [.idea, .script, .shoot, .edit, .ready, .posted]
 }
 
+struct RemovableTarget: LooseText {
+    let rawValue: String
+    init(rawValue: String) { self.rawValue = rawValue }
+    static let job = RemovableTarget(rawValue: "job")
+    static let message = RemovableTarget(rawValue: "message")
+    static let service = RemovableTarget(rawValue: "service")
+    static let review = RemovableTarget(rawValue: "review")
+    static let all: [RemovableTarget] = [.job, .message, .service, .review]
+}
+
 struct ReportOutcome: LooseText {
     let rawValue: String
     init(rawValue: String) { self.rawValue = rawValue }
@@ -1387,13 +1397,15 @@ struct Campaign: Codable, Hashable, Sendable, Identifiable {
     var jobId: String?
     /// that post takes applications right now (GET /v1/employer/campaigns/:id only)
     var jobOpen: Bool?
+    /// the Edity team took that post down: nobody new can be invited or hired (GET /v1/employer/campaigns/:id only)
+    var jobRemoved: Bool?
     /// hires are paid from this prepaid pack
     var packOrderId: String?
     var memberCount: Double?
     var hiredCount: Double?
     var createdAt: String = ""
 
-    enum CodingKeys: String, CodingKey { case id, employerUserId, title, goal, productName, category, platforms, brief, budgetPerCreator, creatorsWanted, evergreen, threeHooks, sparkAdsDays, editableHandoff, sendsProduct, agreementText, status, brandName, days, jobId, jobOpen, packOrderId, memberCount, hiredCount, createdAt }
+    enum CodingKeys: String, CodingKey { case id, employerUserId, title, goal, productName, category, platforms, brief, budgetPerCreator, creatorsWanted, evergreen, threeHooks, sparkAdsDays, editableHandoff, sendsProduct, agreementText, status, brandName, days, jobId, jobOpen, jobRemoved, packOrderId, memberCount, hiredCount, createdAt }
 }
 
 extension Campaign {
@@ -1420,6 +1432,7 @@ extension Campaign {
         days = c.loose(.days) ?? 0
         jobId = c.loose(.jobId)
         jobOpen = c.loose(.jobOpen)
+        jobRemoved = c.loose(.jobRemoved)
         packOrderId = c.loose(.packOrderId)
         memberCount = c.loose(.memberCount)
         hiredCount = c.loose(.hiredCount)
@@ -1552,8 +1565,9 @@ struct CampaignMemberOrder: Codable, Hashable, Sendable, Identifiable {
     var reviewToken: String?
     var postUrl: String = ""
     var dueAt: String?
+    var stuck: Bool?
 
-    enum CodingKeys: String, CodingKey { case id, status, price, trackingNo, carrier, sparkCode, reviewToken, postUrl, dueAt }
+    enum CodingKeys: String, CodingKey { case id, status, price, trackingNo, carrier, sparkCode, reviewToken, postUrl, dueAt, stuck }
 }
 
 extension CampaignMemberOrder {
@@ -1568,6 +1582,7 @@ extension CampaignMemberOrder {
         reviewToken = c.loose(.reviewToken)
         postUrl = c.loose(.postUrl) ?? ""
         dueAt = c.loose(.dueAt)
+        stuck = c.loose(.stuck)
     }
 }
 
@@ -2605,8 +2620,10 @@ struct CreatorService: Codable, Hashable, Sendable, Identifiable {
     var createdAt: String = ""
     /// draft: only its owner sees it · paused: hidden for now · published: listed
     var status: String = ""
+    /// the Edity team took it down, whatever `status` says: only its owner still gets it (REMOVED_NOTES)
+    var removedAt: String?
 
-    enum CodingKeys: String, CodingKey { case id, creatorId, title, category, platforms, cover, description, packages, faq, rating, reviewCount, orders, createdAt, status }
+    enum CodingKeys: String, CodingKey { case id, creatorId, title, category, platforms, cover, description, packages, faq, rating, reviewCount, orders, createdAt, status, removedAt }
 }
 
 extension CreatorService {
@@ -2626,6 +2643,7 @@ extension CreatorService {
         orders = c.loose(.orders) ?? 0
         createdAt = c.loose(.createdAt) ?? ""
         status = c.loose(.status) ?? ""
+        removedAt = c.loose(.removedAt)
     }
 }
 
@@ -4007,8 +4025,10 @@ struct JobPost: Codable, Hashable, Sendable, Identifiable {
     var campaignId: String?
     /// the campaign runs on a prepaid pack: every creator gets this much, and an offer cannot change it (GET /jobs/:id)
     var fixedPrice: Double?
+    /// the Edity team took it down, whatever `status` says: only its owner still gets it, and nobody can be hired from it
+    var removedAt: String?
 
-    enum CodingKeys: String, CodingKey { case id, ownerId, brandName, title, body, category, platforms, budgetMin, budgetMax, deliverables, followerMin, due, status, proposalCount, createdAt, dealType, referenceUrl, creatorsWanted, usageRights, sendsProduct, goal, smartBrief, evergreen, threeHooks, sparkAdsDays, editableHandoff, agreementText, featured, featuredUntil, campaignId, fixedPrice }
+    enum CodingKeys: String, CodingKey { case id, ownerId, brandName, title, body, category, platforms, budgetMin, budgetMax, deliverables, followerMin, due, status, proposalCount, createdAt, dealType, referenceUrl, creatorsWanted, usageRights, sendsProduct, goal, smartBrief, evergreen, threeHooks, sparkAdsDays, editableHandoff, agreementText, featured, featuredUntil, campaignId, fixedPrice, removedAt }
 }
 
 extension JobPost {
@@ -4045,6 +4065,7 @@ extension JobPost {
         featuredUntil = c.loose(.featuredUntil)
         campaignId = c.loose(.campaignId)
         fixedPrice = c.loose(.fixedPrice)
+        removedAt = c.loose(.removedAt)
     }
 }
 
@@ -4419,6 +4440,7 @@ struct Order: Codable, Hashable, Sendable, Identifiable {
     var events: [OrderEvent] = []
     var deliveries: [OrderDelivery] = []
     var messages: [OrderMessage] = []
+    /// `removedAt`: the Edity team took it down, and only the buyer who wrote it still gets it
     var review: OrderReview?
     /// contact details unlock once the order is paid (like Fastwork)
     var contactUnlocked: Bool = false
@@ -4459,9 +4481,11 @@ struct Order: Codable, Hashable, Sendable, Identifiable {
     var chatClosed: Bool?
     /// the block is the viewer's own: DELETE /v1/safety/blocks/:id opens the chat again
     var blockId: String?
+    /// not paid yet, and the service or job post it came from was taken down by the Edity team: it can only be cancelled
+    var sourceRemoved: Bool?
     var createdAt: String = ""
 
-    enum CodingKeys: String, CodingKey { case id, buyerId, buyerName, creatorId, creatorName, serviceId, jobId, proposalId, title, packageName, deliverables, price, buyerFee, creatorFee, days, revisionsAllowed, revisionsUsed, status, autoAt, events, deliveries, messages, review, contactUnlocked, isByoc, editableHandoff, editableProject, hasProject, sparkAdsDays, sparkCode, reviewToken, trackingNo, carrier, productReceivedAt, sendsProduct, dueAt, termsText, buyerAgreedAt, creatorAgreedAt, paymentId, needsPost, taxInvoiceNo, campaignId, chatClosed, blockId, createdAt }
+    enum CodingKeys: String, CodingKey { case id, buyerId, buyerName, creatorId, creatorName, serviceId, jobId, proposalId, title, packageName, deliverables, price, buyerFee, creatorFee, days, revisionsAllowed, revisionsUsed, status, autoAt, events, deliveries, messages, review, contactUnlocked, isByoc, editableHandoff, editableProject, hasProject, sparkAdsDays, sparkCode, reviewToken, trackingNo, carrier, productReceivedAt, sendsProduct, dueAt, termsText, buyerAgreedAt, creatorAgreedAt, paymentId, needsPost, taxInvoiceNo, campaignId, chatClosed, blockId, sourceRemoved, createdAt }
 }
 
 extension Order {
@@ -4512,6 +4536,7 @@ extension Order {
         campaignId = c.loose(.campaignId)
         chatClosed = c.loose(.chatClosed)
         blockId = c.loose(.blockId)
+        sourceRemoved = c.loose(.sourceRemoved)
         createdAt = c.loose(.createdAt) ?? ""
     }
 }
@@ -4559,8 +4584,10 @@ struct OrderMessage: Codable, Hashable, Sendable, Identifiable {
     var at: String = ""
     var from: OrderParty = ""
     var text: String = ""
+    /// the Edity team took it down: the other side does not get it any more, only whoever wrote it
+    var removedAt: String?
 
-    enum CodingKeys: String, CodingKey { case id, at, from, text }
+    enum CodingKeys: String, CodingKey { case id, at, from, text, removedAt }
 }
 
 extension OrderMessage {
@@ -4570,6 +4597,7 @@ extension OrderMessage {
         at = c.loose(.at) ?? ""
         from = c.loose(.from) ?? ""
         text = c.loose(.text) ?? ""
+        removedAt = c.loose(.removedAt)
     }
 }
 
@@ -4584,8 +4612,10 @@ struct OrderReview: Codable, Hashable, Sendable, Identifiable {
     var scores: OrderReviewScores = OrderReviewScores()
     var text: String = ""
     var at: String = ""
+    /// the Edity team took it down: only whoever wrote it still gets it, and it counts in no average
+    var removedAt: String?
 
-    enum CodingKeys: String, CodingKey { case id, orderId, serviceId, creatorId, buyerName, rating, scores, text, at }
+    enum CodingKeys: String, CodingKey { case id, orderId, serviceId, creatorId, buyerName, rating, scores, text, at, removedAt }
 }
 
 extension OrderReview {
@@ -4600,6 +4630,7 @@ extension OrderReview {
         scores = c.loose(.scores) ?? OrderReviewScores()
         text = c.loose(.text) ?? ""
         at = c.loose(.at) ?? ""
+        removedAt = c.loose(.removedAt)
     }
 }
 
@@ -6003,8 +6034,10 @@ struct ServiceCard: Codable, Hashable, Sendable, Identifiable {
     var createdAt: String = ""
     /// draft: only its owner sees it · paused: hidden for now · published: listed
     var status: String = ""
+    /// the Edity team took it down, whatever `status` says: only its owner still gets it (REMOVED_NOTES)
+    var removedAt: String?
 
-    enum CodingKeys: String, CodingKey { case creator, startingPrice, boosted, id, creatorId, title, category, platforms, cover, description, packages, faq, rating, reviewCount, orders, createdAt, status }
+    enum CodingKeys: String, CodingKey { case creator, startingPrice, boosted, id, creatorId, title, category, platforms, cover, description, packages, faq, rating, reviewCount, orders, createdAt, status, removedAt }
 }
 
 extension ServiceCard {
@@ -6027,6 +6060,7 @@ extension ServiceCard {
         orders = c.loose(.orders) ?? 0
         createdAt = c.loose(.createdAt) ?? ""
         status = c.loose(.status) ?? ""
+        removedAt = c.loose(.removedAt)
     }
 }
 

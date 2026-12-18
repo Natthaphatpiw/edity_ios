@@ -32,6 +32,7 @@ struct JobScreen: View {
             Text(j.title).font(.app(.title, .semibold)).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
             HStack(spacing: 8) { Text(j.brandName).font(.app(.body)).foregroundStyle(.n700); if j.isRush { Tag("งานด่วน", .warn) }; if j.isFeatured { Tag("โปรโมต") } }
         }
+        if j.removed { RemovedNote(.job) }
         if let mine = d.mine { sent(mine) }
         if d.isOwner { JobOffers(page: d, picking: $picking) { await page.load() }; JobMoneyCard(job: j) } else { JobMoneyCard(job: j) }
         JobBriefCard(job: j, isOwner: d.isOwner)
@@ -78,7 +79,7 @@ struct JobMoneyCard: View {
             Pair("รับ", "\(max(1, Int(job.creatorsWanted))) คน")
             Pair("ส่งงานภายใน", Fmt.thai(job.due))
             Pair("ข้อเสนอ", "\(Int(job.proposalCount)) รายการ")
-            Pair("สถานะ", job.isOpen ? "เปิดรับข้อเสนอ" : "ปิดรับแล้ว")
+            Pair("สถานะ", job.removed ? RemovedTag.text : job.isOpen ? "เปิดรับข้อเสนอ" : "ปิดรับแล้ว")
         }
     }
 }

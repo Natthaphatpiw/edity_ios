@@ -21,7 +21,7 @@ SwiftUI, iOS 18 and up, no third-party code. What the app must do and how it mus
 | `Core/Generated` | models and Thai labels written by `npx tsx scripts/build-app-models.mjs` in the web repo. Never edit |
 | `Design` | colours, type, icons, cards, controls, screens. The only place with hex values, font names and corner sizes |
 | `Features/<area>` | one small file per screen or piece |
-| `Features/Safety` | report and block: `SafetyMenu` (the dots), the two sheets, the blocked list. Use these on anything another person wrote |
+| `Features/Safety` | report and block: `SafetyMenu` (the dots), the two sheets, the blocked list. Use these on anything another person wrote. `Removed.swift`: what an admin took down reaches only its owner, with `RemovedNote` or `RemovedTag` beside it. Ask `.removed`, not `status` |
 | `Editor` | the video editor |
 
 The Xcode project takes every file in `Edity/` by itself: adding a file needs no project change. File names must be unique in the whole app.

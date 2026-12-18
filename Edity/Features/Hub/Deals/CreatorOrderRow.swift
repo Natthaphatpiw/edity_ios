@@ -11,7 +11,7 @@ extension Order {
     @MainActor var creatorNet: Double { price - creatorFee + (editableHandoff == true ? Fees.shared.now.editableHandoffCreatorThb : 0) }
 
     var creatorNext: CreatorNext {
-        if stuck { return .init(text: "ไปต่อไม่ได้เพราะแชตปิดอยู่ ยกเลิกออเดอร์นี้ได้") }
+        if let why = stuckText { return .init(text: why) }
         switch status {
         case .awaitingPayment: return .init(text: "รอแบรนด์ชำระเงิน ยังไม่ต้องเริ่มทำ")
         case .inProgress:

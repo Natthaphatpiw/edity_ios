@@ -29,7 +29,7 @@ struct OrderChat: View {
                         switch l {
                         case .done(_, let e): OrderEventCard(e: e, sent: d.order.deliveries.first { $0.at == e.at }, mine: e.by == me, show: desk.show)
                         case .said(let m) where m.from == .system: Text(m.text.replacing(" · ", with: ", ")).font(.app(.small)).foregroundStyle(.ink2).multilineTextAlignment(.center).padding(.horizontal, 24)
-                        case .said(let m): Bubble(m: m, mine: m.from == me, name: m.from == .buyer ? d.order.buyerName : d.order.creatorName, flag: m.from == d.party || d.actingAsDemoCreator ? nil : ReportFlag(what: .init(target: .message, id: m.id, orderId: d.order.id, name: m.text), label: "รายงานข้อความนี้", person: d.them) { await desk.look() })
+                        case .said(let m): Bubble(m: m, mine: m.from == me, name: m.from == .buyer ? d.order.buyerName : d.order.creatorName, flag: m.from == d.party || d.actingAsDemoCreator || m.removed ? nil : ReportFlag(what: .init(target: .message, id: m.id, orderId: d.order.id, name: m.text), label: "รายงานข้อความนี้", person: d.them) { await desk.look() })
                         }
                     }
                     if d.order.closed { ClosedChat(d: d) { await desk.look() } }
@@ -71,9 +71,10 @@ private struct Bubble: View {
     let flag: ReportFlag?
     var body: some View {
         VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
-            Text(m.text).font(.app(.body)).foregroundStyle(mine ? .white : .ink).textSelection(.enabled)
+            Text(m.text).font(.app(.body)).foregroundStyle(m.removed ? .ink2 : mine ? .white : .ink).textSelection(.enabled)
                 .padding(.horizontal, 16).padding(.vertical, 11)
-                .background(mine ? Color.ink : .white, in: .rect(topLeadingRadius: mine ? 20 : 6, bottomLeadingRadius: 20, bottomTrailingRadius: 20, topTrailingRadius: mine ? 6 : 20, style: .continuous))
+                .background(m.removed ? Color.n200 : mine ? Color.ink : .white, in: .rect(topLeadingRadius: mine ? 20 : 6, bottomLeadingRadius: 20, bottomTrailingRadius: 20, topTrailingRadius: mine ? 6 : 20, style: .continuous))
+            if m.removed { Text(Labels.removedNotes[RemovableTarget.message]).font(.app(.tiny)).foregroundStyle(.bad).multilineTextAlignment(mine ? .trailing : .leading).padding(.horizontal, 4) }
             HStack(spacing: 0) {
                 Text("\(name)  \(Fmt.thai(m.at, time: true))").font(.app(.tiny)).monospacedDigit().foregroundStyle(.ink2).padding(.horizontal, 4)
                 // a full touch target that takes no more height than the line beside it

@@ -23,7 +23,7 @@ struct CampaignScreen: View {
             } trailing: {
                 if let c, !c.ended { RoundButton("pencil", "แก้แคมเปญ") { router.go(.campaignEdit(c.id)) } }
             } bottom: {
-                if let d = one.value, !d.campaign.ended { Button("ชวนครีเอเตอร์") { inviting = true }.buttonStyle(unpaid(d).isEmpty ? .inkLarge : .lineLarge) }
+                if let d = one.value, !d.campaign.ended, d.campaign.jobRemoved != true { Button("ชวนครีเอเตอร์") { inviting = true }.buttonStyle(unpaid(d).isEmpty ? .inkLarge : .lineLarge) }
             }
             .task { if plans.state == nil { await plans.load() }; await Fees.shared.load() }
             .onPaid(.campaign, id) { await one.load(); Toast.show("รับชำระแล้ว ครีเอเตอร์เริ่มงานได้เลย") }
@@ -39,7 +39,7 @@ struct CampaignScreen: View {
     }
 
     /// hired, real, and not paid for yet
-    private func unpaid(_ d: CampaignDetail) -> [CampaignMember] { d.members.filter { $0.order?.status == .awaitingPayment && $0.creator?.demo != true } }
+    private func unpaid(_ d: CampaignDetail) -> [CampaignMember] { d.members.filter { $0.order?.status == .awaitingPayment && $0.order?.stuck != true && $0.creator?.demo != true } }
 
     private func patch(_ body: JSONValue, _ said: String) async throws {
         try await API.tell("PATCH", "/v1/employer/campaigns/\(id)", body)
@@ -56,6 +56,7 @@ struct CampaignScreen: View {
         }
         .padding(.horizontal, 4).padding(.bottom, 2)
         if let said = news.said[id] { Note(said) }
+        if c.jobRemoved == true { Note("ทีม Edity นำประกาศรับสมัครของแคมเปญนี้ออกแล้ว จึงชวนหรือจ้างคนเพิ่มไม่ได้ งานที่จ่ายเงินแล้วทำต่อได้ตามเดิม", .bad) }
         if !owed.isEmpty { pay(owed.count) }
         crew(d)
         board(c)
@@ -73,11 +74,12 @@ struct CampaignScreen: View {
 
     private func crew(_ d: CampaignDetail) -> some View {
         let c = d.campaign
-        let ready = d.members.count { $0.status == .applied }, check = d.members.count { $0.order?.status == .draftSubmitted || $0.order?.status == .posted }
+        let ready = c.jobRemoved == true ? 0 : d.members.count { $0.status == .applied }, check = d.members.count { $0.order?.status == .draftSubmitted || $0.order?.status == .posted }
         let todo = [ready > 0 ? "\(ready) คนพร้อมรับงาน กดจ้างคนที่ใช่ได้เลย" : nil, check > 0 ? "\(check) งานรอคุณตรวจ" : nil].compactMap { $0 }
         return Card {
             if d.members.isEmpty {
                 if c.ended { EmptyNote(.users, "แคมเปญนี้จบแล้วโดยไม่ได้จ้างใคร") }
+                else if c.jobRemoved == true { EmptyNote(.users, "ยังไม่มีครีเอเตอร์ในแคมเปญ") }
                 else { EmptyNote(.users, "ยังไม่มีครีเอเตอร์ในแคมเปญ", c.jobOpen == true ? "ประกาศเปิดรับอยู่ คนที่สนใจจะขึ้นที่นี่เอง หรือจะชวนคนที่ชอบก่อนก็ได้" : "ชวนคนที่ชอบได้ทีละหลายคน หรือเปิดรับสมัครบนบอร์ดงาน", button: "ให้ AI ช่วยหา") { router.go(.employerFind) } }
             } else {
                 CardHead("ครีเอเตอร์ในแคมเปญ \(d.members.count)", sub: c.ended || todo.isEmpty ? nil : todo.joined(separator: " และ "))
@@ -89,9 +91,9 @@ struct CampaignScreen: View {
     private func board(_ c: Campaign) -> some View {
         let open = c.jobOpen == true
         return Card {
-            CardHead("รับสมัครบนบอร์ดงาน", sub: open ? "เปิดรับอยู่ ครีเอเตอร์ที่ยื่นเข้ามาจะขึ้นในรายชื่อนี้เอง" : c.ended ? "ปิดรับแล้ว" : "ปิดอยู่ มีเฉพาะคนที่คุณชวน")
+            CardHead("รับสมัครบนบอร์ดงาน", sub: c.jobRemoved == true ? "ทีม Edity นำประกาศออกแล้ว เปิดรับสมัครไม่ได้" : open ? "เปิดรับอยู่ ครีเอเตอร์ที่ยื่นเข้ามาจะขึ้นในรายชื่อนี้เอง" : c.ended ? "ปิดรับแล้ว" : "ปิดอยู่ มีเฉพาะคนที่คุณชวน")
             Flow(spacing: 8) {
-                if !c.ended { ActionButton(open ? "ปิดรับสมัคร" : "เปิดรับสมัคร", style: .lineSmall) { try await patch(["publish": .bool(!open)], open ? "ปิดรับสมัครแล้ว" : "เปิดรับสมัครบนบอร์ดงานแล้ว") } }
+                if !c.ended, c.jobRemoved != true { ActionButton(open ? "ปิดรับสมัคร" : "เปิดรับสมัคร", style: .lineSmall) { try await patch(["publish": .bool(!open)], open ? "ปิดรับสมัครแล้ว" : "เปิดรับสมัครบนบอร์ดงานแล้ว") } }
                 if let job = c.jobId { Button("ดูประกาศ") { router.go(.job(job)) }.buttonStyle(.lineSmall) }
                 if c.ended { ActionButton("เปิดแคมเปญอีกครั้ง", style: .lineSmall) { try await patch(["status": "active"], "เปิดแคมเปญอีกครั้งแล้ว") } }
                 else { Button("จบแคมเปญ") { finishing = true }.buttonStyle(.lineSmall) }

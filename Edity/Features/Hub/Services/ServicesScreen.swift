@@ -31,7 +31,7 @@ struct ServicesScreen: View {
                 }
                 Text("นายจ้างสั่งได้เลยแล้วจ่ายผ่าน Safe Pay Edity หักค่าบริการ \(pct(fee)) จากยอดที่คุณตั้งเมื่องานจบ").font(.app(.small)).foregroundStyle(.ink2).padding(.horizontal, 4)
             } skeleton: { ForEach(0..<3, id: \.self) { _ in Card { Bone(height: 84); Bone(width: 180) } } }
-            if open, items.contains(where: { $0.status == "published" }) { boost }
+            if open, items.contains(where: { $0.status == "published" && !$0.removed }) { boost }
         } bottom: {
             if !items.isEmpty, items.count < Self.most { Button("ลงบริการใหม่") { Router.shared.go(.serviceEdit(nil)) }.buttonStyle(.inkLarge) }
         }
@@ -70,18 +70,20 @@ private struct OwnServiceCard: View {
     let open: Bool
     let change: (JSONValue) async throws -> Void
     let delete: () -> Void
-    private var live: Bool { service.status == "published" }
+    private var live: Bool { service.status == "published" && !service.removed }
+    /// what was taken down cannot be edited: its card opens the page as it was
+    private func openIt() { Router.shared.go(service.removed ? .service(service.id) : .serviceEdit(service.id)) }
 
     var body: some View {
         Card(spacing: 14) {
-            Button { Router.shared.go(.serviceEdit(service.id)) } label: {
+            Button(action: openIt) {
                 // beside a picture there is no room for a whole price at the largest sizes
                 Beside(alignment: .top, spacing: 14) {
                     ZStack { Color.n100; if service.cover.isEmpty { Duo(.store, 28) } else { Picture(service.cover) } }
                         .frame(width: 96, height: 72).clipShape(.rect(cornerRadius: 14, style: .continuous)).opacity(live ? 1 : 0.7).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 5) {
                         Text(service.title).font(.app(.body, .medium)).foregroundStyle(.ink).multilineTextAlignment(.leading).lineLimit(3)
-                        Tag(Labels.serviceStatus[service.status], live ? .good : .plain)
+                        if service.removed { RemovedTag() } else { Tag(Labels.serviceStatus[service.status], live ? .good : .plain) }
                         FactLine(Labels.marketCategories[service.category], service.orders > 0 ? "ขายแล้ว \(Int(service.orders)) ครั้ง" : "ยังไม่มีออเดอร์")
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text("เริ่มต้น").font(.app(.small)).foregroundStyle(.ink2)
@@ -93,11 +95,13 @@ private struct OwnServiceCard: View {
                 .contentShape(.rect)
             }
             .buttonStyle(RowPress())
+            if service.removed { RemovedNote(.service) }
             HStack(spacing: 8) {
                 Flow(spacing: 8) {
-                    if live { Button("ดูหน้าขาย") { Router.shared.go(.service(service.id)) }.buttonStyle(.lineSmall) }
+                    if service.removed { Button("ดูบริการ", action: openIt).buttonStyle(.lineSmall) }
+                    else if live { Button("ดูหน้าขาย") { Router.shared.go(.service(service.id)) }.buttonStyle(.lineSmall) }
                     else { ActionButton("เปิดขาย", busy: "กำลังเปิด", style: .lineSmall) { try await change(["publish": true]) }.disabled(!open) }
-                    Button("แก้ไข") { Router.shared.go(.serviceEdit(service.id)) }.buttonStyle(.lineSmall)
+                    if !service.removed { Button("แก้ไข", action: openIt).buttonStyle(.lineSmall) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if live || service.orders == 0 {
@@ -109,7 +113,7 @@ private struct OwnServiceCard: View {
                     .accessibilityLabel("ตัวเลือกของ \(service.title)")
                 }
             }
-            if !live, !open { Text("เปิดโปรไฟล์ก่อน แล้วค่อยเปิดขาย").font(.app(.small)).foregroundStyle(.ink2) }
+            if !live, !open, !service.removed { Text("เปิดโปรไฟล์ก่อน แล้วค่อยเปิดขาย").font(.app(.small)).foregroundStyle(.ink2) }
         }
     }
 }

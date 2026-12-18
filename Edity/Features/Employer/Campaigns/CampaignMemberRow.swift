@@ -57,10 +57,10 @@ struct CampaignMemberRow: View {
 
     private var state: String { if let o = member.order, member.status != .shipped { Labels.orderStatus[o.status] } else { Labels.campaignMemberStatus[member.status] } }
     private var canShip: Bool { member.order.map { $0.status == .inProgress || $0.status == .revisionRequested } ?? false }
-    private var myMove: Bool { member.order.map { [.awaitingPayment, .draftSubmitted, .posted].contains($0.status) } ?? false }
+    private var myMove: Bool { member.order.map { $0.stuck != true && [.awaitingPayment, .draftSubmitted, .posted].contains($0.status) } ?? false }
     /// sky waits for the employer, green is done, red has a problem
     private var tone: Tag.Tone {
-        guard let s = member.order?.status else { return member.status == .applied ? .sky : .plain }
+        guard let s = member.order?.status else { return member.status == .applied && campaign.jobRemoved != true ? .sky : .plain }
         return s == .completed ? .good : s == .disputed ? .bad : myMove ? .sky : .plain
     }
 
@@ -89,11 +89,11 @@ struct CampaignMemberRow: View {
 
     @ViewBuilder private var actions: some View {
         if let o = member.order {
-            let label = switch o.status { case .awaitingPayment: member.creator?.demo == true ? "ซ้อมจ่าย" : "ชำระคนนี้"; case .draftSubmitted: "ตรวจร่าง"; case .posted: "ยืนยันโพสต์"; default: "เปิดห้องงาน" }
+            let label = switch o.status { case _ where o.stuck == true: "ไปต่อไม่ได้ ดูออเดอร์"; case .awaitingPayment: member.creator?.demo == true ? "ซ้อมจ่าย" : "ชำระคนนี้"; case .draftSubmitted: "ตรวจร่าง"; case .posted: "ยืนยันโพสต์"; default: "เปิดห้องงาน" }
             if myMove { Button(label) { router.go(.order(o.id)) }.buttonStyle(.lineSmall) } else { TextLink(label) { router.go(.order(o.id)) } }
         } else {
             HStack(spacing: 20) {
-                if member.status == .applied, !campaign.ended { Button("จ้างคนนี้") { hiring = true }.buttonStyle(.lineSmall) }
+                if member.status == .applied, !campaign.ended, campaign.jobRemoved != true { Button("จ้างคนนี้") { hiring = true }.buttonStyle(.lineSmall) }
                 Button("เอาออก") { removing = true }.font(.app(.small, .medium)).foregroundStyle(.ink2).buttonStyle(.plain).frame(minHeight: Metrics.touch).contentShape(.rect).accessibilityLabel("เอา \(name) ออก")
             }
         }

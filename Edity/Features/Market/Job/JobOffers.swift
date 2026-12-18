@@ -13,7 +13,7 @@ struct JobOffers: View {
             CardHead("ข้อเสนอ \(offers.count)", more: "ปิดรับ", action: j.isOpen ? { closing = true } : nil)
             FeatureJob(job: j)
             if offers.isEmpty {
-                EmptyNote(.clock, j.isOpen ? "ยังไม่มีข้อเสนอ" : "ไม่มีข้อเสนอ", j.isOpen ? "ครีเอเตอร์จะเห็นประกาศนี้ในหน้างานจากแบรนด์" : "ประกาศนี้ปิดรับไปโดยไม่มีข้อเสนอ ถ้ายังอยากหาครีเอเตอร์ ให้ลงประกาศใหม่", button: j.isOpen ? nil : "ลงประกาศใหม่") { Router.shared.go(.jobEdit(j)) }
+                EmptyNote(.clock, j.isOpen ? "ยังไม่มีข้อเสนอ" : "ไม่มีข้อเสนอ", j.removed ? "ครีเอเตอร์ไม่เห็นประกาศนี้แล้ว จึงยื่นข้อเสนอเข้ามาไม่ได้" : j.isOpen ? "ครีเอเตอร์จะเห็นประกาศนี้ในหน้างานจากแบรนด์" : "ประกาศนี้ปิดรับไปโดยไม่มีข้อเสนอ ถ้ายังอยากหาครีเอเตอร์ ให้ลงประกาศใหม่", button: j.isOpen || j.removed ? nil : "ลงประกาศใหม่") { Router.shared.go(.jobEdit(j)) }
             } else {
                 Rows(offers) { p in offer(p, alone: offers.count == 1) }
             }
@@ -45,7 +45,7 @@ struct JobOffers: View {
             HStack(spacing: 8) {
                 // the date goes under the button where there is no room beside it
                 Flow(spacing: 12) {
-                    if p.status == "accepted" { Tag("รับข้อเสนอนี้แล้ว", .good) } else {
+                    if p.status == "accepted" { Tag("รับข้อเสนอนี้แล้ว", .good) } else if !page.job.removed {
                         ActionButton(p.price > 0 ? "รับข้อเสนอ ไปชำระเงิน" : "รับข้อเสนอ", busy: "กำลังสร้างออเดอร์", style: alone ? .ink : .line) {
                             guard picking == nil else { return }
                             picking = p.id

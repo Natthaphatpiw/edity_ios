@@ -14,6 +14,7 @@ struct OrderStepCard: View {
                 Text(s.title).font(.app(.heading, .semibold)).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
                 if let t = s.text, !t.isEmpty { Text(t).font(.app(.body)).foregroundStyle(.n700) }
                 if let q = s.quote, !q.isEmpty { slip(q) }
+                if let what = s.removed { RemovedNote(what) }
                 if let t = s.terms, !t.isEmpty { slip(t, step: .small) }
                 if let w = s.warning { Note(w, .warn) }
                 if o.status == .inProgress || o.status == .revisionRequested, d.canCreator, let no = o.trackingNo, !no.isEmpty, (o.productReceivedAt ?? "").isEmpty { ParcelNumber(o: o) }

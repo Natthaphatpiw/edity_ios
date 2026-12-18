@@ -9,6 +9,8 @@ struct OrderStep {
     var text: String?
     /// what the brand asked to change
     var quote: String?
+    /// what is quoted was taken down by the Edity team
+    var removed: RemovableTarget?
     /// the agreement is read here, right above the button that accepts it
     var terms: String?
     var warning: String?
@@ -23,7 +25,8 @@ struct OrderStep {
     @MainActor static func of(_ d: OrderRoom, checking: PaymentOrder?, skipsParcel: Bool, now: Date) -> OrderStep {
         let o = d.order, auto = (o.autoAt ?? "").isEmpty ? nil : Fmt.left(o.autoAt, now: now)
         if o.stuck {
-            return .init(title: "ออเดอร์นี้ไปต่อไม่ได้", text: o.blockId != nil ? "คุณบล็อกอีกฝ่ายไว้ก่อนจ่ายเงิน เลิกบล็อกเพื่อทำต่อ หรือยกเลิกออเดอร์" : "แชตปิดก่อนจ่ายเงิน จึงจ่ายและเริ่มงานไม่ได้ ยกเลิกได้โดยไม่มีค่าใช้จ่าย",
+            let source = (o.serviceId ?? "").isEmpty ? "ประกาศงาน" : "บริการ"
+            return .init(title: "ออเดอร์นี้ไปต่อไม่ได้", text: o.sourceRemoved == true ? "ทีม Edity นำ\(source)ของออเดอร์นี้ออกก่อนจ่ายเงิน จึงจ่ายและเริ่มงานไม่ได้ ยกเลิกได้โดยไม่มีค่าใช้จ่าย" : o.blockId != nil ? "คุณบล็อกอีกฝ่ายไว้ก่อนจ่ายเงิน เลิกบล็อกเพื่อทำต่อ หรือยกเลิกออเดอร์" : "แชตปิดก่อนจ่ายเงิน จึงจ่ายและเริ่มงานไม่ได้ ยกเลิกได้โดยไม่มีค่าใช้จ่าย",
                          links: [.init(title: Labels.actionLabel[OrderAction.cancel], act: .open(.cancel))])
         }
         switch o.status {
@@ -99,7 +102,7 @@ struct OrderStep {
     // MARK: after it is done
 
     @MainActor private static func afterBuyer(_ o: Order) -> OrderStep {
-        .init(title: "งานเสร็จแล้ว", text: "เอาคลิปไปใช้ต่อได้ตามที่ตกลงกัน", quote: o.review.map { "คุณให้ \(String(format: "%.1f", $0.rating)) ดาว: “\($0.text)”" }, main: o.review == nil ? .init(title: "ให้คะแนน \(o.creatorName)", act: .open(.rate)) : nil)
+        .init(title: "งานเสร็จแล้ว", text: "เอาคลิปไปใช้ต่อได้ตามที่ตกลงกัน", quote: o.review.map { "คุณให้ \(String(format: "%.1f", $0.rating)) ดาว: “\($0.text)”" }, removed: o.review?.removed == true ? .review : nil, main: o.review == nil ? .init(title: "ให้คะแนน \(o.creatorName)", act: .open(.rate)) : nil)
     }
     @MainActor private static func afterCreator(_ d: OrderRoom) -> OrderStep {
         let o = d.order, owes = o.owed, finance = Button(title: "ดูรายรับและการโอน", act: .finance)

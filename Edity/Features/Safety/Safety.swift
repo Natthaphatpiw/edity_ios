@@ -50,8 +50,13 @@ extension OrderRoom {
 extension Order {
     /// one side blocked the other: nobody can write, the paid work goes on
     var closed: Bool { chatClosed == true }
-    /// blocked before any money moved: the order can only be called off
-    var stuck: Bool { closed && status == .awaitingPayment }
+    /// blocked, or its service or job post taken down, before any money moved: the order can only be called off
+    var stuck: Bool { (closed || sourceRemoved == true) && status == .awaitingPayment }
+    /// why, for the lists, in place of "pay" or "wait for the money"
+    var stuckText: String? {
+        guard stuck else { return nil }
+        return sourceRemoved == true ? Labels.sourceRemoved[(serviceId ?? "").isEmpty ? "job" : "service"] : "ไปต่อไม่ได้เพราะแชตปิดอยู่ ยกเลิกออเดอร์นี้ได้"
+    }
     /// a tip that sends people to the chat, left out when there is none
     func tip(_ text: String) -> String { closed ? "" : text }
 }

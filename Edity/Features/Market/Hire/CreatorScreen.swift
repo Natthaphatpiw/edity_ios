@@ -74,7 +74,7 @@ struct CreatorPage: Decodable {
     var saved: Bool?
 
     /// lowest price known for one clip
-    var rate: Double { creator.rateFrom > 0 ? creator.rateFrom : services.map(\.startingPrice).min() ?? 0 }
+    var rate: Double { creator.rateFrom > 0 ? creator.rateFrom : services.filter { !$0.removed }.map(\.startingPrice).min() ?? 0 }
     /// the part of the profile that lists and the save star work with
     var card: CreatorCard { var c = CreatorCard(); c.id = creator.id; c.handle = creator.handle; c.name = creator.name; c.avatar = creator.avatar; c.saved = saved; return c }
 }
@@ -146,8 +146,8 @@ private struct CreatorServices: View {
                 Text("ยังไม่ได้ลงบริการ ถ้าอยากร่วมงานกับครีเอเตอร์คนนี้ ลงประกาศงานแล้วรอข้อเสนอได้").font(.app(.small)).foregroundStyle(.ink2)
                 Button("ลงประกาศงาน") { Router.shared.go(.jobNew) }.buttonStyle(.line)
             } else {
-                VStack(spacing: 10) { ForEach(page.services) { s in OptionBox(title: s.title, text: s.reviewCount > 0 ? "\(String(format: "%.1f", s.rating)) ดาว จาก \(Int(s.reviewCount)) รีวิว" : "ยังไม่มีรีวิว", foot: "เริ่มต้น \(Fmt.baht(s.startingPrice))", on: (pick ?? (page.services.count == 1 ? s.id : nil)) == s.id) { pick = s.id } } }
-                if closed || page.mine == true { Button("ดูแพ็กเกจ") { Router.shared.go(.service(pick ?? page.services[0].id)) }.buttonStyle(.line) }
+                VStack(spacing: 10) { ForEach(page.services) { s in OptionBox(title: s.title, text: s.removed ? RemovedTag.text : s.reviewCount > 0 ? "\(String(format: "%.1f", s.rating)) ดาว จาก \(Int(s.reviewCount)) รีวิว" : "ยังไม่มีรีวิว", foot: "เริ่มต้น \(Fmt.baht(s.startingPrice))", on: (pick ?? (page.services.count == 1 ? s.id : nil)) == s.id) { pick = s.id } } }
+                if closed || page.mine == true { Button("ดูแพ็กเกจ") { Router.shared.go(.service(pick ?? (page.services.first { !$0.removed } ?? page.services[0]).id)) }.buttonStyle(.line) }
                 SafePayNote()
             }
         }

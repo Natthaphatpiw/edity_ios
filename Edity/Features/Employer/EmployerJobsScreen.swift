@@ -18,7 +18,7 @@ struct EmployerJobsScreen: View {
                 Load(list) { posted in
                     if posted.isEmpty {
                         Card { EmptyNote(.megaphone, "ยังไม่มีประกาศงาน", "เล่างานครั้งเดียว บอกงบและวันส่งงาน ครีเอเตอร์ที่สนใจจะยื่นข้อเสนอพร้อมราคาเข้ามา คุณเลือกคนที่ชอบ แล้วจ่ายผ่าน Safe Pay ลงประกาศไม่มีค่าใช้จ่าย", button: "ลงประกาศงาน") { Router.shared.go(.jobNew) } }
-                    } else { posts(posted.filter(\.isOpen), posted.filter { !$0.isOpen }) }
+                    } else { posts(posted.filter(\.isOpen), posted.filter { !$0.isOpen && !$0.removed }, removed: posted.filter(\.removed)) }
                 } skeleton: { Card { RowSkeleton(rows: 3) } }
             } trailing: { RoundButton("plus", "ลงประกาศงาน", ink: true) { Router.shared.go(.jobNew) } }
             .onPaid(.jobFeatured) { await list.load() }
@@ -29,12 +29,18 @@ struct EmployerJobsScreen: View {
         }
     }
 
-    @ViewBuilder private func posts(_ open: [JobPost], _ closed: [JobPost]) -> some View {
+    @ViewBuilder private func posts(_ open: [JobPost], _ closed: [JobPost], removed: [JobPost]) -> some View {
         Text("ประกาศที่คุณลงไว้ และข้อเสนอที่ครีเอเตอร์ยื่นเข้ามา ราคาที่แต่ละคนเสนอมีแค่คุณที่เห็น").font(.app(.small)).foregroundStyle(.n700).padding(.horizontal, 4)
         Card {
             CardHead("เปิดรับข้อเสนออยู่ \(open.count)")
             if open.isEmpty { Text("ตอนนี้ไม่มีประกาศที่เปิดอยู่ ลงประกาศใหม่ได้จากปุ่มด้านบน").font(.app(.body)).foregroundStyle(.ink2) }
             else { Rows(open) { j in OpenJobRow(job: j, addon: addon) { await list.load() } }.padding(.vertical, -4) }
+        }
+        if !removed.isEmpty {
+            Card(spacing: 4) {
+                CardHead("\(RemovedTag.text) \(removed.count)", sub: "มีแค่คุณที่ยังเห็นประกาศเหล่านี้ จ้างจากประกาศไม่ได้ งานที่จ่ายเงินแล้วทำต่อได้ตามเดิม")
+                Rows(removed) { j in Row(j.title, sub: "ได้ \(Int(j.proposalCount)) ข้อเสนอ ลงเมื่อ \(Fmt.thai(j.createdAt))", action: { Router.shared.go(.job(j.id)) }) }
+            }
         }
         if !closed.isEmpty {
             Card(spacing: 4) {

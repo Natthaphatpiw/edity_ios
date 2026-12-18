@@ -17,9 +17,9 @@ struct ServiceFormScreen: View {
     }
 
     var body: some View {
-        if let s = start.value, id == nil || s.service != nil { ServiceEditor(service: s.service, profile: s.profile) } else {
+        if let s = start.value, id == nil || s.service?.removed == false { ServiceEditor(service: s.service, profile: s.profile) } else {
             Screen(id == nil ? "ลงบริการใหม่" : "แก้ไขบริการ") {
-                Load(start) { _ in Card { EmptyNote(.store, "ไม่พบบริการนี้ในบัญชีของคุณ", button: "กลับไปรายการบริการ") { Router.shared.back() } } } skeleton: { ForEach(0..<2, id: \.self) { _ in Card { RowSkeleton(rows: 4) } } }
+                Load(start) { s in Card { EmptyNote(.store, s.service?.title ?? "ไม่พบบริการนี้ในบัญชีของคุณ", s.service == nil ? nil : Labels.removedNotes[RemovableTarget.service], button: "กลับไปรายการบริการ") { Router.shared.back() } } } skeleton: { ForEach(0..<2, id: \.self) { _ in Card { RowSkeleton(rows: 4) } } }
             }
         }
     }

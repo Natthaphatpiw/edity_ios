@@ -31,6 +31,7 @@ struct ServiceScreen: View {
 
     @ViewBuilder private func content(_ d: ServicePage) -> some View {
         let s = d.service, c = d.creator
+        if s.removed { RemovedNote(.service) }
         Card {
             Text(s.title).font(.app(.title, .semibold)).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
             Button { Router.shared.go(.creator(c.handle)) } label: {

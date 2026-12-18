@@ -67,13 +67,67 @@ struct SafetyTests {
         #expect(shut.text == "เงินยังพักไว้จนกว่าจะตัดสิน")
     }
 
+    // MARK: what an admin took down
+
+    private func read<T: Decodable>(_ type: T.Type, _ json: String) throws -> T { try JSONDecoder().decode(type, from: Data(json.utf8)) }
+    private let gone = #""removedAt":"2026-12-18T05:00:00.000Z""#
+
+    @Test func onlyWhatHasATimeIsTakenDown() throws {
+        #expect(try read(OrderMessage.self, #"{"id":"m1","from":"buyer","text":"x",\#(gone)}"#).removed)
+        #expect(try read(OrderReview.self, #"{"id":"r1",\#(gone)}"#).removed)
+        #expect(try read(ServiceCard.self, #"{"id":"s1",\#(gone)}"#).removed)
+        #expect(try read(CreatorService.self, #"{"id":"s1",\#(gone)}"#).removed)
+        // an answer from before the field, and one that was put back
+        #expect(try !read(CreatorService.self, #"{"id":"s1"}"#).removed)
+        #expect(try !read(OrderMessage.self, #"{"id":"m1","removedAt":null}"#).removed)
+    }
+
+    @Test func aPostTakenDownIsNotOpen() throws {
+        #expect(try read(JobPost.self, #"{"id":"j1","status":"open"}"#).isOpen)
+        #expect(try !read(JobPost.self, #"{"id":"j1","status":"open",\#(gone)}"#).isOpen)
+    }
+
+    @Test func aReviewTakenDownCountsInNoAverage() throws {
+        let all = try [read(OrderReview.self, #"{"id":"r1","rating":1,\#(gone)}"#), read(OrderReview.self, #"{"id":"r2","rating":5}"#)]
+        #expect(all.standing.map(\.id) == ["r2"])
+    }
+
+    @MainActor @Test func anOrderWhoseSourceWentCanOnlyBeCalledOff() throws {
+        let service = #"{"id":"o1","status":"awaiting_payment","serviceId":"s1","sourceRemoved":true}"#, job = #"{"id":"o1","status":"awaiting_payment","jobId":"j1","sourceRemoved":true}"#
+        for (json, word, why) in [(service, "บริการ", Labels.sourceRemoved["service"]), (job, "ประกาศงาน", Labels.sourceRemoved["job"])] {
+            for party in ["buyer", "creator"] {
+                let d = try room(json, party: party), s = OrderStep.of(d, checking: nil, skipsParcel: false, now: .now)
+                #expect(s.title == "ออเดอร์นี้ไปต่อไม่ได้")
+                #expect(s.text?.contains("ทีม Edity นำ\(word)ของออเดอร์นี้ออก") == true)
+                #expect(s.main == nil)
+                #expect(s.links.map(\.act) == [.open(.cancel)])
+                #expect(d.order.employerNext.text == why)
+                #expect(d.order.creatorNext.text == why)
+                #expect(!d.order.employerNext.mine)
+                // the chat itself is open
+                #expect(!d.order.closed)
+            }
+        }
+        // paid work goes on as it was
+        let paid = try room(#"{"id":"o1","status":"in_progress","serviceId":"s1"}"#, party: "creator")
+        #expect(!paid.order.stuck)
+        #expect(paid.order.stuckText == nil)
+    }
+
+    @MainActor @Test func theBuyerSeesTheirReviewWasTakenDown() throws {
+        func step(_ review: String) throws -> OrderStep { OrderStep.of(try room(#"{"id":"o1","status":"completed","review":{"id":"r1","rating":1,"text":"แย่"\#(review)}}"#, party: "buyer"), checking: nil, skipsParcel: false, now: .now) }
+        #expect(try step("").removed == nil)
+        #expect(try step("," + gone).removed == .review)
+        #expect(try step("," + gone).main == nil)
+    }
+
     @Test func theAddressOfTheBlockedListOpensIt() {
         #expect(Route.of(URL(string: "https://www.edityaicreate.com/account/settings/blocked")!)?.route == .accountBlocked)
         #expect(Route.of(URL(string: "https://www.edityaicreate.com/account/settings/security")!)?.route == .settings)
     }
 
     @Test func wordsFollowTheHouseRules() {
-        let words = Labels.reportReasons.items.map(\.label) + Labels.reportTargets.items.map(\.label) + Safety.blockDetails + [Safety.received]
+        let words = Labels.reportReasons.items.map(\.label) + Labels.reportTargets.items.map(\.label) + Safety.blockDetails + [Safety.received, RemovedTag.text] + Labels.removedNotes.items.map(\.label) + Labels.sourceRemoved.items.map(\.label)
         for w in words { #expect(!w.contains { "·—–".contains($0) || $0.unicodeScalars.contains { $0.properties.isEmojiPresentation } }, "\(w)") }
     }
 }

@@ -74,7 +74,7 @@ final class KitDesk {
     }
 
     private func cards(_ cr: PublicMediaKitCreator) -> [ServiceCard] {
-        (page.value?.services ?? []).filter { $0.status == "published" }.map { s in
+        (page.value?.services ?? []).filter { $0.status == "published" && !$0.removed }.map { s in
             var c = ServiceCard()
             c.id = s.id; c.creatorId = s.creatorId; c.title = s.title; c.category = s.category; c.platforms = s.platforms; c.cover = s.cover; c.description = s.description
             c.packages = s.packages; c.rating = s.rating; c.reviewCount = s.reviewCount; c.orders = s.orders; c.status = s.status
