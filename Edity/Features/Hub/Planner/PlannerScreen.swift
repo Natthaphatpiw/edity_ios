@@ -132,7 +132,7 @@ struct PlannerScreen: View {
             if case .failed(let e) = await store.patch(idea, ["scriptData": JSONValue(encoding: s) ?? .null], quiet: true) { throw e }
             return
         }
-        let body: PlannerStore.Patch = ["kind": "content", "title": .string(String(s.product.prefix(120))), "status": "script", "platforms": ["tiktok"], "scriptData": JSONValue(encoding: s) ?? .null]
+        let body: PlannerStore.Patch = ["kind": "content", "title": .string(s.product.cut(120)), "status": "script", "platforms": ["tiktok"], "scriptData": JSONValue(encoding: s) ?? .null]
         switch await store.create(body, quiet: true) { case .ok(let i): idea = i.id; case .failed(let e): throw e }
     }
 

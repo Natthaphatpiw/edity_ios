@@ -32,7 +32,7 @@ struct ServiceDraft: Equatable {
         faq = s.faq.map { Question(q: $0.q, a: $0.a) }
     }
 
-    static func length(_ s: String) -> Int { s.trimmingCharacters(in: .whitespacesAndNewlines).count }
+    static func length(_ s: String) -> Int { s.trimmingCharacters(in: .whitespacesAndNewlines).length }
 
     /// what stops this form from being saved, in the order the fields appear
     var problems: [String] {

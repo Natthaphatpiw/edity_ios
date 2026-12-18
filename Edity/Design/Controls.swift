@@ -413,13 +413,13 @@ struct TextInput: View {
             VStack(alignment: .trailing, spacing: 4) {
                 if let lines { TextField("", text: $text, prompt: Text(prompt).foregroundStyle(.muted), axis: .vertical).lineLimit(lines) }
                 else { TextField("", text: $text, prompt: Text(prompt).foregroundStyle(.muted)) }
-                if let limit, text.count > limit * 4 / 5 { Text("\(text.count)/\(limit)").font(.app(.tiny)).monospacedDigit().foregroundStyle(text.count > limit ? .bad : .muted) }
+                if let limit, text.length > limit * 4 / 5 { Text("\(text.length)/\(limit)").font(.app(.tiny)).monospacedDigit().foregroundStyle(text.length > limit ? .bad : .muted) }
             }
             .fieldBox(bad: said != nil)
             .accessibilityLabel(title.isEmpty ? prompt : title).accessibilityHint(said ?? "")
             .leaves($left, after: text)
             .onChange(of: left) { if let t = check?() { AccessibilityNotification.Announcement(t).post() } }
-            .onChange(of: text) { _, new in if let limit, new.count > limit { text = String(new.prefix(limit)) } }
+            .onChange(of: text) { _, new in if let limit, new.length > limit { text = new.cut(limit) } }
         }
     }
 }

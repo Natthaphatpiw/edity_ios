@@ -47,6 +47,17 @@ enum Fmt {
         return s
     }
 
+    /// "เมื่อสักครู่", "4 ชม. ที่แล้ว", "เมื่อวาน", and the day itself after a week
+    static func ago(_ s: String?, now: Date = .now) -> String {
+        guard let d = date(s) else { return "" }
+        let min = Int(now.timeIntervalSince(d) / 60)
+        if min < 1 { return "เมื่อสักครู่" }
+        if min < 60 { return "\(min) นาทีที่แล้ว" }
+        if min < 24 * 60 { return "\(min / 60) ชม. ที่แล้ว" }
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: d), to: calendar.startOfDay(for: now)).day ?? 0
+        return days <= 1 ? "เมื่อวาน" : days < 7 ? "\(days) วันที่แล้ว" : thai(d)
+    }
+
     /// "อีก 2 วัน 4 ชม."
     static func left(_ s: String?, now: Date = .now) -> String {
         guard let d = date(s) else { return "" }
@@ -65,5 +76,16 @@ enum Fmt {
         let gb = b / 1_073_741_824
         if gb >= 1 { var s = String(format: gb >= 10 ? "%.0f" : "%.1f", gb); if s.hasSuffix(".0") { s.removeLast(2) }; return s + " GB" }
         return b >= 1_048_576 ? "\(Int((b / 1_048_576).rounded())) MB" : "\(max(1, Int((b / 1024).rounded()))) KB"
+    }
+}
+
+extension String {
+    /// The length as the website and the server count it: a Thai vowel or tone mark over a letter is one more, so a text that
+    /// looks 1,500 long is nearer 2,000. A limit or a minimum counted in any other way would let the server cut the end off.
+    var length: Int { utf16.count }
+    /// at most that long, and no letter cut in half
+    func cut(_ n: Int) -> String {
+        guard length > n else { return self }
+        return String(self[..<rangeOfComposedCharacterSequence(at: utf16.index(startIndex, offsetBy: n)).lowerBound])
     }
 }

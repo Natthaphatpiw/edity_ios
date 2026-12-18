@@ -27,7 +27,7 @@ struct PlannerSteps: View {
                 Image(systemName: c.done ? "checkmark.circle.fill" : "circle").font(.system(size: 23)).foregroundStyle(c.done ? .ink : .n400).frame(width: 44, height: 44).contentShape(.rect)
             }
             .accessibilityLabel(c.text).accessibilityValue(c.done ? "ทำแล้ว" : "ยังไม่ทำ")
-            TextField("ขั้นตอน", text: Binding { list.first { $0.id == c.id }?.text ?? "" } set: { t in change(c.id, now: false) { $0.text = String(t.prefix(160)) } })
+            TextField("ขั้นตอน", text: Binding { list.first { $0.id == c.id }?.text ?? "" } set: { t in change(c.id, now: false) { $0.text = t.cut(160) } })
                 .font(.app(.body)).foregroundStyle(c.done ? .ink2 : .ink).strikethrough(c.done).tint(.skyDeep).submitLabel(.done).frame(minHeight: 44)
             Button { draft.set(\.checklist, .checklist, list.filter { $0.id != c.id }, now: true) } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(.ink2).frame(width: 44, height: 44).contentShape(.rect) }
                 .accessibilityLabel("ลบขั้น \(c.text)")
@@ -43,7 +43,7 @@ struct PlannerSteps: View {
     }
 
     private func add() {
-        let t = String(step.trimmedText.prefix(160))
+        let t = step.trimmedText.cut(160)
         guard !t.isEmpty, list.count < 30 else { return }
         draft.set(\.checklist, .checklist, list + [PlannerCheck(id: "c_" + String(UUID().uuidString.prefix(8)).lowercased(), text: t, done: false)], now: true)
         step = ""

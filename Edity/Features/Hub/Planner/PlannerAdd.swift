@@ -11,7 +11,7 @@ struct PlannerAddPanel: View {
     var body: some View {
         Panel("เพิ่มลงแพลนเนอร์", "เก็บเป็นไอเดียไว้ก่อน วันและรายละเอียดใส่ทีหลังได้") {
             TextField("", text: $text, prompt: Text("ไอเดียหรืองาน").foregroundStyle(.muted)).focused($typing).submitLabel(.done).onSubmit(add).fieldBox().accessibilityLabel("ไอเดียหรืองาน")
-                .onChange(of: text) { _, t in if t.count > 120 { text = String(t.prefix(120)) } }
+                .onChange(of: text) { _, t in if t.length > 120 { text = t.cut(120) } }
             Button("เก็บเป็นไอเดีย", action: add).buttonStyle(.inkLarge).disabled(text.trimmedText.isEmpty)
             VStack(spacing: 0) {
                 row(.content, .video, "คลิปพร้อมวันและขั้นตอน", "ใส่วันโพสต์ เช็กลิสต์ และโน้ต")

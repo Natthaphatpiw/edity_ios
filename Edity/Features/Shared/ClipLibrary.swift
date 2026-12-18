@@ -16,7 +16,7 @@ enum ClipLibrary {
         let sent = try await Upload.file(file.url, as: .video, name: file.name, progress: progress)
         var body: [String: JSONValue] = ["url": .string(sent.url), "duration": .number(file.duration), "width": .number(file.width), "height": .number(file.height), "source": .string(source)]
         let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        body["title"] = .string(name.isEmpty ? "คลิปจาก Edity" : String(name.prefix(100)))
+        body["title"] = .string(name.isEmpty ? "คลิปจาก Edity" : name.cut(100))
         // a clip without a poster still plays
         if let poster = await file.poster(), let t = try? await Upload.data(poster, as: .image, name: "poster.jpg", type: "image/jpeg") { body["thumb"] = .string(t.url) }
         body["aspectRatio"] = (aspect ?? project?.aspectRatio.rawValue).map { .string($0) }

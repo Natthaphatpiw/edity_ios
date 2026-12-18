@@ -420,12 +420,3 @@ final class ProjectSync {
 
     private static func size(_ f: URL) -> Double { Double((try? f.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
 }
-
-extension String {
-    /// at most so many characters as the website and the server count them, and none cut in half
-    func cut(_ n: Int) -> String {
-        var s = self
-        while s.utf16.count > n { s.removeLast() }
-        return s
-    }
-}

@@ -122,7 +122,7 @@ private struct OrderFoot: View {
                 .lineLimit(1...4).focused($writing).font(.app(.body)).foregroundStyle(.ink).tint(.skyDeep)
                 .padding(.horizontal, 18).padding(.vertical, 12).frame(minHeight: 48).background(.white, in: .rect(cornerRadius: 24, style: .continuous)).typedBox(24).lift()
                 .accessibilityLabel("ข้อความ")
-                .onChange(of: desk.words) { _, t in if t.count > 1000 { desk.words = String(t.prefix(1000)) } }
+                .onChange(of: desk.words) { _, t in if t.length > 1000 { desk.words = t.cut(1000) } }
             SendButton(off: desk.words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
                 let text = desk.words.trimmingCharacters(in: .whitespacesAndNewlines)
                 try await desk.say(text)

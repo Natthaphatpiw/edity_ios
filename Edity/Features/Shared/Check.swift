@@ -13,5 +13,10 @@ enum Check {
     static func linkProblem(_ s: String) -> String? { let t = tidy(s); return t.isEmpty || t.wholeMatch(of: /(?:https?:\/\/)?[^\s<>"'\/:@]+\.[^\s<>"'\/:@]{2,}(?:[:\/?#][^\s<>"']*)?/) != nil ? nil : "ลิงก์นี้ยังไม่ครบ คัดลอกมาวางทั้งลิงก์" }
     /// the server's own rule for the name in a profile's address
     static func handleProblem(_ s: String) -> String? { s.isEmpty || s.wholeMatch(of: /[a-z0-9][a-z0-9._]{2,23}/) != nil ? nil : "ใช้ได้เฉพาะ a-z ตัวเลข จุด และขีดล่าง ยาว 3 ถึง 24 ตัว" }
-    static func short(_ s: String, _ least: Int, _ say: String) -> String? { s.trimmingCharacters(in: .whitespacesAndNewlines).count < least ? say : nil }
+    /// the website's words for a text that has to be longer
+    static func tooShort(_ s: String, _ least: Int) -> String? {
+        let n = s.trimmingCharacters(in: .whitespacesAndNewlines).length
+        return n >= least ? nil : n == 0 ? "เขียนอย่างน้อย \(least) ตัวอักษร" : "สั้นไป เขียนอีก \(least - n) ตัวอักษร"
+    }
+    static func short(_ s: String, _ least: Int, _ say: String) -> String? { s.trimmingCharacters(in: .whitespacesAndNewlines).length < least ? say : nil }
 }

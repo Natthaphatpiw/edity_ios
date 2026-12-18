@@ -63,7 +63,7 @@ struct CommentBar: View {
                     .lineLimit(1...4).focused(writing).font(.app(.body)).foregroundStyle(.ink).tint(.skyDeep)
                     .padding(.horizontal, 18).padding(.vertical, 12).frame(minHeight: 48).background(.white, in: .rect(cornerRadius: 24, style: .continuous)).typedBox(24).lift()
                     .accessibilityLabel("คอมเมนต์ที่วินาที \(Fmt.clock(when))")
-                    .onChange(of: text) { _, t in if t.count > 600 { text = String(t.prefix(600)) } }
+                    .onChange(of: text) { _, t in if t.length > 600 { text = t.cut(600) } }
                 Button(action: send) {
                     ZStack { if busy { ProgressView().tint(.white) } else { Image(systemName: "arrow.up").font(.system(size: 18, weight: .bold)).foregroundStyle(.white) } }.frame(width: 48, height: 48).background(ready || busy ? Color.ink : .n400, in: .circle)
                 }
