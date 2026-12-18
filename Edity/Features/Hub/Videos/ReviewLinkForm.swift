@@ -5,7 +5,10 @@ import SwiftUI
 struct ReviewLinkForm: View {
     let video: CreatorVideo
     @State private var store = VideoStore.shared
-    @State private var orders = Loader<Paged<Order>> { try await API.get("/v1/market/orders") }
+    // both are chosen in a menu, so all of them are needed:
+    // only jobs this account works on, at the step where a draft is expected, and links that can take another round
+    @State private var orders = Loader<[Order]> { try await Pages<OrdersPage>("/v1/market/orders", ["side": "creator", "state": "drafting"]).all() }
+    @State private var links = Loader<[ReviewLink]> { try await Pages<Paged<ReviewLink>>("/v1/reviews/mine", ["open": "1"]).all() }
     @State private var job = ClipJob()
     @State private var order: String
     @State private var replace: String
@@ -21,9 +24,8 @@ struct ReviewLinkForm: View {
         _order = State(initialValue: orderId ?? ""); _replace = State(initialValue: replace ?? ""); _title = State(initialValue: video.title)
     }
 
-    /// only jobs this account works on, at the step where a draft is expected
-    private var jobs: [Order] { (orders.value?.items ?? []).filter { $0.buyerId != Session.shared.user?.id && ($0.status == .inProgress || $0.status == .revisionRequested) } }
-    private var open: [ReviewLink] { (store.links.value?.items ?? []).filter { $0.orderId == nil && !$0.released } }
+    private var jobs: [Order] { orders.value ?? [] }
+    private var open: [ReviewLink] { links.value ?? [] }
     private var orderReady: Bool { order.isEmpty || jobs.contains { $0.id == order } }
 
     var body: some View {
@@ -37,7 +39,7 @@ struct ReviewLinkForm: View {
                 } else { Button("เสร็จแล้ว") { dismiss() }.buttonStyle(.inkLarge) }
             }
         }
-        .task { async let a: Void = orders.load(); async let b: Void = store.links.load(); _ = await (a, b) }
+        .task { async let a: Void = orders.load(); async let b: Void = links.load(); _ = await (a, b) }
         .onChange(of: order) { replace = "" }
     }
 
@@ -88,7 +90,7 @@ struct ReviewLinkForm: View {
                 a = try await API.send("POST", "/v1/reviews", JSONValue.object(body), timeout: 60)
             }
             withAnimation(.move) { made = a.review }
-            await store.links.load()
+            await store.loadLinks()
         }
     }
     private struct Answer: Decodable { let review: ReviewLink }

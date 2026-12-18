@@ -23,6 +23,9 @@ final class ChatReads {
         UserDefaults.standard.set(seen, forKey: Self.key)
     }
 
+    /// a list carries only this many messages of an order, the newest
+    static let most = 30
+
     /// messages of the other side that were not on screen yet
     func unread(_ o: Order, me: OrderParty) -> Int {
         let until = max(seen[o.id] ?? 0, from)

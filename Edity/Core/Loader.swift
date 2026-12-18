@@ -2,10 +2,12 @@ import SwiftUI
 
 /// One thing read from the server, with the four states every screen has to draw.
 ///
-///     @State private var jobs = Loader<Paged<JobPost>> { try await API.get("/v1/market/jobs") }
-///     Load(jobs) { page in … } skeleton: { … }
+///     @State private var job = Loader<JobPost> { try await API.get("/v1/market/jobs/\(id)") }
+///     Load(job) { j in … } skeleton: { … }
+///
+/// A list that comes in pages is a `Pages`.
 @MainActor @Observable
-final class Loader<Value> {
+class Loader<Value> {
     enum Phase { case waiting, failed(String), ready }
 
     private(set) var value: Value?
@@ -23,13 +25,18 @@ final class Loader<Value> {
         do {
             let v = try await fetch()
             guard mine == turn else { return }
-            value = v
-            phase = .ready
+            took(v)
         } catch {
             guard mine == turn, let text = error.thai else { return }
-            if value == nil { phase = .failed(text) } else { Toast.show(text, .bad) }
+            if value != nil, keeps { Toast.show(text, .bad) } else { value = nil; phase = .failed(text) }
         }
     }
+
+    /// whether what is shown still stands when reading again did not work
+    var keeps: Bool { true }
+
+    /// an answer that counts, on its way to the screen
+    func took(_ v: Value) { set(v) }
 
     /// forget what is shown: for a change of filter
     func reset() { value = nil; phase = .waiting }

@@ -1,9 +1,18 @@
 import SwiftUI
 
-/// Every job with somebody at the other end, the creator's and the employer's in one list, newest first.
+/// Every job with somebody at the other end, the creator's and the employer's in one list, the latest word first.
 struct ChatsScreen: View {
-    enum Side: Hashable { case all, waiting, take, hire }
-    @State private var list = Loader<Paged<Order>> { try await API.get("/v1/market/orders") }
+    enum Side: Hashable {
+        case all, waiting, take, hire
+        var query: [String: String?] {
+            var q: [String: String?] = ["sort": "activity"]
+            switch self { case .all: break; case .waiting: q["state"] = "waiting"; case .take: q["side"] = "creator"; case .hire: q["side"] = "buyer" }
+            return q
+        }
+    }
+    @State private var list = Pages<OrdersPage>("/v1/market/orders", Side.all.query)
+    /// for both sides together: the counts of one side do not know the other
+    @State private var counts = OrderCounts()
     @State private var side = Side.all
     @State private var session = Session.shared
     @State private var waiting = Waiting.shared
@@ -13,14 +22,24 @@ struct ChatsScreen: View {
         TabScreen("แชท", spacing: 14, refresh: { await load() }) {
             if session.signedIn {
                 if session.creator != nil { invites }
-                Load(list) { page in if page.items.isEmpty { empty } else { rows(page.items) } } skeleton: { Card { RowSkeleton(rows: 5) } }
+                parts
+                Load(list) { page in if counts.buying + counts.selling == 0, page.items.isEmpty { empty } else { rows(page.items) } } skeleton: { Card { RowSkeleton(rows: 5) } }
             } else if session.ready {
                 Card { EmptyNote(.chat, "เข้าสู่ระบบเพื่อดูแชทของคุณ", "ทุกงานคุยกันในออเดอร์ของงานนั้น ทั้งงานที่รับและงานที่จ้าง", button: "เข้าสู่ระบบ") { router.signIn() } }
             } else { Card { RowSkeleton(rows: 5) } }
         }
-        .onChange(of: session.user?.id) { _, now in list.reset(); side = .all; if now != nil { Task { await load() } } }
+        .onChange(of: session.user?.id) { _, now in side = .all; list.ask(side.query); list.reset(); counts = OrderCounts(); if now != nil { Task { await load() } } }
+        .onChange(of: list.value?.counts, initial: true) { _, now in if let now, side == .all || side == .waiting { counts = now } }
         // coming back from an order or from another tab: somebody may have written
         .onChange(of: router.place == .chats && router.atRoot) { _, here in if here, session.signedIn { Task { await load() } } }
+    }
+
+    private func look(_ s: Side) {
+        guard s != side else { return }
+        side = s
+        list.ask(s.query)
+        list.reset()
+        Task { await list.load() }
     }
 
     private func load() async {
@@ -39,21 +58,28 @@ struct ChatsScreen: View {
         return .init(mine: n.mine, done: !n.mine && [.completed, .cancelled, .refunded].contains(o.status), text: n.text)
     }
 
-    @ViewBuilder private func rows(_ all: [Order]) -> some View {
-        let sorted = all.sorted { $0.lastAt > $1.lastAt }, due = sorted.filter { next($0).mine }
-        let both = sorted.contains(where: mine) && sorted.contains { !mine($0) }
-        if both || !due.isEmpty {
-            ChipRow {
-                Chip("ทั้งหมด", on: side == .all) { side = .all }
-                if !due.isEmpty { Chip("รอคุณ \(due.count)", on: side == .waiting) { side = .waiting } }
-                if both { Chip("งานที่รับ", on: side == .take) { side = .take }; Chip("งานที่จ้าง", on: side == .hire) { side = .hire } }
-            }
-        }
-        let shown = sorted.filter { o in switch side { case .all: true; case .waiting: next(o).mine; case .take: !mine(o); case .hire: mine(o) } }
+    @ViewBuilder private func rows(_ shown: [Order]) -> some View {
+        // the server puts what is over last, so both groups stay whole while the list grows
         let live = shown.filter { !next($0).done }, over = shown.filter { next($0).done }
-        if shown.isEmpty { Card { EmptyNote(.chat, "ไม่มีงานที่รอคุณ", button: "ดูทั้งหมด") { side = .all } } }
+        if shown.isEmpty { Card { EmptyNote(.chat, side == .waiting ? "ไม่มีงานที่รอคุณ" : "ยังไม่มีงานในกลุ่มนี้", button: "ดูทั้งหมด") { look(.all) } } }
         if !live.isEmpty { group(live) }
         if !over.isEmpty { Text("จบแล้ว").font(.app(.lead, .semibold)).foregroundStyle(.ink).padding(.horizontal, 4).padding(.top, 6).accessibilityAddTraits(.isHeader); group(over) }
+        MoreRows(list)
+    }
+
+    /// which part of the list, each with how many there are; they stay while another part is read
+    @ViewBuilder private var parts: some View {
+        let buying = Int(counts.buying), selling = Int(counts.selling), due = Int(counts.waiting)
+        if buying > 0 && selling > 0 || due > 0 {
+            ChipRow {
+                Chip("ทั้งหมด \(Fmt.number(Double(buying + selling)))", on: side == .all) { look(.all) }
+                if due > 0 || side == .waiting { Chip("รอคุณ \(Fmt.number(Double(due)))", on: side == .waiting) { look(.waiting) } }
+                if buying > 0 && selling > 0 {
+                    Chip("งานที่รับ \(Fmt.number(Double(selling)))", on: side == .take) { look(.take) }
+                    Chip("งานที่จ้าง \(Fmt.number(Double(buying)))", on: side == .hire) { look(.hire) }
+                }
+            }
+        } else { HowMany(buying + selling, "งาน") }
     }
     private func group(_ l: [Order]) -> some View { Card(padding: 0) { Rows(l) { o in ChatRow(o: o, buyer: mine(o), next: next(o)) }.padding(.horizontal, Metrics.cardPadding).padding(.vertical, 4) } }
 
@@ -102,7 +128,7 @@ private struct ChatRow: View {
         }
         .buttonStyle(RowPress())
         .accessibilityElement(children: .combine)
-        .accessibilityValue([unread > 0 ? "ข้อความใหม่ \(unread)" : "", next.mine ? "รอคุณ" : ""].filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityValue([unread > 0 ? "ข้อความใหม่ \(unread)\(unread >= ChatReads.most ? " ขึ้นไป" : "")" : "", next.mine ? "รอคุณ" : ""].filter { !$0.isEmpty }.joined(separator: ", "))
     }
 
     /// a message newer than the last step says more than the step; a job that waits for this person always says so

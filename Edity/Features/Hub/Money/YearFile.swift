@@ -6,6 +6,7 @@ enum YearFile {
     private struct Payer { var taxId = "", count = 0, gross = 0.0, wht = 0.0, missing = 0 }
     private enum Cell { case text(String), number(Double) }
 
+    /// `f.payouts` must be all of them, not the first page
     static func make(_ f: FinanceSummary) throws -> URL {
         let file = URL.temporaryDirectory.appending(path: "edity-รายได้-\(Books.be(Int(f.year))).csv")
         try Data(("\u{feff}" + text(f)).utf8).write(to: file)

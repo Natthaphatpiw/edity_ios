@@ -2,23 +2,27 @@ import SwiftUI
 
 /// Orders this account pays for, grouped by whose move it is.
 struct EmployerOrdersScreen: View {
-    @State private var list = Loader<[Order]> { try await API.ordersIBuy() }
+    // the same account can also be the creator of other orders; those live in Creator Hub.
+    // what waits comes first and what is over last, so the groups stay whole while the list grows
+    @State private var list = Pages<OrdersPage>("/v1/market/orders", ["side": "buyer", "sort": "turn"])
 
     var body: some View {
         EmployerGate {
             Screen("ออเดอร์", refresh: { await list.load() }) {
-                Load(list) { orders in
+                Load(list) { page in
+                    let orders = page.items, n = page.counts
                     if orders.isEmpty {
                         Card { EmptyNote(.receipt, "ยังไม่มีออเดอร์", "ออเดอร์เกิดขึ้นเมื่อคุณรับข้อเสนอจากประกาศงาน หรือจ้างแพ็กเกจจากหน้าโปรไฟล์ครีเอเตอร์", button: "หาครีเอเตอร์") { Router.shared.go(.employerFind) } }
                     } else {
                         Text("งานที่คุณจ้างครีเอเตอร์ เงินพักไว้ที่ Safe Pay จนงานเสร็จตามที่ตกลง").font(.app(.small)).foregroundStyle(.n700).padding(.horizontal, 4)
                         let mine = orders.filter { $0.employerNext.mine }
                         Card {
-                            HStack(spacing: 8) { Text("รอคุณอยู่").font(.app(.heading, .semibold)).foregroundStyle(.ink); if !mine.isEmpty { Count(mine.count) } }.accessibilityElement(children: .ignore).accessibilityLabel("รอคุณอยู่ \(mine.count) ออเดอร์").accessibilityAddTraits(.isHeader)
+                            HStack(spacing: 8) { Text("รอคุณอยู่").font(.app(.heading, .semibold)).foregroundStyle(.ink); if n.waiting > 0 { Count(Int(n.waiting)) } }.accessibilityElement(children: .ignore).accessibilityLabel("รอคุณอยู่ \(Int(n.waiting)) ออเดอร์").accessibilityAddTraits(.isHeader)
                             if mine.isEmpty { Text("ไม่มีออเดอร์ที่รอคุณ").font(.app(.body)).foregroundStyle(.ink2) } else { rows(mine) }
                         }
-                        group("กำลังเดินงาน", orders.filter { !$0.employerNext.mine && !$0.employerNext.done })
-                        group("จบแล้ว", orders.filter { $0.employerNext.done })
+                        group("กำลังเดินงาน", n.moving, orders.filter { !$0.employerNext.mine && !$0.employerNext.done })
+                        group("จบแล้ว", n.done, orders.filter { $0.employerNext.done })
+                        MoreRows(list)
                     }
                 } skeleton: { Card { RowSkeleton() } }
             }
@@ -26,8 +30,8 @@ struct EmployerOrdersScreen: View {
         }
     }
 
-    @ViewBuilder private func group(_ title: String, _ orders: [Order]) -> some View {
-        if !orders.isEmpty { Card { CardHead("\(title) \(orders.count)"); rows(orders) } }
+    @ViewBuilder private func group(_ title: String, _ n: Double, _ orders: [Order]) -> some View {
+        if !orders.isEmpty { Card { CardHead("\(title) \(Fmt.number(n))"); rows(orders) } }
     }
     private func rows(_ orders: [Order]) -> some View { Rows(orders) { EmployerOrderLine(order: $0) }.padding(.vertical, -4) }
 }

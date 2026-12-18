@@ -27,6 +27,8 @@ struct OrderRoom: Decodable {
     var creator: CreatorProfile?
     var brief: Brief?
     var contact: Contact?
+    /// `order.messages` is the newest end of the conversation: where the messages before it start, and how many there are
+    var messagesPage: PageInfo?
 
     var isBuyer: Bool { party == .buyer }
     var canCreator: Bool { party == .creator || actingAsDemoCreator }

@@ -13,7 +13,7 @@ struct SoundPanel: View {
     @State private var kind = "music"
     @State private var words = ""
     @State private var category = ""
-    @State private var shelf = SoundShelf.shared
+    @State private var online = Pages<SoundsPage>("/v1/sounds", ["kind": "music"], size: 40)
     @State private var ear = SoundTaste()
 
     private static let names: [String: [(String, String)]] = [
@@ -24,31 +24,41 @@ struct SoundPanel: View {
 
     private struct Line: Identifiable {
         let sound: ShelfSound
-        let category: String, note: String, hay: String
+        let category: String, note: String
         var id: String { sound.id }
     }
 
-    private var lines: [Line] {
-        let names = Self.names[kind] ?? [], label = Dictionary(uniqueKeysWithValues: names)
-        let own = (kind == "music" ? ShelfSound.music : ShelfSound.effects).map { s in
-            Line(sound: s, category: Self.builtIn[s.category] ?? Self.builtIn[s.id] ?? "", note: s.use.replacingOccurrences(of: " · ", with: ", "), hay: "\(s.label) \(s.use) \(s.tags.joined(separator: " "))".lowercased())
+    private var needle: String { words.trimmingCharacters(in: .whitespaces).lowercased() }
+    /// the library is searched by the server: a page of it is not all there is
+    private var ask: [String: String?] { ["kind": kind, "category": category, "q": needle] }
+
+    /// the sounds that come with the app, searched here
+    private var own: [Line] {
+        (kind == "music" ? ShelfSound.music : ShelfSound.effects).compactMap { s in
+            let cat = Self.builtIn[s.category] ?? Self.builtIn[s.id] ?? ""
+            guard category.isEmpty || cat == category, needle.isEmpty || "\(s.label) \(s.use) \(s.tags.joined(separator: " "))".lowercased().contains(needle) else { return nil }
+            return Line(sound: s, category: cat, note: s.use.replacingOccurrences(of: " · ", with: ", "))
         }
-        let online = (shelf.sounds[kind] ?? []).map { s in
+    }
+    private var found: [Line] {
+        let label = Dictionary(uniqueKeysWithValues: Self.names[kind] ?? [])
+        return online.items.filter { $0.kind.rawValue == kind }.map { s in
             let note = [label[s.category], s.author, s.sourceName, s.licence].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
-            return Line(sound: ShelfSound(id: s.id, kind: kind, label: s.label, duration: s.duration, use: note, tags: s.tags, category: s.category, url: s.url), category: s.category, note: note, hay: "\(s.label) \(s.title) \(s.tags.joined(separator: " ")) \(label[s.category] ?? "") \(s.author)".lowercased())
+            return Line(sound: ShelfSound(id: s.id, kind: kind, label: s.label, duration: s.duration, use: note, tags: s.tags, category: s.category, url: s.url), category: s.category, note: note)
         }
-        let order = Dictionary(uniqueKeysWithValues: names.enumerated().map { ($1.0, $0) })
-        return own + online.sorted { (order[$0.category] ?? 99, $0.sound.label) < (order[$1.category] ?? 99, $1.sound.label) }
+    }
+    /// the categories that have something in them
+    private var used: [(String, String)] {
+        let here = Set((kind == "music" ? ShelfSound.music : ShelfSound.effects).map { Self.builtIn[$0.category] ?? Self.builtIn[$0.id] ?? "" } + (online.value?.categories ?? []))
+        return (Self.names[kind] ?? []).filter { here.contains($0.0) }
     }
 
     var body: some View {
-        let all = lines, needle = words.trimmingCharacters(in: .whitespaces).lowercased()
-        let used = (Self.names[kind] ?? []).filter { n in all.contains { $0.category == n.0 } }
-        let shown = all.filter { (category.isEmpty || $0.category == category) && (needle.isEmpty || $0.hay.contains(needle)) }
+        let own = own, found = found, used = used, stale = online.stale || online.query != ask
         ToolPanel("เสียง", model, scrolls: false) {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
-                    own
+                    ownFiles
                     PanelHint("ใช้ในคลิปขายของได้ ไม่ต้องให้เครดิต กดบวกเพื่อวางลงไทม์ไลน์")
                     Segmented([("music", "เพลงประกอบ"), ("sfx", "เสียงเอฟเฟกต์")], value: $kind)
                     HStack(spacing: 8) {
@@ -66,8 +76,10 @@ struct SoundPanel: View {
                         }
                         .scrollIndicators(.hidden)
                     }
-                    ForEach(shown) { row($0) }
-                    foot(empty: shown.isEmpty)
+                    if online.value != nil, !stale { HowMany(own.count + online.total, "เสียง") }
+                    ForEach(own) { row($0) }
+                    ForEach(found) { row($0).opacity(stale ? 0.6 : 1) }
+                    foot(empty: own.isEmpty && found.isEmpty, stale: stale)
                 }
                 .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 24)
             }
@@ -77,7 +89,14 @@ struct SoundPanel: View {
             category = ""
             ear.stop()
         }
-        .task(id: kind) { await shelf.load(kind) }
+        .task(id: ask) {
+            if online.query != ask {
+                try? await Task.sleep(for: .milliseconds(280))
+                guard !Task.isCancelled else { return }
+                online.ask(ask)
+            }
+            await online.load()
+        }
         .onDisappear {
             ear.stop()
             voice.stop()
@@ -88,7 +107,7 @@ struct SoundPanel: View {
     }
 
     /// files of the phone, and the microphone
-    @ViewBuilder private var own: some View {
+    @ViewBuilder private var ownFiles: some View {
         if voice.recording {
             HStack(spacing: 12) {
                 Circle().fill(Color.bad).frame(width: 18, height: 18).scaleEffect(1 + voice.level * 1.2).frame(width: 48, height: 48).accessibilityHidden(true)
@@ -134,35 +153,33 @@ struct SoundPanel: View {
         }
     }
 
-    @ViewBuilder private func foot(empty: Bool) -> some View {
-        let failed = shelf.failed.contains(kind), waits = shelf.sounds[kind] == nil && !failed
-        if empty, !waits { PanelHint("ไม่พบเสียงที่ตรงกับที่ค้นหา ลองคำอื่นหรือเลือกหมวดอื่น") }
-        if waits {
+    @ViewBuilder private func foot(empty: Bool, stale: Bool) -> some View {
+        if case .failed(let t) = online.phase {
+            PanelHint("โหลดคลังเสียงเพิ่มเติมไม่ได้ ตอนนี้แสดงเฉพาะเสียงที่มากับแอป \(t)")
+            TextLink("ลองอีกครั้ง") { Task { await online.load() } }
+        } else if online.value == nil || empty && stale {
             HStack(spacing: 8) {
                 ProgressView()
                 PanelHint("กำลังโหลดคลังเสียงเพิ่มเติม")
             }
-        }
-        if failed {
-            PanelHint("โหลดคลังเสียงเพิ่มเติมไม่ได้ ตอนนี้แสดงเฉพาะเสียงที่มากับแอป")
-            TextLink("ลองอีกครั้ง") { Task { await shelf.load(kind) } }
-        }
+        } else if empty { PanelHint("ไม่พบเสียงที่ตรงกับที่ค้นหา ลองคำอื่นหรือเลือกหมวดอื่น") }
+        if !stale { MoreRows(online) }
     }
 }
 
-/// The online half of the shelf, asked for once while the app is open.
-@MainActor @Observable
-final class SoundShelf {
-    static let shared = SoundShelf()
-    private(set) var sounds: [String: [Sound]] = [:]
-    private(set) var failed: Set<String> = []
-    /// the server answers `{ items, total }`, like every other list
-    private struct Answer: Decodable { var items: [Sound] }
-
-    func load(_ kind: String) async {
-        guard sounds[kind] == nil else { return }
-        failed.remove(kind)
-        do { sounds[kind] = (try await API.get("/v1/sounds", ["kind": kind]) as Answer).items } catch { if !(error is CancellationError), !Task.isCancelled { failed.insert(kind) } }
+/// a page of the online library, with the categories that have sounds
+struct SoundsPage: ListPage {
+    var items: [Sound] = []
+    var nextCursor: String?
+    var total: Double = 0
+    var categories: [String] = []
+    enum CodingKeys: CodingKey { case items, nextCursor, total, categories }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        items = c.loose(.items) ?? []
+        nextCursor = c.loose(.nextCursor)
+        total = c.loose(.total) ?? Double(items.count)
+        categories = c.loose(.categories) ?? []
     }
 }
 

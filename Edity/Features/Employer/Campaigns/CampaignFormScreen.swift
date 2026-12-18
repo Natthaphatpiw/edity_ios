@@ -22,17 +22,19 @@ struct CampaignFormScreen: View {
                 let d: CampaignDetail = try await API.get("/v1/employer/campaigns/\(id)")
                 var s = Setup(plan: try await plan, campaign: d.campaign)
                 if let p = d.pack {
-                    let shelf: PackShelf = try await API.get("/v1/employer/packs")
+                    let shelf: PackShelf = try await API.get("/v1/employer/packs", ["limit": "1"])
                     s.pack = shelf.packs.first { $0.id.rawValue == p.packId }
-                    s.order = shelf.orders.first { $0.id == p.id }
+                    s.order = UgcPackOrder(id: p.id, packId: .init(rawValue: p.packId), clipsTotal: p.clipsTotal, clipsUsed: p.clipsUsed)
                 }
                 return s
             }
             let mine: MyEmployer = try await API.get("/v1/employer/profile")
             var s = Setup(plan: try await plan, category: mine.employer?.categories.first)
             if let pack {
-                let shelf: PackShelf = try await API.get("/v1/employer/packs")
-                s.order = shelf.orders.first { $0.id == pack }
+                var shelf: PackShelf = try await API.get("/v1/employer/packs", ["limit": "50"])
+                // one that still needs a campaign is among the first; a link can lead to an older one
+                if shelf.nextCursor != nil, !shelf.items.contains(where: { $0.id == pack }) { shelf.items = try await Pages<PackShelf>("/v1/employer/packs").all() }
+                s.order = shelf.items.first { $0.id == pack }
                 s.pack = shelf.pack(s.order)
             }
             return s

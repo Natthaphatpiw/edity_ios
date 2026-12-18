@@ -18,12 +18,20 @@ struct CampaignInvitePicker: View {
     @State private var picked: [CreatorCard] = []
     @State private var note = ""
     @State private var limit: String?
-    @State private var list = Loader<[CreatorCard]> { [] }
+    @State private var list: Pages<Paged<CreatorCard>>
     @Environment(\.dismiss) private var dismiss
 
     init(campaign: Campaign, members: [CampaignMember], invited: @escaping (String) -> Void) {
         self.campaign = campaign; self.members = members; self.invited = invited
         _category = State(initialValue: campaign.category.rawValue)
+        // the question carries where to look, so one list serves all three
+        _list = State(initialValue: Pages { query in
+            switch query["from"] ?? nil {
+            case "match": return Paged(MatchStore.shared.last?.answer.results.map(\.creator) ?? [])
+            case "saved": return try await API.get("/v1/employer/saved")
+            default: return try await API.get("/v1/market/creators", query)
+            }
+        })
     }
 
     private var ask: Ask { Ask(source: source, words: source == .search ? words.trimmingCharacters(in: .whitespaces) : "", category: source == .search ? category : "") }
@@ -55,13 +63,10 @@ struct CampaignInvitePicker: View {
         .task(id: ask) {
             let a = ask
             if list.value != nil, a.source == .search { try? await Task.sleep(for: .milliseconds(350)); guard !Task.isCancelled else { return } }
-            let fromMatch = matched
-            list.fetch = {
-                switch a.source {
-                case .match: return fromMatch
-                case .saved: let p: Paged<CreatorCard> = try await API.get("/v1/employer/saved"); return p.items
-                case .search: let p: Paged<CreatorCard> = try await API.get("/v1/market/creators", ["open": "1", "q": a.words, "category": a.category]); return p.items
-                }
+            switch a.source {
+            case .match: list.ask(["from": "match"])
+            case .saved: list.ask(["from": "saved"])
+            case .search: list.ask(["open": "1", "q": a.words, "category": a.category])
             }
             await list.load()
         }
@@ -71,9 +76,9 @@ struct CampaignInvitePicker: View {
     @ViewBuilder private var people: some View {
         Card(padding: 0) {
             Group {
-                if let items = list.value {
+                if let items = list.value?.items {
                     if items.isEmpty { EmptyNote(source == .saved ? .star : .search, source == .saved ? "ยังไม่ได้เก็บใครไว้" : "ไม่พบครีเอเตอร์ที่รับงานอยู่ตามที่ค้น", source == .saved ? nil : "ลองเปลี่ยนคำหรือเลือกทุกหมวด") }
-                    else { Rows(items) { row($0) } }
+                    else { HowMany(list.total, "คน").padding(.horizontal, -4).padding(.top, 10); Rows(items) { row($0) }; MoreRows(list, taps: true) }
                 } else if case .failed(let t) = list.phase { Trouble(text: t) { Task { await list.load() } } }
                 else { RowSkeleton().accessibilityElement(children: .ignore).accessibilityLabel("กำลังโหลด") }
             }

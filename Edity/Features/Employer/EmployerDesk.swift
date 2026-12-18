@@ -2,21 +2,23 @@ import SwiftUI
 
 /// Everything the employer's first screen reads. A part that could not be read leaves the others standing.
 struct DeskData {
+    /// this many orders and campaigns at most; each has a screen of its own
+    private static let lines = 4, open = 24
     var overview: EmployerOverview?
-    var campaigns: [Campaign] = []
-    /// nil when the list did not load: the overview's count still says that work is waiting
-    var orders: [Order]?
+    var campaigns: Paged<Campaign>?
+    /// those that wait for the employer; nil when they did not load: the overview's count still says that work is waiting
+    var orders: OrdersPage?
     var trouble: String?
 
     static func fetch() async throws -> DeskData {
-        async let camps: Paged<Campaign>? = try? API.get("/v1/employer/campaigns")
-        async let orders: [Order]? = try? API.ordersIBuy()
+        async let camps: Paged<Campaign>? = try? API.get("/v1/employer/campaigns", ["open": "1", "limit": String(open)])
+        async let orders: OrdersPage? = try? API.get("/v1/market/orders", ["side": "buyer", "state": "waiting", "limit": String(lines)])
         var d = DeskData()
         do { d.overview = try await API.get("/v1/employer/overview") } catch {
             guard let t = error.thai else { throw error }
             d.trouble = t
         }
-        d.campaigns = await camps?.items.filter { $0.status != "completed" } ?? []
+        d.campaigns = await camps
         d.orders = await orders
         return d
     }
@@ -25,20 +27,19 @@ struct DeskData {
 
     /// what the work is waiting on the employer for, most pressing first
     var waiting: [Line] {
-        let shown = 4
         var l: [Line] = []
         if let orders {
-            let mine = orders.filter { $0.employerNext.mine }
-            l += mine.prefix(shown).map { o in
+            l += orders.items.map { o in
                 let icon: DuoIcon = switch o.status { case .awaitingPayment: .wallet; case .draftSubmitted: .play; case .posted: .screen; default: .box }
                 return Line(id: o.id, icon: icon, title: "\(o.title) กับ \(o.creatorName)", text: o.employerNext.text, route: .order(o.id))
             }
-            if mine.count > shown { l.append(Line(id: "more", icon: .receipt, title: "ออเดอร์อื่นที่รอคุณ", text: "รอชำระ ตรวจร่าง หรือยืนยันโพสต์", route: .employerOrders, count: mine.count - shown)) }
+            let more = Int(orders.total) - orders.items.count
+            if more > 0 { l.append(Line(id: "more", icon: .receipt, title: "ออเดอร์อื่นที่รอคุณ", text: "รอชำระ ตรวจร่าง หรือยืนยันโพสต์", route: .employerOrders, count: more)) }
         } else if let n = overview?.ordersToDo, n > 0 {
             l.append(Line(id: "orders", icon: .receipt, title: "ออเดอร์รอคุณ", text: "รอชำระ ตรวจร่าง หรือยืนยันโพสต์ งานจะเดินต่อเมื่อคุณตอบ", route: .employerOrders, count: Int(n)))
         }
         if let n = overview?.proposalsNew, n > 0 { l.append(Line(id: "offers", icon: .chat, title: "ข้อเสนอใหม่", text: "ครีเอเตอร์บอกราคาและวันส่งงานมาแล้ว เลือกคนที่ชอบได้เลย", route: .employerJobs, count: Int(n))) }
-        l += campaigns.filter { ($0.memberCount ?? 0) > 0 && ($0.hiredCount ?? 0) == 0 }.map {
+        l += (campaigns?.items ?? []).filter { ($0.memberCount ?? 0) > 0 && ($0.hiredCount ?? 0) == 0 }.map {
             Line(id: $0.id, icon: .users, title: "“\($0.title)” ยังไม่ได้จ้างใคร", text: "มีครีเอเตอร์ในรายชื่อ \(Int($0.memberCount ?? 0)) คน เปิดดูว่าใครพร้อมรับงานแล้ว", route: .campaign($0.id))
         }
         return l
@@ -56,16 +57,16 @@ struct EmployerDesk: View {
             let d = desk.value, waiting = d?.waiting ?? []
             if let d {
                 if let t = d.trouble { Card { Trouble(text: "โหลดงานที่ค้างอยู่ไม่ได้ \(t)") { Task { await desk.load() } } } }
-                if !waiting.isEmpty { todo(waiting, orders: d.orders ?? []) }
-                if !d.campaigns.isEmpty {
+                if !waiting.isEmpty { todo(waiting, hasOrders: (d.orders?.counts.buying ?? 0) > 0) }
+                if let open = d.campaigns, !open.items.isEmpty {
                     Card {
-                        CardHead("แคมเปญที่เปิดอยู่") { router.go(.campaigns) }
-                        Rows(d.campaigns) { CampaignLine(campaign: $0) }.padding(.vertical, -6)
+                        CardHead("แคมเปญที่เปิดอยู่ \(Fmt.number(open.total))") { router.go(.campaigns) }
+                        Rows(open.items) { CampaignLine(campaign: $0) }.padding(.vertical, -6)
                     }
                 }
             } else { Card { RowSkeleton(rows: 3) }.accessibilityElement(children: .ignore).accessibilityLabel("กำลังโหลด") }
             Card {
-                CardHead(waiting.isEmpty && (d?.campaigns.isEmpty ?? true) ? "เริ่มจากเล่าว่าอยากได้คลิปแบบไหน" : "หาครีเอเตอร์คนต่อไป", sub: "AI เลือกครีเอเตอร์ให้ไม่เกิน 5 คน พร้อมเหตุผล")
+                CardHead(waiting.isEmpty && (d?.campaigns?.items.isEmpty ?? true) ? "เริ่มจากเล่าว่าอยากได้คลิปแบบไหน" : "หาครีเอเตอร์คนต่อไป", sub: "AI เลือกครีเอเตอร์ให้ไม่เกิน 5 คน พร้อมเหตุผล")
                 BriefBox()
             }
             Card {
@@ -84,9 +85,9 @@ struct EmployerDesk: View {
         .task { await desk.load() }
     }
 
-    private func todo(_ lines: [DeskData.Line], orders: [Order]) -> some View {
+    private func todo(_ lines: [DeskData.Line], hasOrders: Bool) -> some View {
         Card {
-            if orders.isEmpty { CardHead("รอคุณอยู่") } else { CardHead("รอคุณอยู่", more: "ออเดอร์ทั้งหมด") { router.go(.employerOrders) } }
+            if !hasOrders { CardHead("รอคุณอยู่") } else { CardHead("รอคุณอยู่", more: "ออเดอร์ทั้งหมด") { router.go(.employerOrders) } }
             Rows(lines) { l in
                 Row(l.icon, l.title, sub: l.text, action: { router.go(l.route) }) { if l.count > 0 { Count(l.count) } }.accessibilityValue(l.count > 0 ? "\(l.count) รายการ" : "")
             }
@@ -101,7 +102,7 @@ struct EmployerDesk: View {
             VStack(spacing: 0) {
                 link("ออเดอร์", d?.overview?.ordersActive, "รายการที่กำลังเดินอยู่", .employerOrders)
                 link("ประกาศงาน", d?.overview?.jobsOpen, "ประกาศที่เปิดรับข้อเสนอ", .employerJobs)
-                link("แคมเปญ", d.map { Double($0.campaigns.count) }, "แคมเปญที่เปิดอยู่", .campaigns)
+                link("แคมเปญ", d?.campaigns?.total, "แคมเปญที่เปิดอยู่", .campaigns)
                 link("ครีเอเตอร์ที่เก็บไว้", d?.overview?.saved, "คน", .employerSaved)
                 link("แพ็กเกจ", nil, "", .employerPlan)
                 Row("ข้อมูลนายจ้าง", action: { router.go(.employerProfile) })

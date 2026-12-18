@@ -43,7 +43,7 @@ struct CreatorScreen: View {
         if !d.templates.isEmpty {
             Card { CardHead("เทมเพลตที่ขาย"); TileGrid(row: 18) { ForEach(d.templates) { TemplateTile(template: $0) } } }
         }
-        ReviewsCard(reviews: d.reviews)
+        ReviewsCard(creator: c.id, reviews: Paged(d.reviews, d.reviewsPage))
     }
 
     private func work(_ c: CreatorProfile) -> some View {
@@ -64,6 +64,8 @@ struct CreatorPage: Decodable {
     var creator: CreatorProfile
     var services: [ServiceCard]
     var reviews: [OrderReview]
+    /// `reviews` is the first page of them
+    var reviewsPage: PageInfo?
     var templates: [ClipTemplate]
     /// the signed-in account owns this profile
     var mine: Bool?

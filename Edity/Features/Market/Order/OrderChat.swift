@@ -13,17 +13,25 @@ struct OrderChat: View {
     }
     private var lines: [Line] {
         let o = d.order
+        // while older messages are not here yet, neither is what happened before the first one that is
+        let from = desk.hasEarlier ? Fmt.date(o.messages.first?.at) ?? .distantPast : .distantPast
         // what happened at the same moment keeps its order: the step first, then what was said about it
-        let all = o.events.enumerated().map { Line.done($0.offset, $0.element) } + o.messages.map { Line.said($0) }
+        let all = o.events.enumerated().map { Line.done($0.offset, $0.element) }.filter { $0.at >= from } + o.messages.map { Line.said($0) }
         return all.enumerated().sorted { ($0.element.at, $0.offset) < ($1.element.at, $1.offset) }.map(\.element)
     }
     private var me: OrderParty { d.party == .creator || (desk.asCreator && d.actingAsDemoCreator) ? .creator : .buyer }
+
+    @State private var place = ScrollPosition(edge: .bottom)
+    @State private var view = Spot()
+    /// the place of the scroll while older messages are put above it
+    @State private var held: Spot?
+    private struct Spot: Equatable { var y: CGFloat = 0, height: CGFloat = 0 }
 
     var body: some View {
         ScrollViewReader { page in
             ScrollView {
                 VStack(spacing: 12) {
-                    OrderSummary(d: d)
+                    if desk.hasEarlier { EarlierRow(desk: desk) } else { OrderSummary(d: d) }
                     if d.actingAsDemoCreator { Note("ครีเอเตอร์คนนี้เป็นโปรไฟล์ตัวอย่าง คุณกดแทนครีเอเตอร์ได้เพื่อลองดูทั้งเส้นทางของงาน ไม่มีการเก็บเงินจริง", .sky) }
                     ForEach(lines) { l in
                         switch l {
@@ -32,18 +40,51 @@ struct OrderChat: View {
                         case .said(let m): Bubble(m: m, mine: m.from == me, name: m.from == .buyer ? d.order.buyerName : d.order.creatorName)
                         }
                     }
-                    if d.order.messages.allSatisfy({ $0.from == .system }) { Text("ยังไม่มีข้อความ ทักไปคุยรายละเอียดได้เลย").font(.app(.small)).foregroundStyle(.ink2).padding(.vertical, 4) }
+                    if !desk.hasEarlier, d.order.messages.allSatisfy({ $0.from == .system }) { Text("ยังไม่มีข้อความ ทักไปคุยรายละเอียดได้เลย").font(.app(.small)).foregroundStyle(.ink2).padding(.vertical, 4) }
                     OrderStepCard(desk: desk, d: d).padding(.top, 4)
                     Color.clear.frame(height: 1).id("end")
                 }
                 .frame(maxWidth: Metrics.column).padding(.horizontal, Metrics.gutter).padding(.top, 8).padding(.bottom, 12).frame(maxWidth: .infinity)
             }
             .defaultScrollAnchor(.bottom).defaultScrollAnchor(.top, for: .alignment)
+            .scrollPosition($place)
+            .onScrollGeometryChange(for: Spot.self) { Spot(y: $0.contentOffset.y, height: $0.contentSize.height) } action: { _, now in
+                // the messages that were in view stay where they are when older ones come above them
+                if let h = held, now.height > h.height { held = nil; place.scrollTo(y: h.y + now.height - h.height) }
+                view = now
+            }
+            .onChange(of: d.order.messages.first?.id) { held = view }
             .scrollDismissesKeyboard(.interactively)
             .refreshable { await desk.look() }
             .onChange(of: desk.said) { _, _ in withAnimation(.move) { page.scrollTo("end", anchor: .bottom) } }
         }
     }
+}
+
+/// Above the oldest message that is loaded: reads the ones before it as it comes into view.
+private struct EarlierRow: View {
+    let desk: OrderDesk
+    @State private var near = false
+    /// the room opens at its end; what is in view before it got there does not count
+    @State private var settled = false
+    private struct Turn: Hashable { let near: Bool, first: String? }
+
+    var body: some View {
+        Group {
+            if case .failed(let text) = desk.earlier {
+                VStack(spacing: 10) {
+                    Text("โหลดข้อความก่อนหน้าไม่ได้ \(text)").font(.app(.small)).foregroundStyle(.ink2).multilineTextAlignment(.center)
+                    Button("ลองใหม่", action: read).buttonStyle(.line)
+                }
+            } else { HStack(spacing: 10) { ProgressView(); Text("กำลังโหลดข้อความก่อนหน้า").font(.app(.small)).foregroundStyle(.ink2) }.accessibilityElement(children: .combine) }
+        }
+        .padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 60)
+        .overlay(alignment: .top) { Color.clear.frame(height: 500).onScrollVisibilityChange(threshold: 0.001) { near = $0 }.allowsHitTesting(false).accessibilityHidden(true) }
+        .task { try? await Task.sleep(for: .milliseconds(700)); settled = true }
+        .task(id: Turn(near: near && settled, first: desk.d?.order.messages.first?.id)) { if near, settled, desk.earlier == .rest { read() } }
+    }
+
+    private func read() { Task { await desk.lookEarlier() } }
 }
 
 /// The deal in three lines, as the first thing in the conversation.

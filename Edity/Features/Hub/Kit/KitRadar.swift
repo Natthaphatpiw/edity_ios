@@ -5,12 +5,14 @@ struct KitRadar: View {
     let desk: KitDesk
 
     var body: some View {
-        Load(desk.radar) { r in
-            if r.inquiries.isEmpty {
+        Load(desk.asks) { page in
+            if page.items.isEmpty {
                 Card { EmptyNote(.chat, "ยังไม่มีข้อความ", "แปะลิงก์ไว้ในโปรไฟล์ TikTok และ Instagram เมื่อแบรนด์กดขอใบเสนอราคา ข้อความจะขึ้นที่นี่และเป็นงานใหม่ในแพลนเนอร์") }
             } else {
-                Card { CardHead("ข้อความจากแบรนด์"); Rows(r.inquiries) { q in InquiryRow(q: q) { desk.mark(q, $0) } } }
+                Card { CardHead("ข้อความจากแบรนด์ \(Fmt.number(page.total))"); Rows(page.items) { q in InquiryRow(q: q) { desk.mark(q, $0) } }; MoreRows(desk.asks, taps: true) }
             }
+        } skeleton: { Card { RowSkeleton(rows: 3) } }
+        Load(desk.radar) { r in
             visits(r)
             if r.isPro { clips(r); log(r) } else {
                 Card(.sky) {

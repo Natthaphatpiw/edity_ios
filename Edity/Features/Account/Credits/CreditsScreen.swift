@@ -3,11 +3,8 @@ import SwiftUI
 /// The credits that are left, what work costs, and where they went.
 struct CreditsScreen: View {
     @State private var summary = Loader<CreditSummary> { try await API.get("/v1/credits") }
-    @State private var history = Loader<History> { try await API.get("/v1/credits/history") }
+    @State private var history = Pages<Paged<CreditEntry>>("/v1/credits/history")
     @State private var session = Session.shared
-    @State private var all = false
-    struct History: Decodable { var entries: [CreditEntry] }
-    private static let first = 8
 
     var body: some View {
         Screen("เครดิต", refresh: { await read() }) {
@@ -16,8 +13,8 @@ struct CreditsScreen: View {
             } else {
                 Load(summary) { s in balance(s); CreditPrices(summary: s, pro: session.isPro) } skeleton: { CardBones(count: 2, height: 190) }
                 Card {
-                    CardHead("ประวัติการใช้")
-                    Load(history) { h in entries(h.entries) }
+                    CardHead(history.total > 0 ? "ประวัติการใช้ \(Fmt.number(Double(history.total)))" : "ประวัติการใช้")
+                    Load(history) { h in entries(h.items) }
                 }
             }
         }
@@ -49,14 +46,14 @@ struct CreditsScreen: View {
     @ViewBuilder private func entries(_ rows: [CreditEntry]) -> some View {
         if rows.isEmpty { Text("ยังไม่มีรายการ ให้ AI ตัดคลิปแรกแล้วจะเห็นว่าใช้ไปกี่เครดิต").font(.app(.small)).foregroundStyle(.ink2) }
         else {
-            Rows(all ? rows : Array(rows.prefix(Self.first))) { r in
+            Rows(rows) { r in
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 1) { Text(r.title).font(.app(.body)).foregroundStyle(.ink); Text(Fmt.thai(r.at)).font(.app(.small)).foregroundStyle(.ink2) }.frame(maxWidth: .infinity, alignment: .leading)
                     Text(r.amount).font(.app(.body, .medium)).foregroundStyle(r.credits > 0 ? .good : r.free ? .ink2 : .ink)
                 }
                 .monospacedDigit().padding(.vertical, 10).accessibilityElement(children: .combine)
             }
-            if rows.count > Self.first, !all { Button("ดูทั้งหมด \(rows.count) รายการ") { withAnimation(.move) { all = true } }.buttonStyle(.line) }
+            MoreRows(history)
         }
     }
 }

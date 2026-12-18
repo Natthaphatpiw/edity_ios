@@ -3,9 +3,9 @@ import SwiftUI
 /// The greeting with น้อง Edity behind the two big tiles, the tools, then what is new.
 struct HomeScreen: View {
     @State private var session = Session.shared
-    @State private var jobs = Loader<Paged<JobPost>> { try await API.get("/v1/market/jobs") }
-    @State private var templates = Loader<Paged<ClipTemplate>> { try await API.get("/v1/templates", ["sort": "popular"]) }
-    @State private var people = Loader<Paged<ServiceCard>> { try await API.get("/v1/market/services", ["sort": "recommended"]) }
+    @State private var jobs = Loader<Paged<JobPost>> { try await API.get("/v1/market/jobs", ["limit": "4"]) }
+    @State private var templates = Loader<Paged<ClipTemplate>> { try await API.get("/v1/templates", ["sort": "popular", "limit": "60"]) }
+    @State private var people = Loader<Paged<ServiceCard>> { try await API.get("/v1/market/services", ["sort": "recommended", "limit": "3"]) }
     @State private var next: PlannerItem?
     @State private var scrolled = false
     @Environment(\.dynamicTypeSize) private var type

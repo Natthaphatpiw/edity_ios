@@ -2,27 +2,24 @@ import SwiftUI
 
 /// Clips paid for up front: buy a pack, write one brief, hire until the clips run out.
 struct PacksScreen: View {
-    private struct Both { var shelf: PackShelf; var closed: Bool }
-    @State private var both = Loader<Both> {
-        async let catalog: PaymentCatalog? = try? API.get("/v1/payments/catalog")
-        let shelf: PackShelf = try await API.get("/v1/employer/packs")
-        return Both(shelf: shelf, closed: await catalog?.mode == "closed")
-    }
+    @State private var list = Pages<PackShelf>("/v1/employer/packs")
+    @State private var closed = false
     private var router: Router { .shared }
 
     var body: some View {
         EmployerGate {
-            Screen("แพ็กคลิปเหมา", refresh: { await both.load() }) {
-                Load(both) { v in content(v) } skeleton: { Card { RowSkeleton() } }
+            Screen("แพ็กคลิปเหมา", refresh: { await list.load() }) {
+                Load(list) { v in content(v) } skeleton: { Card { RowSkeleton() } }
             }
-            .onPaid(.ugcPack) { await both.load() }
+            .task { if let c: PaymentCatalog = try? await API.get("/v1/payments/catalog") { closed = c.mode == "closed" } }
+            .onPaid(.ugcPack) { await list.load() }
         }
     }
 
-    @ViewBuilder private func content(_ v: Both) -> some View {
-        let waiting = v.shelf.orders.filter { ($0.campaignId ?? "").isEmpty }, started = v.shelf.orders.filter { !($0.campaignId ?? "").isEmpty }
-        let name = { (o: UgcPackOrder) in v.shelf.pack(o)?.name ?? "แพ็กคลิป" }
-        let shut = v.closed || !AppConfig.shared.payments
+    @ViewBuilder private func content(_ v: PackShelf) -> some View {
+        let waiting = v.items.filter { ($0.campaignId ?? "").isEmpty }, started = v.items.filter { !($0.campaignId ?? "").isEmpty }
+        let name = { (o: UgcPackOrder) in v.pack(o)?.name ?? "แพ็กคลิป" }
+        let shut = closed || !AppConfig.shared.payments
         Text("จ่ายครั้งเดียว ได้คลิปไปยิงแอดตามจำนวน เขียนบรีฟเดียวแล้วเลือกครีเอเตอร์เองทุกคลิป").font(.app(.small)).foregroundStyle(.n700).padding(.horizontal, 4)
         if !waiting.isEmpty {
             Card(.sky, spacing: 18) {
@@ -35,11 +32,12 @@ struct PacksScreen: View {
                         Button("เขียนบรีฟ") { router.go(.campaignNew(pack: o.id)) }.buttonStyle(o.id == waiting.first?.id ? .ink : .line)
                     }
                 }
+                if started.isEmpty { MoreRows(list, taps: true) }
             }
         }
         if !started.isEmpty {
             Card {
-                CardHead("แพ็กที่ใช้อยู่")
+                CardHead("แพ็กที่ใช้อยู่ \(Fmt.number(v.total - Double(waiting.count)))")
                 Rows(started) { o in
                     Button { if let id = o.campaignId { router.go(.campaign(id)) } } label: {
                         VStack(alignment: .leading, spacing: 8) {
@@ -52,9 +50,10 @@ struct PacksScreen: View {
                     .buttonStyle(RowPress()).accessibilityHint("เปิดแคมเปญ")
                 }
                 .padding(.vertical, -6)
+                MoreRows(list, taps: true)
             }
         }
-        ForEach(v.shelf.packs) { p in
+        ForEach(v.packs) { p in
             Card {
                 Text(p.name).font(.app(.heading, .semibold)).foregroundStyle(.ink)
                 Flow(spacing: 10) {
@@ -65,7 +64,7 @@ struct PacksScreen: View {
                 Hairline()
                 Points(p.includes)
                 Text("ครีเอเตอร์ได้รับข้อเสนอคลิปละ \(Fmt.baht(p.creatorThb))").font(.app(.small)).foregroundStyle(.ink2).monospacedDigit()
-                if !shut { Button("ซื้อ \(Int(p.clips)) คลิป") { router.sheet = .checkout(.ugcPack, itemId: p.id.rawValue) }.buttonStyle(waiting.isEmpty && p.id == v.shelf.packs.first?.id ? .inkLarge : .lineLarge).padding(.top, 4) }
+                if !shut { Button("ซื้อ \(Int(p.clips)) คลิป") { router.sheet = .checkout(.ugcPack, itemId: p.id.rawValue) }.buttonStyle(waiting.isEmpty && p.id == v.packs.first?.id ? .inkLarge : .lineLarge).padding(.top, 4) }
             }
         }
         VStack(alignment: .leading, spacing: 2) {

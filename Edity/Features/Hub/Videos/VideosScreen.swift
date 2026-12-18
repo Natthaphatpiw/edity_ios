@@ -17,7 +17,7 @@ struct VideosScreen: View {
         Screen("คลังวิดีโอ", refresh: { await store.reload() }) {
             if let order { forOrder(order) }
             Load(store.plan) { StorageCard(plan: $0) } skeleton: { Card { Bone(width: 120, height: 24); Bone(height: 10) } }
-            Segmented([(.clips, title("คลิป", store.items.count)), (.links, title("ลิงก์ตรวจงาน", store.links.value?.items.count ?? 0))], value: $side)
+            Segmented([(.clips, title("คลิป", store.clips.total)), (.links, title("ลิงก์ตรวจงาน", store.links.total))], value: $side)
             if side == .clips { clips } else { ReviewLinkList(store: store) }
         } bottom: {
             if store.upload.busy || store.upload.error != nil { ClipJobNote(job: store.upload) }
@@ -33,7 +33,7 @@ struct VideosScreen: View {
         .task { await store.links.load() }
     }
 
-    private func title(_ name: String, _ n: Int) -> String { n > 0 ? "\(name) \(n)" : name }
+    private func title(_ name: String, _ n: Int) -> String { n > 0 ? "\(name) \(Fmt.number(Double(n)))" : name }
 
     private func forOrder(_ id: String) -> some View {
         Card(.sky, spacing: 2) {
@@ -59,6 +59,7 @@ struct VideosScreen: View {
                     }
                 }
                 .padding(.top, 2)
+                MoreRows(store.clips)
             }
         } skeleton: {
             TileGrid(gap: 14) { ForEach(0..<4, id: \.self) { _ in Bone(height: 270, radius: 20) } }

@@ -9,6 +9,7 @@ final class KitDesk {
 
     let page: Loader<Page>
     let radar: Loader<BrandViewRadar>
+    let asks = Pages<Paged<MediaInquiry>>("/v1/mediakit/hub/inquiries")
     var draft = MediaKitConfig.standard
     private(set) var saved = MediaKitConfig.standard
 
@@ -20,11 +21,11 @@ final class KitDesk {
 
     var kit: PublicMediaKit? { page.value?.kit }
     var dirty: Bool { draft != saved }
-    var fresh: Int { radar.value?.inquiries.filter { $0.status == "new" }.count ?? 0 }
+    var fresh: Int { Int(radar.value?.inquiriesNew ?? 0) }
 
     func load() async {
-        async let a: Void = page.load(), b: Void = radar.load()
-        _ = await (a, b)
+        async let a: Void = page.load(), b: Void = radar.load(), c: Void = asks.load()
+        _ = await (a, b, c)
     }
 
     private func read() async throws -> Page {
@@ -86,8 +87,8 @@ final class KitDesk {
     // MARK: inquiries
 
     func mark(_ q: MediaInquiry, _ status: String) {
-        guard q.status != status, var r = radar.value else { return }
-        func put(_ s: String) { r.inquiries = r.inquiries.map { var x = $0; if x.id == q.id { x.status = s }; return x }; radar.set(r) }
+        guard q.status != status else { return }
+        func put(_ s: String) { asks.change { if let at = $0.firstIndex(where: { $0.id == q.id }) { $0[at].status = s } } }
         put(status)
         Task {
             do {

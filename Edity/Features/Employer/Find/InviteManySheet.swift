@@ -3,7 +3,8 @@ import SwiftUI
 /// Invites several of the matched creators to a running campaign in one go.
 struct InviteManySheet: View {
     let creators: [CreatorCard]
-    @State private var campaigns = Loader<Paged<Campaign>> { try await API.get("/v1/employer/campaigns") }
+    // they are chosen in a menu, so all of them are needed
+    @State private var campaigns = Loader<[Campaign]> { try await Pages<CampaignsPage>("/v1/employer/campaigns", ["open": "1"]).all() }
     @State private var target = ""
     @State private var picked: Set<String> = []
     @State private var trouble: String?
@@ -14,8 +15,7 @@ struct InviteManySheet: View {
 
     var body: some View {
         Panel("ชวนหลายคนพร้อมกัน") {
-            Load(campaigns, rows: 2) { page in
-                let open = page.items.filter { $0.status != "completed" }
+            Load(campaigns, rows: 2) { open in
                 if open.isEmpty {
                     Text("สร้างแคมเปญก่อน แล้วชวนคนในรายชื่อนี้ได้เลย รายชื่อยังอยู่ตอนกลับมา").font(.app(.body)).foregroundStyle(.ink2)
                     Button("สร้างแคมเปญ") { leave(.campaignNew(pack: nil)) }.buttonStyle(.inkLarge)
