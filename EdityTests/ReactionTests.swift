@@ -1,6 +1,8 @@
 import CoreGraphics
 import Foundation
+import SwiftUI
 import Testing
+import UIKit
 @testable import Edity
 
 /// The small reactions: holding, undoing, swiping, what a field says.
@@ -8,31 +10,32 @@ import Testing
     private func pause(_ s: Double) async throws { try await Task.sleep(for: .seconds(s)) }
 
     // MARK: hold to confirm
-    @Test func aFullHoldRunsOnce() async throws {
-        let hold = Hold()
+    /// A touch can only hold. What is left to prove is the other way in, for VoiceOver, Switch Control and a keyboard: one press, one delete.
+    @Test func whoCannotHoldPressesOnce() async throws {
+        ScreenTour.tellAccessibility()
         var runs = 0
-        hold.press(for: 0.1) { runs += 1 }
-        #expect(hold.full && hold.byFinger && runs == 0)
-        try await pause(0.4)
-        #expect(runs == 1 && !hold.full)
-        // the finger is lifted later: that is not a second one
-        hold.release()
-        #expect(hold.byFinger)
-        hold.lifted()
-        try await pause(0.2)
-        #expect(runs == 1 && !hold.byFinger)
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first), window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: HoldButton(title: "กดค้างเพื่อลบคลิป", spoken: "ลบคลิป") { runs += 1; try await Task.sleep(for: .seconds(0.3)) })
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        try await pause(0.3)
+        let button = try #require(Self.element("ลบคลิป", in: window))
+        #expect(button.accessibilityTraits.contains(.button))
+        #expect(runs == 0)
+        #expect(button.accessibilityActivate())
+        _ = button.accessibilityActivate()
+        try await pause(0.1)
+        #expect(runs == 1, "a second press while it works does nothing")
+        #expect(HoldButton.time == 0.9 && HoldButton.back == 0.15)
     }
 
-    @Test func lettingGoEarlyDoesNothing() async throws {
-        let hold = Hold()
-        var runs = 0
-        hold.press(for: 0.3) { runs += 1 }
-        try await pause(0.05)
-        hold.release()
-        #expect(!hold.full)
-        try await pause(0.5)
-        #expect(runs == 0)
-        #expect(Hold.time == 0.9 && Hold.back == 0.15)
+    private static func element(_ label: String, in o: NSObject, _ depth: Int = 0) -> NSObject? {
+        if depth > 40 { return nil }
+        if o.isAccessibilityElement { return o.accessibilityLabel == label ? o : nil }
+        let n = o.accessibilityElementCount()
+        let inside = n > 0 && n != NSNotFound ? (0..<n).compactMap { o.accessibilityElement(at: $0) as? NSObject } : (o as? UIView)?.subviews ?? []
+        for i in inside { if let e = element(label, in: i, depth + 1) { return e } }
+        return nil
     }
 
     // MARK: undo

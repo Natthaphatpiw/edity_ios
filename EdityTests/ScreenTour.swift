@@ -135,7 +135,7 @@ import UIKit
     }
 
     /// SwiftUI describes its views only while something asks, as VoiceOver and the UI tests do
-    private static func tellAccessibility() {
+    static func tellAccessibility() {
         guard let lib = dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW), let f = dlsym(lib, "_AXSSetAutomationEnabled") else { return }
         unsafeBitCast(f, to: (@convention(c) (Int32) -> Void).self)(1)
     }
