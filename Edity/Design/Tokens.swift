@@ -109,4 +109,6 @@ enum Metrics {
     static let pair: CGFloat = 1040
     /// room the floating tab bar takes at the bottom of a root screen
     static let tabBar: CGFloat = 84
+    /// how far the text in a bar that stands still grows
+    static let barType = DynamicTypeSize.accessibility1
 }

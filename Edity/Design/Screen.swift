@@ -76,7 +76,7 @@ struct Screen<Content: View, Trailing: View, Bottom: View>: View {
         ZStack {
             VStack(spacing: 0) {
                 Text(title).font(.app(.lead, .semibold)).foregroundStyle(.ink).lineLimit(type.isAccessibilitySize ? 4 : type >= .xxLarge ? 2 : 1).minimumScaleFactor(0.8).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
-                if let sub { Text(sub).font(.app(.tiny)).foregroundStyle(.n700) }
+                if let sub { Text(sub).font(.app(.tiny)).foregroundStyle(.n700).multilineTextAlignment(.center) }
             }
             .padding(.horizontal, 64)
             HStack {
@@ -89,6 +89,8 @@ struct Screen<Content: View, Trailing: View, Bottom: View>: View {
         .frame(maxWidth: Metrics.column)
         .padding(.horizontal, Metrics.gutter).padding(.vertical, 6)
         .frame(maxWidth: .infinity)
+        // what stands still grows up to here, as the bars of iOS do; the rest of the screen is for the content
+        .dynamicTypeSize(...Metrics.barType)
         .background { TopFade(on: scrolled, tall: tall) }
     }
 }
@@ -154,6 +156,7 @@ struct BottomBar<Content: View>: View {
     var body: some View {
         VStack(spacing: 10) { content }
             .frame(maxWidth: Metrics.column).padding(.horizontal, Metrics.gutter).padding(.top, 14).padding(.bottom, 8).frame(maxWidth: .infinity)
+            .dynamicTypeSize(...Metrics.barType)
             .background { LinearGradient(stops: [.init(color: .desk.opacity(0), location: 0), .init(color: .desk, location: 0.28), .init(color: .desk, location: 1)], startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
     }
 }
