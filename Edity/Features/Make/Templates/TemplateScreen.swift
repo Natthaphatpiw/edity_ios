@@ -48,7 +48,7 @@ struct TemplateScreen: View {
                 Text("เลือกหลายไฟล์ได้ คลิปจะเรียงลงช่องตามลำดับ ช่องที่เหลือใส่ต่อใน Editor").font(.app(.small)).foregroundStyle(.ink2)
             }
             VStack(spacing: 0) {
-                HStack(spacing: 8) { Text("โดย").foregroundStyle(.ink2); Spacer(); Text(t.author.handle == "edity" ? "ทีม Edity" : "@\(t.author.handle)").foregroundStyle(.ink); if t.source == .community { SampleTag() } }.font(.app(.label)).padding(.vertical, 9)
+                HStack(spacing: 8) { Text("โดย").foregroundStyle(.ink2); Spacer(); Text(t.author.handle == "edity" ? "ทีม Edity" : "@\(t.author.handle)").foregroundStyle(.ink); if t.isSample { SampleTag() } }.font(.app(.label)).padding(.vertical, 9)
                 Pair("ความยาว", "\(Int(t.slotCount)) ช่อง \(Int(t.duration.rounded())) วินาที")
                 Pair("สัดส่วน", t.aspectRatio.rawValue == "3:4" ? "แนวตั้ง 3:4" : "แนวตั้ง 9:16")
                 Pair("เพลง", TemplateWords.song(t.spec.music))
