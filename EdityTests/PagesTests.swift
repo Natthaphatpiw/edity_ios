@@ -199,5 +199,32 @@ struct WholeLists {
         let orders = try await PlannerStore.read().orders
         #expect(orders.count == 1 && n == 1)
     }
+
+    /// the slip of an order may stand behind a page of newer payments; payments older than the order are not read
+    @Test func aSlipIsFoundOnALaterPage() async throws {
+        let pages = ["": #"{"payments":[{"id":"p1","kind":"order","itemId":"ord_x","status":"paid","createdAt":"2026-12-18T09:00:00.000Z"}],"nextCursor":"c1"}"#,
+                     "c1": #"{"payments":[{"id":"p2","kind":"order","itemId":"ord_1","status":"review","createdAt":"2026-12-17T09:00:00.000Z"}],"nextCursor":"c2"}"#,
+                     "c2": #"{"payments":[{"id":"p3","kind":"order","itemId":"ord_2","status":"review","createdAt":"2026-12-01T09:00:00.000Z"}],"nextCursor":"c3"}"#]
+        var asked: [String] = []
+        API.stand = { r in
+            let c = URLComponents(url: r.url!, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "cursor" }?.value ?? ""
+            asked.append(c)
+            return (200, pages[c] ?? #"{"payments":[]}"#)
+        }
+        defer { API.stand = nil }
+        func desk(_ id: String) throws -> OrderDesk {
+            let d = OrderDesk(id)
+            d.room.set(try JSONDecoder().decode(OrderRoom.self, from: Data(#"{"party":"buyer","actingAsDemoCreator":false,"freePay":false,"payable":0,"creatorNet":0,"order":{"id":"\#(id)","status":"awaiting_payment","createdAt":"2026-12-10T09:00:00.000Z"}}"#.utf8)))
+            return d
+        }
+        let one = try desk("ord_1")
+        await one.lookAtSlip()
+        #expect(one.checking?.id == "p2" && asked == ["", "c1"])
+        // none of this order: it stops at the first page that ends before the order began
+        asked = []
+        let none = try desk("ord_9")
+        await none.lookAtSlip()
+        #expect(none.checking == nil && asked == ["", "c1", "c2"])
+    }
 }
 }
