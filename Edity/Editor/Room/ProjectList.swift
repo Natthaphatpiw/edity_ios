@@ -7,6 +7,7 @@ struct ProjectList: View {
     @State private var dropping: ProjectLine?
     @State private var opening: String?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var type
 
     private var sync: ProjectSync { projects.sync }
     private var sub: String {
@@ -55,7 +56,7 @@ struct ProjectList: View {
                 HStack(spacing: 12) {
                     ProjectCover(data: p.cover)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(p.name.isEmpty ? "ยังไม่ตั้งชื่อ" : p.name).font(.app(.body, .medium)).foregroundStyle(.ink).lineLimit(2)
+                        Text(p.name.isEmpty ? "ยังไม่ตั้งชื่อ" : p.name).font(.app(.body, .medium)).foregroundStyle(.ink).lineLimit(type.isAccessibilitySize ? nil : 2)
                         Text("ยาว \(TimeScale.clock(p.duration)) แก้ล่าสุด \(Fmt.thai(p.changed, time: true))").font(.app(.small)).monospacedDigit().foregroundStyle(.ink2)
                         if let h = projects.held.states[p.id] { Text(h.inList).font(.app(.small, .medium)).foregroundStyle(h.isTrouble ? .bad : .skyDeep) }
                         Text(opening == p.id ? "กำลังเปิด" : s.text).font(.app(.small, s.bad ? .medium : .regular)).monospacedDigit().foregroundStyle(s.bad && opening != p.id ? .bad : .ink2)

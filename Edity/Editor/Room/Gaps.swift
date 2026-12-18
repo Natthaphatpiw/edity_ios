@@ -69,7 +69,7 @@ struct FillSheet: View {
 
     private func row(_ a: MediaAsset, filled: Bool) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 12) {
+            Beside {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(a.name).font(.app(.body, .medium)).foregroundStyle(.ink).lineLimit(2)
                     Text(Self.facts(a)).font(.app(.small)).monospacedDigit().foregroundStyle(.ink2)

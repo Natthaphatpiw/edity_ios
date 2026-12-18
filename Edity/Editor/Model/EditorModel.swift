@@ -248,11 +248,11 @@ final class EditorModel {
         picture()
     }
 
-    /// saves, with a fresh picture for the lists of projects. One with gaps keeps the picture it came with
+    /// saves, with a fresh picture for the lists of projects. One with gaps keeps the picture it came with, or none: black says less than no picture
     func picture() {
         saveNow()
         let p = project
-        guard !p.clips.isEmpty, gaps.isEmpty || shelf.card(p.id)?.cover == nil else { return }
+        guard !p.clips.isEmpty, gaps.isEmpty else { return }
         Task { [shelf] in if let cover = await VideoExport.cover(of: p, side: 480), shelf === Projects.shared { shelf.patch(p.id) { $0.cover = cover } } }
     }
 

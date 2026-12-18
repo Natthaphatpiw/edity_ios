@@ -171,7 +171,7 @@ final class ProjectSync {
     /// Sends what changed. The caller knows the account has no newer version, or it is found out here.
     private func push(_ id: String) async throws {
         let shelf = try now()
-        if let c = shelf.card(id), c.cover == nil, let p = shelf.open(id), !p.clips.isEmpty, let d = await VideoExport.cover(of: p, side: 480) { shelf.patch(id) { $0.cover = d } }
+        if let c = shelf.card(id), c.cover == nil, let p = shelf.open(id), !p.clips.isEmpty, p.ownFiles.allSatisfy({ Projects.file($0) != nil }), let d = await VideoExport.cover(of: p, side: 480) { shelf.patch(id) { $0.cover = d } }
         guard let c = shelf.card(id), let data = shelf.sendable(id) else { return }
         struct Head: Encodable { let baseVersion: Int, device: String, thumb: String?, keepFiles: Bool, saveId: String }
         let saveId = UUID().uuidString.lowercased()
