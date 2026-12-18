@@ -50,7 +50,8 @@ import UIKit
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         Self.tellAccessibility()
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        for w in scene.windows { w.rootViewController = UIViewController() }
+        // an iPad keeps a window for the keyboard in the scene as well, and that one is not ours to empty
+        for w in scene.windows where w.windowLevel == .normal { w.rootViewController = UIViewController() }
         UserDefaults.standard.set(true, forKey: "welcomed")
         if let email = plan.email, let file = plan.passwordFile {
             if Session.shared.user?.email != email {
