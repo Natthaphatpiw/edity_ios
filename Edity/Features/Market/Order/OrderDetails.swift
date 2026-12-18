@@ -155,7 +155,8 @@ private struct OrderContact: View {
     var body: some View {
         Card {
             CardHead("ช่องทางติดต่อ")
-            if let c = d.contact {
+            if d.order.closed { Text("แชตของออเดอร์นี้ปิดอยู่ จึงไม่แสดงช่องทางติดต่อ").font(.app(.small)).foregroundStyle(.ink2) }
+            else if let c = d.contact {
                 if d.isBuyer {
                     VStack(spacing: 0) {
                         if let v = c.line, !v.isEmpty { way("LINE", v, nil) }

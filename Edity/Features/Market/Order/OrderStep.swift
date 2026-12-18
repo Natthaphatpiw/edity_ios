@@ -22,12 +22,16 @@ struct OrderStep {
 
     @MainActor static func of(_ d: OrderRoom, checking: PaymentOrder?, skipsParcel: Bool, now: Date) -> OrderStep {
         let o = d.order, auto = (o.autoAt ?? "").isEmpty ? nil : Fmt.left(o.autoAt, now: now)
+        if o.stuck {
+            return .init(title: "ออเดอร์นี้ไปต่อไม่ได้", text: o.blockId != nil ? "คุณบล็อกอีกฝ่ายไว้ก่อนจ่ายเงิน เลิกบล็อกเพื่อทำต่อ หรือยกเลิกออเดอร์" : "แชตปิดก่อนจ่ายเงิน จึงจ่ายและเริ่มงานไม่ได้ ยกเลิกได้โดยไม่มีค่าใช้จ่าย",
+                         links: [.init(title: Labels.actionLabel[OrderAction.cancel], act: .open(.cancel))])
+        }
         switch o.status {
         case .awaitingPayment: return d.isBuyer ? pay(d, checking) : waitForPayment(o)
         case .inProgress, .revisionRequested:
             // a sample creator's parcel and draft are the buyer's to play, after their own part
             if d.isBuyer, o.sendsProduct == true, (o.trackingNo ?? "").isEmpty, (o.productReceivedAt ?? "").isEmpty {
-                return .init(title: "ส่งสินค้าให้ครีเอเตอร์ แล้วใส่เลขพัสดุ", text: "กำหนดส่งร่าง \(Int(o.days)) วันจะเริ่มนับตอนครีเอเตอร์กดว่าได้รับของ ที่อยู่จัดส่งคุยกันในแชตของออเดอร์นี้", main: .init(title: "ใส่เลขพัสดุ", act: .open(.tracking)))
+                return .init(title: "ส่งสินค้าให้ครีเอเตอร์ แล้วใส่เลขพัสดุ", text: "กำหนดส่งร่าง \(Int(o.days)) วันจะเริ่มนับตอนครีเอเตอร์กดว่าได้รับของ" + o.tip(" ที่อยู่จัดส่งคุยกันในแชตของออเดอร์นี้"), main: .init(title: "ใส่เลขพัสดุ", act: .open(.tracking)))
             }
             if d.canCreator { return make(d, skipsParcel) }
             let due = o.status == .inProgress && !(o.dueAt ?? "").isEmpty ? " กำหนดส่งวันที่ \(Fmt.thai(o.dueAt))" : ""
@@ -40,13 +44,13 @@ struct OrderStep {
         case .posted:
             if d.isBuyer {
                 return .init(title: "เปิดดูโพสต์ แล้วยืนยัน", text: "ยืนยันแล้ว Safe Pay จะปล่อยเงินให้ครีเอเตอร์" + (auto.map { " ถ้าไม่ตอบ ระบบจะยืนยันให้เอง \($0)" } ?? ""),
-                             warning: o.owed.isEmpty ? nil : "ครีเอเตอร์ยังไม่ได้ส่ง\(o.owed) ทักขอในแชตก่อนยืนยันได้",
+                             warning: o.owed.isEmpty ? nil : "ครีเอเตอร์ยังไม่ได้ส่ง\(o.owed)" + o.tip(" ทักขอในแชตก่อนยืนยันได้"),
                              main: .init(title: "โพสต์ถูกต้อง ปล่อยเงิน", act: .open(.release)), beside: o.post.map { .init(title: "เปิดโพสต์", act: .show($0)) })
             }
             if o.missesSpark, d.canCreator { return .init(title: "ส่งรหัสโฆษณาให้แบรนด์", text: "งานนี้รวมสิทธิ์ยิงแอด \(Int(o.sparkAdsDays ?? 0)) วัน แบรนด์ต้องใช้รหัสจาก TikTok ของคุณ", main: .init(title: "ใส่รหัสโฆษณา", act: .open(.spark))) }
             return .init(title: "ลงโพสต์แล้ว รอแบรนด์ยืนยัน", text: auto.map { "ถ้าแบรนด์ไม่ตอบ ระบบจะยืนยันให้เองและปล่อยเงิน \($0)" } ?? "แบรนด์ยืนยันแล้ว เงินจะถูกปล่อยให้คุณ")
         case .completed: return d.isBuyer ? afterBuyer(o) : afterCreator(d)
-        case .disputed: return .init(title: "ทีม Edity กำลังดูเรื่องนี้", text: d.actingAsDemoCreator ? "นี่คืองานซ้อมกับครีเอเตอร์ตัวอย่าง จึงไม่มีทีมงานมาตัดสิน" : "เงินยังพักไว้จนกว่าจะตัดสิน ส่งหลักฐานหรือเล่าเพิ่มในแชตของออเดอร์นี้ได้")
+        case .disputed: return .init(title: "ทีม Edity กำลังดูเรื่องนี้", text: d.actingAsDemoCreator ? "นี่คืองานซ้อมกับครีเอเตอร์ตัวอย่าง จึงไม่มีทีมงานมาตัดสิน" : "เงินยังพักไว้จนกว่าจะตัดสิน" + o.tip(" ส่งหลักฐานหรือเล่าเพิ่มในแชตของออเดอร์นี้ได้"))
         default: return .init(title: Labels.orderStatus[o.status], text: o.events.last?.note)
         }
     }
@@ -84,7 +88,7 @@ struct OrderStep {
         let left = Int(max(0, o.revisionsAllowed - o.revisionsUsed))
         var s = OrderStep(title: "ดูร่าง แล้วอนุมัติหรือขอแก้",
                           text: (o.needsPost == false ? "งานนี้ไม่ต้องลงโพสต์ อนุมัติแล้วถือว่าจบงาน และเงินจะถูกปล่อยให้ครีเอเตอร์" : "อนุมัติแล้วครีเอเตอร์จะลงโพสต์จริง") + (auto.map { " ถ้าไม่ตอบ ระบบจะอนุมัติให้เอง \($0)" } ?? "")
-                              + "\n" + (left > 0 ? "ขอแก้ได้อีก \(left) ครั้ง" : "ขอแก้ครบตามที่ตกลงแล้ว ถ้าอยากเพิ่ม คุยกับครีเอเตอร์ในแชต"),
+                              + "\n" + (left > 0 ? "ขอแก้ได้อีก \(left) ครั้ง" : "ขอแก้ครบตามที่ตกลงแล้ว" + o.tip(" ถ้าอยากเพิ่ม คุยกับครีเอเตอร์ในแชต")),
                           main: .init(title: Labels.actionLabel[OrderAction.approveDraft], act: .open(.approve)), beside: .init(title: "ขอแก้", act: .open(.revise), off: left == 0))
         if let x = o.draft {
             s.links = [.init(title: x.reviewToken == nil ? "เปิดดูร่าง" : "เปิดดูและปักความเห็นบนคลิป", act: .show(x))]

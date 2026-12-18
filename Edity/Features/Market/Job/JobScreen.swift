@@ -13,6 +13,10 @@ struct JobScreen: View {
     var body: some View {
         Screen("ประกาศงาน", refresh: { await page.load() }) {
             Load(page) { d in content(d) } skeleton: { Bone(width: 260, height: 26); CardBones(count: 3, height: 210) }
+        } trailing: {
+            if let d = page.value, !d.isOwner {
+                SafetyMenu(what: .init(target: .job, id: d.job.id, name: d.job.title), label: "รายงานประกาศนี้", person: .init(id: d.job.ownerId, name: d.job.brandName)) { Router.shared.back() }
+            }
         } bottom: {
             if let d = page.value, !d.isOwner, d.job.isOpen, d.mine == nil { offerButton(d.job) }
         }

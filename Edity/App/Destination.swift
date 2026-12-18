@@ -66,6 +66,7 @@ struct Destination: View {
         case .accountPassword: PasswordScreen()
         case .accountDevices: DevicesScreen()
         case .accountLinks: LinksScreen()
+        case .accountBlocked: BlockedScreen()
         case .accountDelete: DeleteAccountScreen()
         case .terms: TermsScreen()
         case .privacy: PrivacyScreen()

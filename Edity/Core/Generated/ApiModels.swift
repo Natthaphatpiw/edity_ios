@@ -511,11 +511,11 @@ struct PaymentStatus: LooseText {
     init(rawValue: String) { self.rawValue = rawValue }
     static let paid = PaymentStatus(rawValue: "paid")
     static let cancelled = PaymentStatus(rawValue: "cancelled")
-    static let pending = PaymentStatus(rawValue: "pending")
     static let review = PaymentStatus(rawValue: "review")
+    static let pending = PaymentStatus(rawValue: "pending")
     static let rejected = PaymentStatus(rawValue: "rejected")
     static let expired = PaymentStatus(rawValue: "expired")
-    static let all: [PaymentStatus] = [.paid, .cancelled, .pending, .review, .rejected, .expired]
+    static let all: [PaymentStatus] = [.paid, .cancelled, .review, .pending, .rejected, .expired]
 }
 
 struct PayStatus: LooseText {
@@ -532,6 +532,7 @@ struct PictureKind: LooseText {
     init(rawValue: String) { self.rawValue = rawValue }
     static let food = PictureKind(rawValue: "food")
     static let person = PictureKind(rawValue: "person")
+    static let other = PictureKind(rawValue: "other")
     static let product = PictureKind(rawValue: "product")
     static let screenshot = PictureKind(rawValue: "screenshot")
     static let chart = PictureKind(rawValue: "chart")
@@ -540,8 +541,7 @@ struct PictureKind: LooseText {
     static let logo = PictureKind(rawValue: "logo")
     static let scenery = PictureKind(rawValue: "scenery")
     static let document = PictureKind(rawValue: "document")
-    static let other = PictureKind(rawValue: "other")
-    static let all: [PictureKind] = [.food, .person, .product, .screenshot, .chart, .promo, .beforeAfter, .logo, .scenery, .document, .other]
+    static let all: [PictureKind] = [.food, .person, .other, .product, .screenshot, .chart, .promo, .beforeAfter, .logo, .scenery, .document]
 }
 
 struct PictureLayout: LooseText {
@@ -583,6 +583,39 @@ struct PlannerStatus: LooseText {
     static let ready = PlannerStatus(rawValue: "ready")
     static let posted = PlannerStatus(rawValue: "posted")
     static let all: [PlannerStatus] = [.idea, .script, .shoot, .edit, .ready, .posted]
+}
+
+struct ReportOutcome: LooseText {
+    let rawValue: String
+    init(rawValue: String) { self.rawValue = rawValue }
+    static let actionTaken = ReportOutcome(rawValue: "action_taken")
+    static let noAction = ReportOutcome(rawValue: "no_action")
+    static let all: [ReportOutcome] = [.actionTaken, .noAction]
+}
+
+struct ReportReason: LooseText {
+    let rawValue: String
+    init(rawValue: String) { self.rawValue = rawValue }
+    static let scam = ReportReason(rawValue: "scam")
+    static let harassment = ReportReason(rawValue: "harassment")
+    static let sexual = ReportReason(rawValue: "sexual")
+    static let danger = ReportReason(rawValue: "danger")
+    static let fake = ReportReason(rawValue: "fake")
+    static let copyright = ReportReason(rawValue: "copyright")
+    static let spam = ReportReason(rawValue: "spam")
+    static let other = ReportReason(rawValue: "other")
+    static let all: [ReportReason] = [.scam, .harassment, .sexual, .danger, .fake, .copyright, .spam, .other]
+}
+
+struct ReportTarget: LooseText {
+    let rawValue: String
+    init(rawValue: String) { self.rawValue = rawValue }
+    static let job = ReportTarget(rawValue: "job")
+    static let user = ReportTarget(rawValue: "user")
+    static let message = ReportTarget(rawValue: "message")
+    static let service = ReportTarget(rawValue: "service")
+    static let review = ReportTarget(rawValue: "review")
+    static let all: [ReportTarget] = [.job, .user, .message, .service, .review]
 }
 
 struct ReviewAccessMode: LooseText {
@@ -971,7 +1004,7 @@ struct AppSettings: Codable, Hashable, Sendable {
     /// host of /api/auth
     var authOrigin: String = ""
     var supportUrl: String = ""
-    /// Google OAuth client ids; one that is missing hides that platform's button
+    /// Native OAuth client IDs. Browser availability is advertised by the auth host separately.
     var google: AppSettingsGoogle = AppSettingsGoogle()
     var features: AppSettingsFeatures = AppSettingsFeatures()
     var uploads: UploadStatus = UploadStatus()
@@ -1233,6 +1266,29 @@ extension AssetUnderstandingSilenceReview {
         end = c.loose(.end) ?? 0
         verdict = c.loose(.verdict) ?? ""
         reason = c.loose(.reason) ?? ""
+    }
+}
+
+struct BlockedPerson: Codable, Hashable, Sendable, Identifiable {
+    /// of the block, for DELETE /v1/safety/blocks/:id
+    var id: String = ""
+    var name: String = ""
+    var avatar: String?
+    /// their creator profile's handle, when it is public
+    var handle: String?
+    var at: String = ""
+
+    enum CodingKeys: String, CodingKey { case id, name, avatar, handle, at }
+}
+
+extension BlockedPerson {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.loose(.id) ?? ""
+        name = c.loose(.name) ?? ""
+        avatar = c.loose(.avatar)
+        handle = c.loose(.handle)
+        at = c.loose(.at) ?? ""
     }
 }
 
@@ -4399,9 +4455,13 @@ struct Order: Codable, Hashable, Sendable, Identifiable {
     /// number of the tax invoice Edity's accounts issued for it, once there is one
     var taxInvoiceNo: String?
     var campaignId: String?
+    /// one side blocked the other: `messages` is empty and nobody can write; the work itself goes on
+    var chatClosed: Bool?
+    /// the block is the viewer's own: DELETE /v1/safety/blocks/:id opens the chat again
+    var blockId: String?
     var createdAt: String = ""
 
-    enum CodingKeys: String, CodingKey { case id, buyerId, buyerName, creatorId, creatorName, serviceId, jobId, proposalId, title, packageName, deliverables, price, buyerFee, creatorFee, days, revisionsAllowed, revisionsUsed, status, autoAt, events, deliveries, messages, review, contactUnlocked, isByoc, editableHandoff, editableProject, hasProject, sparkAdsDays, sparkCode, reviewToken, trackingNo, carrier, productReceivedAt, sendsProduct, dueAt, termsText, buyerAgreedAt, creatorAgreedAt, paymentId, needsPost, taxInvoiceNo, campaignId, createdAt }
+    enum CodingKeys: String, CodingKey { case id, buyerId, buyerName, creatorId, creatorName, serviceId, jobId, proposalId, title, packageName, deliverables, price, buyerFee, creatorFee, days, revisionsAllowed, revisionsUsed, status, autoAt, events, deliveries, messages, review, contactUnlocked, isByoc, editableHandoff, editableProject, hasProject, sparkAdsDays, sparkCode, reviewToken, trackingNo, carrier, productReceivedAt, sendsProduct, dueAt, termsText, buyerAgreedAt, creatorAgreedAt, paymentId, needsPost, taxInvoiceNo, campaignId, chatClosed, blockId, createdAt }
 }
 
 extension Order {
@@ -4450,6 +4510,8 @@ extension Order {
         needsPost = c.loose(.needsPost)
         taxInvoiceNo = c.loose(.taxInvoiceNo)
         campaignId = c.loose(.campaignId)
+        chatClosed = c.loose(.chatClosed)
+        blockId = c.loose(.blockId)
         createdAt = c.loose(.createdAt) ?? ""
     }
 }
@@ -5511,6 +5573,48 @@ extension ReferralSummary {
     }
 }
 
+struct ReportAnswer: Codable, Hashable, Sendable {
+    var ok: Bool = false
+    /// the person behind it is blocked now; false when that was not asked for, or there is no account to block (sample profiles)
+    var blocked: Bool = false
+
+    enum CodingKeys: String, CodingKey { case ok, blocked }
+}
+
+extension ReportAnswer {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        ok = c.loose(.ok) ?? false
+        blocked = c.loose(.blocked) ?? false
+    }
+}
+
+struct ReportRequest: Codable, Hashable, Sendable, Identifiable {
+    var target: ReportTarget = ""
+    /// user: the id of a creator profile or an account (Order.creatorId, Order.buyerId, JobPost.ownerId). message: OrderMessage.id
+    var id: String = ""
+    /// with target "message"
+    var orderId: String?
+    var reason: ReportReason = ""
+    var note: String?
+    /// also block the person behind it
+    var block: Bool?
+
+    enum CodingKeys: String, CodingKey { case target, id, orderId, reason, note, block }
+}
+
+extension ReportRequest {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        target = c.loose(.target) ?? ""
+        id = c.loose(.id) ?? ""
+        orderId = c.loose(.orderId)
+        reason = c.loose(.reason) ?? ""
+        note = c.loose(.note)
+        block = c.loose(.block)
+    }
+}
+
 struct ReviewComment: Codable, Hashable, Sendable, Identifiable {
     var id: String = ""
     var reviewId: String = ""
@@ -5779,7 +5883,7 @@ extension ReviseResult {
 
 struct SavedVideo: Codable, Hashable, Sendable {
     var video: CreatorVideo = CreatorVideo()
-    /// only when false: the clip is in the library, but its project was too large to keep with it (over 1,000,000 characters)
+    /// Legacy servers may keep a video only. New servers reject snapshots over 3,500,000 UTF-8 bytes with 413.
     var projectSaved: Bool?
 
     enum CodingKeys: String, CodingKey { case video, projectSaved }

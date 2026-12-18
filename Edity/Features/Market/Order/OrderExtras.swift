@@ -42,7 +42,7 @@ struct SparkCard: View {
                         }
                     }
                 } else if !open { note(d.canCreator && !d.isBuyer ? "ส่งรหัสได้หลังแบรนด์อนุมัติร่างและคุณลงโพสต์แล้ว" : "ครีเอเตอร์จะส่งรหัสให้หลังลงโพสต์จริง แล้วคุณยิงแอดจากโพสต์ของครีเอเตอร์ได้เลย") }
-                else if !d.canCreator { note("รอครีเอเตอร์ส่งรหัส ถ้าจำเป็นต้องใช้ด่วน ทักในแชตของออเดอร์นี้ได้") }
+                else if !d.canCreator { note("รอครีเอเตอร์ส่งรหัส" + o.tip(" ถ้าจำเป็นต้องใช้ด่วน ทักในแชตของออเดอร์นี้ได้")) }
                 if d.canCreator, open { Button(o.missesSpark ? "ใส่รหัสโฆษณา" : "ส่งรหัสใหม่") { desk.sheet = .spark }.buttonStyle(.line) }
             }
         }

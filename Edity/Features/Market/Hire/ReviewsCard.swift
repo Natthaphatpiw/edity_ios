@@ -26,9 +26,11 @@ struct ReviewsCard: View {
                 Rows(Array(reviews.prefix(all ? reviews.count : first))) { r in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 8) { Text(r.buyerName).font(.app(.body, .medium)).foregroundStyle(.ink).lineLimit(1); Stars(value: r.rating, size: 12); Spacer(minLength: 8); Text(Fmt.thai(r.at)).font(.app(.small)).foregroundStyle(.ink2) }
+                            .padding(.trailing, 34)
                         if !r.text.isEmpty { Text(r.text).font(.app(.body)).foregroundStyle(.ink) }
                     }
-                    .padding(.vertical, 12).accessibilityElement(children: .combine)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 12).accessibilityElement(children: .combine)
+                    .overlay(alignment: .topTrailing) { ReportFlag(what: .init(target: .review, id: r.id, name: r.text.isEmpty ? "รีวิวของ \(r.buyerName)" : r.text), label: "รายงานรีวิวของ \(r.buyerName)").padding(.trailing, -12) }
                 }
                 if !all, reviews.count > first { Button("ดูรีวิวทั้งหมด \(reviews.count) รายการ") { withAnimation(.move) { all = true } }.buttonStyle(.line) }
             }

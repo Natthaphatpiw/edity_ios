@@ -31,7 +31,7 @@ enum Route: Hashable {
     /// the campaign form: a new one, on a paid clip pack when `pack` names its order, or an existing one
     case campaignNew(pack: String?), campaignEdit(String)
     // account
-    case credits, memory, myTemplates, settings, accountName, accountEmail, accountPassword, accountDevices, accountLinks, accountDelete, terms, privacy, support
+    case credits, memory, myTemplates, settings, accountName, accountEmail, accountPassword, accountDevices, accountLinks, accountBlocked, accountDelete, terms, privacy, support
     #if DEBUG
     case gallery
     #endif
@@ -144,6 +144,7 @@ extension Route {
         case ("employer", "orders", _): return .init(.me, .employerOrders)
         case ("employer", "plan", _): return .init(.me, .employerPlan)
         case ("employer", "profile", _): return .init(.me, .employerProfile)
+        case ("account", "settings", "blocked"): return .init(.me, .accountBlocked)
         case ("account", "settings", _): return .init(.me, .settings)
         case ("account", _, _):
             switch url.fragment() { case "memory": return .init(.me, .memory); case "templates": return .init(.me, .myTemplates); case "orders": return .init(.chats); default: return .init(.me, .credits) }

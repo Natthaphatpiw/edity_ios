@@ -15,6 +15,10 @@ struct ServiceScreen: View {
     var body: some View {
         Screen("บริการ", refresh: { await page.load() }) {
             Load(page) { d in content(d) } skeleton: { CardBones(count: 3, height: 230) }
+        } trailing: {
+            if let d = page.value, !d.own {
+                SafetyMenu(what: .init(target: .service, id: d.service.id, name: d.service.title), label: "รายงานบริการนี้", person: d.creator.demo ? nil : .init(id: d.creator.id, name: d.creator.name)) { Router.shared.back() }
+            }
         } bottom: {
             if let d = page.value, !d.own, let p = pick.package(d.service) { HireBar(total: pick.total(p, fee)) { try await order(d.service) } }
         }

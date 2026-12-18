@@ -122,10 +122,10 @@ private struct OrderResults: View {
                 line("ไฟล์คลิปฉบับจริง", (o.sparkAdsDays ?? 0) > 0 && !o.needsSpark ? "ไม่มีลายน้ำ \(adRights(o.sparkAdsDays))" : "ไม่มีลายน้ำ ดาวน์โหลดได้ในห้องตรวจ") { Button("เปิดห้องตรวจ") { Router.shared.go(.review(token: t)) }.buttonStyle(.lineSmall) }
             }
             if o.needsSpark {
-                line("ยิงแอดจากโพสต์ของครีเอเตอร์", o.missesSpark ? "ครีเอเตอร์ยังไม่ได้ส่งรหัส ทักขอในแชตได้" : "\(adRights(o.sparkAdsDays)) วางรหัสนี้ใน TikTok Ads Manager") { if let c = o.sparkCode, !c.isEmpty { Button("คัดลอกรหัส") { copy(c, "คัดลอกรหัสแล้ว") }.buttonStyle(.lineSmall) } }
+                line("ยิงแอดจากโพสต์ของครีเอเตอร์", o.missesSpark ? "ครีเอเตอร์ยังไม่ได้ส่งรหัส" + o.tip(" ทักขอในแชตได้") : "\(adRights(o.sparkAdsDays)) วางรหัสนี้ใน TikTok Ads Manager") { if let c = o.sparkCode, !c.isEmpty { Button("คัดลอกรหัส") { copy(c, "คัดลอกรหัสแล้ว") }.buttonStyle(.lineSmall) } }
             }
             if o.editableHandoff == true {
-                line("แก้คลิปเองใน Edity", o.editableProject == nil ? "ครีเอเตอร์ยังไม่ได้แนบโปรเจกต์ ทักขอในแชตได้" : "เปลี่ยนข้อความ ราคา หรือช่วงเปิดคลิปได้") { EmptyView() }
+                line("แก้คลิปเองใน Edity", o.editableProject == nil ? "ครีเอเตอร์ยังไม่ได้แนบโปรเจกต์" + o.tip(" ทักขอในแชตได้") : "เปลี่ยนข้อความ ราคา หรือช่วงเปิดคลิปได้") { EmptyView() }
                 if let raw = o.editableProject { OpenProject(raw: raw).padding(.bottom, 12) }
             }
             line("หลักฐานการชำระเงิน", (o.taxInvoiceNo ?? "").isEmpty ? "ยอดและรายการของงานนี้เป็นไฟล์ PDF" : "ใบกำกับภาษีเลขที่ \(o.taxInvoiceNo!)") { Button("บันทึก PDF") { if let u = OrderPaper.make(d) { paper = ShareThing(u) } else { Toast.show("สร้างไฟล์ไม่สำเร็จ ลองอีกครั้ง", .bad) } }.buttonStyle(.lineSmall) }

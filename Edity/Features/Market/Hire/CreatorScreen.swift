@@ -14,7 +14,10 @@ struct CreatorScreen: View {
             Screen("ครีเอเตอร์", refresh: { await page.load() }) {
                 Load(page) { d in content(d) } skeleton: { CardBones(count: 3, height: 240) }
             } trailing: {
-                if let d = page.value, d.mine != true { SaveStar(creator: d.card) }
+                if let d = page.value, d.mine != true {
+                    SaveStar(creator: d.card)
+                    SafetyMenu(what: .init(target: .user, id: d.creator.id, name: d.creator.name), label: "รายงานโปรไฟล์นี้", person: d.creator.demo ? nil : .init(id: d.creator.id, name: d.creator.name)) { Router.shared.back() }
+                }
             } bottom: {
                 if let d = page.value, !d.services.isEmpty, d.creator.availability != "closed", d.mine != true {
                     if pick != nil || d.services.count == 1 { Button("ดูแพ็กเกจ") { Router.shared.go(.service(pick ?? d.services[0].id)) }.buttonStyle(.inkLarge) }

@@ -14,6 +14,7 @@ extension Order {
 
     /// a parcel, an ad-only clip or a finished review changes who moves next
     var employerNext: EmployerNext {
+        if stuck { return .init(text: "ไปต่อไม่ได้เพราะแชตปิดอยู่ ยกเลิกออเดอร์นี้ได้") }
         if [.inProgress, .revisionRequested].contains(status), sendsProduct == true, (productReceivedAt ?? "").isEmpty {
             return (trackingNo ?? "").isEmpty ? .init(mine: true, text: "คุณต้องส่งสินค้าแล้วใส่เลขพัสดุ กำหนดส่งงานเริ่มนับตอนของถึง") : .init(text: "สินค้ากำลังเดินทาง รอครีเอเตอร์กดว่าได้รับของ")
         }

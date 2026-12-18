@@ -13,7 +13,12 @@ struct ChatsScreen: View {
         TabScreen("แชท", spacing: 14, refresh: { await load() }) {
             if session.signedIn {
                 if session.creator != nil { invites }
-                Load(list) { page in if page.items.isEmpty { empty } else { rows(page.items) } } skeleton: { Card { RowSkeleton(rows: 5) } }
+                Load(list) { page in
+                    let chats = page.items.chats, silent = page.items.withoutChat
+                    if chats.isEmpty, silent.isEmpty { empty }
+                    if !chats.isEmpty { rows(chats) }
+                    if !silent.isEmpty { heading("งานที่แชตปิดอยู่"); group(silent.sorted { $0.lastAt > $1.lastAt }) }
+                } skeleton: { Card { RowSkeleton(rows: 5) } }
             } else if session.ready {
                 Card { EmptyNote(.chat, "เข้าสู่ระบบเพื่อดูแชทของคุณ", "ทุกงานคุยกันในออเดอร์ของงานนั้น ทั้งงานที่รับและงานที่จ้าง", button: "เข้าสู่ระบบ") { router.signIn() } }
             } else { Card { RowSkeleton(rows: 5) } }
@@ -53,8 +58,9 @@ struct ChatsScreen: View {
         let live = shown.filter { !next($0).done }, over = shown.filter { next($0).done }
         if shown.isEmpty { Card { EmptyNote(.chat, "ไม่มีงานที่รอคุณ", button: "ดูทั้งหมด") { side = .all } } }
         if !live.isEmpty { group(live) }
-        if !over.isEmpty { Text("จบแล้ว").font(.app(.lead, .semibold)).foregroundStyle(.ink).padding(.horizontal, 4).padding(.top, 6).accessibilityAddTraits(.isHeader); group(over) }
+        if !over.isEmpty { heading("จบแล้ว"); group(over) }
     }
+    private func heading(_ t: String) -> some View { Text(t).font(.app(.lead, .semibold)).foregroundStyle(.ink).padding(.horizontal, 4).padding(.top, 6).accessibilityAddTraits(.isHeader) }
     private func group(_ l: [Order]) -> some View { Card(padding: 0) { Rows(l) { o in ChatRow(o: o, buyer: mine(o), next: next(o)) }.padding(.horizontal, Metrics.cardPadding).padding(.vertical, 4) } }
 
     private var invites: some View {

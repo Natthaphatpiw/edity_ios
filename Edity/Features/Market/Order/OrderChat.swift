@@ -29,10 +29,11 @@ struct OrderChat: View {
                         switch l {
                         case .done(_, let e): OrderEventCard(e: e, sent: d.order.deliveries.first { $0.at == e.at }, mine: e.by == me, show: desk.show)
                         case .said(let m) where m.from == .system: Text(m.text.replacing(" · ", with: ", ")).font(.app(.small)).foregroundStyle(.ink2).multilineTextAlignment(.center).padding(.horizontal, 24)
-                        case .said(let m): Bubble(m: m, mine: m.from == me, name: m.from == .buyer ? d.order.buyerName : d.order.creatorName)
+                        case .said(let m): Bubble(m: m, mine: m.from == me, name: m.from == .buyer ? d.order.buyerName : d.order.creatorName, flag: m.from == d.party || d.actingAsDemoCreator ? nil : ReportFlag(what: .init(target: .message, id: m.id, orderId: d.order.id, name: m.text), label: "รายงานข้อความนี้", person: d.them) { await desk.look() })
                         }
                     }
-                    if d.order.messages.allSatisfy({ $0.from == .system }) { Text("ยังไม่มีข้อความ ทักไปคุยรายละเอียดได้เลย").font(.app(.small)).foregroundStyle(.ink2).padding(.vertical, 4) }
+                    if d.order.closed { ClosedChat(d: d) { await desk.look() } }
+                    else if d.order.messages.allSatisfy({ $0.from == .system }) { Text("ยังไม่มีข้อความ ทักไปคุยรายละเอียดได้เลย").font(.app(.small)).foregroundStyle(.ink2).padding(.vertical, 4) }
                     OrderStepCard(desk: desk, d: d).padding(.top, 4)
                     Color.clear.frame(height: 1).id("end")
                 }
@@ -66,15 +67,21 @@ private struct Bubble: View {
     let m: OrderMessage
     let mine: Bool
     let name: String
+    /// only on what the other side wrote
+    let flag: ReportFlag?
     var body: some View {
         VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
             Text(m.text).font(.app(.body)).foregroundStyle(mine ? .white : .ink).textSelection(.enabled)
                 .padding(.horizontal, 16).padding(.vertical, 11)
                 .background(mine ? Color.ink : .white, in: .rect(topLeadingRadius: mine ? 20 : 6, bottomLeadingRadius: 20, bottomTrailingRadius: 20, topTrailingRadius: mine ? 6 : 20, style: .continuous))
-            Text("\(name)  \(Fmt.thai(m.at, time: true))").font(.app(.tiny)).monospacedDigit().foregroundStyle(.ink2).padding(.horizontal, 4)
+            HStack(spacing: 0) {
+                Text("\(name)  \(Fmt.thai(m.at, time: true))").font(.app(.tiny)).monospacedDigit().foregroundStyle(.ink2).padding(.horizontal, 4)
+                // a full touch target that takes no more height than the line beside it
+                if let flag { flag.padding(.vertical, -14) }
+            }
         }
         .frame(maxWidth: 300, alignment: mine ? .trailing : .leading).frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: flag == nil ? .combine : .contain)
     }
 }
 

@@ -40,7 +40,7 @@ struct OrderScreen: View {
             if both { OrderDetails(desk: desk, d: d, step: false).frame(width: 392) }
         }
         .frame(maxWidth: both ? Metrics.pair : .infinity).frame(maxWidth: .infinity)
-        .safeAreaInset(edge: .top, spacing: 0) { OrderHead(d: d, both: both, details: $details) }
+        .safeAreaInset(edge: .top, spacing: 0) { OrderHead(desk: desk, d: d, both: both, details: $details) }
         .background { SkyTop() }
         .onGeometryChange(for: Bool.self) { $0.size.width >= Metrics.twoColumns } action: { both = $0 }
         .toolbarVisibility(.hidden, for: .navigationBar).navigationTitle(d.order.title)
@@ -49,6 +49,7 @@ struct OrderScreen: View {
 
 /// Who it is with, what it is about, how far it is; and the way to the deal behind the conversation.
 private struct OrderHead: View {
+    let desk: OrderDesk
     let d: OrderRoom
     /// the deal already stands beside the conversation
     let both: Bool
@@ -72,7 +73,10 @@ private struct OrderHead: View {
                 // the name of who it is with comes first: at the largest sizes this button is a picture
                 if both { EmptyView() }
                 else if type.isAccessibilitySize { RoundButton(details ? "bubble.left" : "list.bullet", details ? "แชท" : "รายละเอียด") { Haptic.pick(); withAnimation(.move) { details.toggle() } } }
-                else { Button(details ? "แชท" : "รายละเอียด") { Haptic.pick(); withAnimation(.move) { details.toggle() } }.buttonStyle(.line).fixedSize() }
+                else { Button(details ? "แชท" : "รายละเอียด") { Haptic.pick(); withAnimation(.move) { details.toggle() } }.buttonStyle(.lineSmall).fixedSize() }
+                if d.party != nil {
+                    SafetyMenu(what: .init(target: .user, id: d.them.id, orderId: o.id, name: d.them.name), label: "รายงาน \(d.them.name)", person: o.blockId == nil ? d.blockable : nil, look: .plain) { await desk.look() }.padding(.horizontal, -8)
+                }
             }
             Beside(spacing: 10) {
                 if let at = o.stage {
@@ -100,12 +104,14 @@ private struct OrderFoot: View {
 
     var body: some View {
         let step = OrderStep.of(d, checking: desk.checking, skipsParcel: desk.skipsParcel, now: .now)
-        BottomBar {
-            // while a message is typed the keyboard needs the room
-            if !writing { StepButtons(desk: desk, step: step) }
-            if !details { composer }
+        if step.main != nil || (!details && !d.order.closed) {
+            BottomBar {
+                // while a message is typed the keyboard needs the room
+                if !writing { StepButtons(desk: desk, step: step) }
+                if !details, !d.order.closed { composer }
+            }
+            .animation(.move, value: writing)
         }
-        .animation(.move, value: writing)
     }
 
     @ViewBuilder private var composer: some View {

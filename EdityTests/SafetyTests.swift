@@ -1,0 +1,79 @@
+import Testing
+@testable import Edity
+import Foundation
+
+/// Report and block. The Android app has the same cases in `SafetyTest`, so both phones ask and tell the same.
+struct SafetyTests {
+    private func order(_ status: String, _ more: String = "") throws -> Order {
+        try JSONDecoder().decode(Order.self, from: Data(#"{"id":"o-\#(status)","buyerId":"u1","buyerName":"Glow Lab","creatorId":"c1","creatorName":"มิ้น","status":"\#(status)"\#(more)}"#.utf8))
+    }
+    private func room(_ o: String, party: String, demo: Bool = false) throws -> OrderRoom {
+        try JSONDecoder().decode(OrderRoom.self, from: Data(#"{"order":\#(o),"party":"\#(party)","actingAsDemoCreator":\#(demo),"freePay":false,"payable":0,"creatorNet":0}"#.utf8))
+    }
+    private let closedByMe = #"{"id":"o1","buyerId":"u1","buyerName":"Glow Lab","creatorId":"c1","creatorName":"มิ้น","status":"awaiting_payment","chatClosed":true,"blockId":"blk_1"}"#
+    private let closedByThem = #"{"id":"o1","buyerId":"u1","buyerName":"Glow Lab","creatorId":"c1","creatorName":"มิ้น","status":"awaiting_payment","chatClosed":true}"#
+
+    @Test func aReportCarriesOnlyWhatWasSaid() throws {
+        let message = Reportable(target: .message, id: "m1", orderId: "o1", name: "โอนตรงได้ไหม")
+        let full = try JSONSerialization.jsonObject(with: JSONEncoder().encode(message.request(.scam, note: "  ชวนโอนนอกระบบ \n", block: true))) as! [String: AnyHashable]
+        #expect(full == ["target": "message", "id": "m1", "orderId": "o1", "reason": "scam", "note": "ชวนโอนนอกระบบ", "block": true])
+        let bare = try JSONSerialization.jsonObject(with: JSONEncoder().encode(Reportable(target: .job, id: "j1", name: "งาน").request(.spam, note: "  ", block: false))) as! [String: AnyHashable]
+        #expect(bare == ["target": "job", "id": "j1", "reason": "spam"])
+    }
+
+    @Test func everyKindAndReasonHasItsWords() {
+        #expect(Labels.reportTargets.items.map(\.id) == ["user", "message", "job", "service", "review"])
+        #expect(Labels.reportReasons.items.map(\.id) == ["scam", "harassment", "sexual", "danger", "fake", "copyright", "spam", "other"])
+        let titles = Labels.reportTargets.items.map { Reportable(target: .init(rawValue: $0.id), id: "x", name: "x").title }
+        #expect(titles == ["รายงานผู้ใช้", "รายงานข้อความ", "รายงานประกาศงาน", "รายงานบริการ", "รายงานรีวิว"])
+    }
+
+    @Test func theOtherSideIsTheOneToBlock() throws {
+        #expect(try room(closedByThem, party: "creator").them == OtherPerson(id: "u1", name: "Glow Lab"))
+        #expect(try room(closedByThem, party: "buyer").them == OtherPerson(id: "c1", name: "มิ้น"))
+        // a sample creator can be reported, and has no account to block
+        let sample = try room(closedByThem, party: "buyer", demo: true)
+        #expect(sample.them.id == "c1")
+        #expect(sample.blockable == nil)
+    }
+
+    @Test func aClosedChatLeavesTheListAndPaidWorkStays() throws {
+        let closed = #","chatClosed":true"#
+        let all = try [order("in_progress"), order("awaiting_payment", closed), order("draft_submitted", closed), order("completed", closed), order("cancelled", closed), order("disputed", closed)]
+        #expect(all.chats.map(\.id) == ["o-in_progress"])
+        #expect(all.withoutChat.map(\.id) == ["o-draft_submitted", "o-disputed"])
+    }
+
+    @MainActor @Test func anUnpaidOrderCannotGoOn() throws {
+        let mine = OrderStep.of(try room(closedByMe, party: "buyer"), checking: nil, skipsParcel: false, now: .now)
+        #expect(mine.title == "ออเดอร์นี้ไปต่อไม่ได้")
+        #expect(mine.main == nil)
+        #expect(mine.links.map(\.act) == [.open(.cancel)])
+        #expect(mine.text?.contains("คุณบล็อก") == true)
+        // the other side is not told that it was a block
+        for party in ["buyer", "creator"] {
+            let s = OrderStep.of(try room(closedByThem, party: party), checking: nil, skipsParcel: false, now: .now)
+            #expect(s.title == mine.title)
+            #expect(s.text?.contains("บล็อก") == false)
+        }
+        #expect(try order("awaiting_payment", #","chatClosed":true"#).employerNext.mine == false)
+        #expect(try order("awaiting_payment").employerNext.mine == true)
+    }
+
+    @MainActor @Test func nobodyIsSentToAClosedChat() throws {
+        let open = OrderStep.of(try room(#"{"id":"o1","status":"disputed"}"#, party: "buyer"), checking: nil, skipsParcel: false, now: .now)
+        let shut = OrderStep.of(try room(#"{"id":"o1","status":"disputed","chatClosed":true}"#, party: "buyer"), checking: nil, skipsParcel: false, now: .now)
+        #expect(open.text == "เงินยังพักไว้จนกว่าจะตัดสิน ส่งหลักฐานหรือเล่าเพิ่มในแชตของออเดอร์นี้ได้")
+        #expect(shut.text == "เงินยังพักไว้จนกว่าจะตัดสิน")
+    }
+
+    @Test func theAddressOfTheBlockedListOpensIt() {
+        #expect(Route.of(URL(string: "https://www.edityaicreate.com/account/settings/blocked")!)?.route == .accountBlocked)
+        #expect(Route.of(URL(string: "https://www.edityaicreate.com/account/settings/security")!)?.route == .settings)
+    }
+
+    @Test func wordsFollowTheHouseRules() {
+        let words = Labels.reportReasons.items.map(\.label) + Labels.reportTargets.items.map(\.label) + Safety.blockDetails + [Safety.received]
+        for w in words { #expect(!w.contains { "·—–".contains($0) || $0.unicodeScalars.contains { $0.properties.isEmojiPresentation } }, "\(w)") }
+    }
+}

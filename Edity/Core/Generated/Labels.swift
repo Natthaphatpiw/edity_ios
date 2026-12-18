@@ -96,6 +96,27 @@ enum Labels {
         ("shopee", "Shopee Video"),
         ("x", "X"),
     ])
+    static let reportOutcomes = LabelMap([
+        ("action_taken", "ผิดกฎ จัดการแล้ว"),
+        ("no_action", "ไม่พบว่าผิดกฎ"),
+    ])
+    static let reportReasons = LabelMap([
+        ("scam", "หลอกลวง หรือชวนโอนเงินนอก Edity"),
+        ("harassment", "คุกคาม ดูหมิ่น หรือข่มขู่"),
+        ("sexual", "เนื้อหาทางเพศ"),
+        ("danger", "รุนแรง อันตราย หรือผิดกฎหมาย"),
+        ("fake", "แอบอ้าง หรือให้ข้อมูลเท็จ"),
+        ("copyright", "ใช้ผลงานคนอื่นโดยไม่ได้รับอนุญาต"),
+        ("spam", "สแปม หรือโพสต์ซ้ำ ๆ"),
+        ("other", "เรื่องอื่น"),
+    ])
+    static let reportTargets = LabelMap([
+        ("user", "ผู้ใช้"),
+        ("message", "ข้อความในแชต"),
+        ("job", "ประกาศงาน"),
+        ("service", "บริการ"),
+        ("review", "รีวิว"),
+    ])
     static let reviewTags = LabelMap([
         ("caption", "แก้ข้อความ/ซับ"),
         ("pace", "ตัดให้ไวขึ้น"),

@@ -25,7 +25,8 @@ struct JobOffers: View {
     }
 
     private func offer(_ p: Proposal, alone: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let name = p.creator?.name ?? "ครีเอเตอร์คนนี้"
+        return VStack(alignment: .leading, spacing: 12) {
             Button { Router.shared.go(.creator(p.creatorId)) } label: {
                 Beside(alignment: .top, spacing: 12) {
                     Avatar(p.creator?.name ?? "?", size: 48)
@@ -55,6 +56,7 @@ struct JobOffers: View {
                 }
                 Spacer()
                 Text(Fmt.thai(p.createdAt)).font(.app(.small)).foregroundStyle(.ink2)
+                SafetyMenu(what: .init(target: .user, id: p.creatorId, name: name), label: "รายงานครีเอเตอร์คนนี้", person: .init(id: p.creatorId, name: name), look: .plain, onBlocked: changed).padding(.leading, -8).padding(.trailing, -12)
             }
         }
         .padding(.vertical, 16)

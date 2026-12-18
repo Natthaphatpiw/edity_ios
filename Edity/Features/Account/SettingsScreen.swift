@@ -26,6 +26,7 @@ struct SettingsScreen: View {
                     line(.link, "วิธีเข้าสู่ระบบที่เชื่อมไว้", nil, .accountLinks)
                 }
                 group("การแจ้งเตือน") { PushSettings() }
+                group("ความเป็นส่วนตัว") { line(.users, "คนที่บล็อกไว้", nil, .accountBlocked) }
                 group("Edity ของคุณ") {
                     line(.wallet, "เครดิต", creditLabel(u), .credits)
                     Hairline()

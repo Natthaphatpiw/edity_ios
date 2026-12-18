@@ -9,7 +9,7 @@ struct OrderSheetView: View {
         if let d = desk.d {
             switch sheet {
             case .approve: approve(d)
-            case .release: AskPanel(title: "ยืนยันโพสต์และปล่อยเงิน", text: "ปล่อยเงินแล้วเรียกคืนไม่ได้ ถ้าโพสต์ยังไม่ตรงกับร่างที่อนุมัติ คุยในแชตหรือแจ้งปัญหาก่อน", yes: "ปล่อยเงิน", no: "ยังก่อน") { try await desk.act(.confirmPost) }
+            case .release: AskPanel(title: "ยืนยันโพสต์และปล่อยเงิน", text: "ปล่อยเงินแล้วเรียกคืนไม่ได้ ถ้าโพสต์ยังไม่ตรงกับร่างที่อนุมัติ \(d.order.closed ? "" : "คุยในแชตหรือ")แจ้งปัญหาก่อน", yes: "ปล่อยเงิน", no: "ยังก่อน") { try await desk.act(.confirmPost) }
             case .cancel: AskPanel(title: "ยกเลิกออเดอร์นี้", text: "ยังไม่มีการชำระเงิน ยกเลิกแล้วเปิดกลับมาไม่ได้ ถ้าเปลี่ยนใจต้องสร้างออเดอร์ใหม่", yes: Labels.actionLabel[OrderAction.cancel], no: "ยังก่อน", deletes: true) { try await desk.act(.cancel) }
             case .revise: ReviseSheet(desk: desk, d: d)
             case .tracking: TrackingSheet(desk: desk, o: d.order)
@@ -99,7 +99,7 @@ private struct DisputeSheet: View {
     let demo: Bool
     @State private var note = ""
     var body: some View {
-        Panel("แจ้งปัญหากับทีม Edity", demo ? "งานนี้เป็นงานซ้อมกับครีเอเตอร์ตัวอย่าง จะไม่มีทีมงานมาตัดสิน" : "เงินจะพักไว้จนกว่าจะตัดสิน และระบบจะหยุดอนุมัติอัตโนมัติ ถ้ายังไม่ได้คุยกัน ลองทักในแชตก่อนมักจบเร็วกว่า") {
+        Panel("แจ้งปัญหากับทีม Edity", demo ? "งานนี้เป็นงานซ้อมกับครีเอเตอร์ตัวอย่าง จะไม่มีทีมงานมาตัดสิน" : "เงินจะพักไว้จนกว่าจะตัดสิน และระบบจะหยุดอนุมัติอัตโนมัติ" + (desk.d?.order.tip(" ถ้ายังไม่ได้คุยกัน ลองทักในแชตก่อนมักจบเร็วกว่า") ?? "")) {
             TextInput("เกิดอะไรขึ้น", text: $note, help: "บอกว่าอะไรไม่ตรงกับข้อตกลง และอยากให้จบแบบไหน", lines: 4...10, limit: 1000)
             ActionButton(Labels.actionLabel[OrderAction.dispute], busy: "กำลังส่ง", style: .deleteLarge) { try await desk.act(.dispute, ["note": .string(note.trimmed)]) }.disabled(note.trimmed.count < 10)
         }
