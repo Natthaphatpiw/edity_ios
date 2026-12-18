@@ -17,11 +17,13 @@ SwiftUI, iOS 18 and up, no third-party code. What the app must do and how it mus
 | Folder | Holds |
 |---|---|
 | `App` | entry, `RootView`, tab bar, `Router`, `Route` (every pushed screen, cover and sheet), `Destination` (which view draws which route) |
-| `Core` | API, sign-in, keychain, session, config, waiting counts, formats, loader, upload, media files, projects on the device |
+| `Core` | API, sign-in, keychain, session, config, waiting counts, formats, loader, upload, media files |
+| `Core/Sync` | the editor projects on this phone and in the account (below) |
 | `Core/Generated` | models and Thai labels written by `npx tsx scripts/build-app-models.mjs` in the web repo. Never edit |
 | `Design` | colours, type, icons, cards, controls, screens. The only place with hex values, font names and corner sizes |
 | `Features/<area>` | one small file per screen or piece |
-| `Features/Safety` | report and block: `SafetyMenu` (the dots), the two sheets, the blocked list. Use these on anything another person wrote. `Removed.swift`: what an admin took down reaches only its owner, with `RemovedNote` or `RemovedTag` beside it. Ask `.removed`, not `status` |
+| `Features/Safety` | report and block: `SafetyMenu` (the dots), the two sheets, the blocked list. Use these on anything another person wrote; with `page:` the same menu shares it. `Removed.swift`: what an admin took down reaches only its owner, with `RemovedNote` or `RemovedTag` beside it. Ask `.removed`, not `status`. `Notices` tells that owner on top of both workspaces until they say they read it |
+| `Features/Shared` | pieces more than one area uses: pickers, form cards, `Photos`, sharing, text checks |
 | `Editor` | the video editor |
 
 The Xcode project takes every file in `Edity/` by itself: adding a file needs no project change. File names must be unique in the whole app.
@@ -47,19 +49,50 @@ struct FinanceScreen: View {
 - **Moving:** `Router.shared.go(.order(id))`, `.go(to: .chats)`, `.cover = .editor(.project(id: …))`, `.sheet = .checkout(.order, itemId: …)`, `.open(path: "/orders/…")` for addresses in server text. New screens go into `Route` and `Destination`.
 - **Accounts:** `Session.shared.user`; `Router.shared.needAccount { … }` asks a guest to sign in and goes on afterwards. A 401 signs out by itself.
 - **Calls:** `API.get/send/tell`. Errors already carry a Thai sentence: `Problem.show(error)` shows it, or opens sign-in or the top-up sheet. `ActionButton` does both for its own work.
-- **Lists** come in pages: `@State private var list = Pages<Paged<JobPost>>("/v1/market/jobs", ["q": q])`, shown with the same `Load`, `HowMany(list.total, "ประกาศ")` above and `MoreRows(list)` under the rows. `MoreRows` reads on by itself as the end comes near; `taps: true` puts a button there instead, for a list with other things below it, and `across: true` is for a strip that scrolls sideways. Count and filter with what the server sends (`total`, `counts`, `waiting`, a query), never by looking through `items`: they are only the rows that were read. `list.ask(query)` changes the question, `change { }` edits rows on the spot, `all()` reads every row for a file or a menu. A conversation reads backwards: `ChatLog`.
+- **Lists** come in pages: `@State private var list = Pages<Paged<JobPost>>("/v1/market/jobs", ["q": q])`, shown with the same `Load`, `HowMany(list.total, "ประกาศ")` above and `MoreRows(list)` under the rows. `MoreRows` reads on by itself as the end comes near; `taps: true` puts a button there instead, for a list with other things below it, and `across: true` is for a strip that scrolls sideways. Count and filter with what the server sends (`total`, `counts`, `waiting`, a query), never by looking through `items`: they are only the rows that were read. `list.ask(query)` changes the question, `change { }` edits rows on the spot, `all()` reads every row for a file or a menu, and `everyRow(path)` does it without a list on the screen. A conversation reads backwards: `ChatLog`.
 - **After a change** that moves money, credits or a waiting count: `Session.shared.refresh()`, `Waiting.shared.load(force: true)`.
 - **Numbers and dates:** `Fmt`. Labels: `Labels.<list>[key]`, `Labels.<list>.items` in the website's order.
 - **Pictures:** `Picture(address)`. People: `Avatar`. Files: `.mediaPicker`, `MediaFile`, `Upload.file`.
+- **Pictures of a post:** `Photos(list)` lays out one to four and opens them in full. Check the words of an ad with `ComplianceHints` right under its field.
+- **Length of a text:** `text.length` and `text.cut(n)` count as the server does (UTF-16). Never `count` against a limit of the server: Thai vowels and tone marks are units there and not characters here, and the end of the text would be cut off without a word.
+- **Sharing a page:** `ShareRound(path, title)` in the bar, or `page:` of `SafetyMenu` where the bar has no room. Pages only people with a right to them can open are never shared.
 - **Words on the way:** `Toast.show("บันทึกแล้ว")`.
 - **Surfaces:** `Card` on the ground, never a card in a card; `Rows` + `Row` for lists inside one card; `plate()` for a quiet block in a card; `Note`, `Tag`, `EmptyNote`, `Trouble`, `RowSkeleton`/`Bone`.
 - **Sheets:** `Panel("หัวข้อ") { … }` inside `.sheet`; for long forms a `Screen(…, closes: true)` in a `NavigationStack`.
-- **Deleting:** `.confirmationDialog` or a `Panel` that names the thing and the consequence, button `.deleteLarge`.
+- **Deleting:** what is easy to bring back goes at once with `Undo.shared.offer("ลบ “…” แล้ว") { put back } send: { delete }`, and the screen gets `.settlesUndo()`. Work or a file that cannot come back gets an `AskPanel` that names the thing and the consequence, with a `HoldButton`. Anything with money or another person in it keeps its question.
 - Selling flags: `AppConfig.shared.payments`, `.digitalSales`.
+
+## Answers to a finger
+
+One piece each, so the whole app reacts alike. They stand still or only fade when `Motion.less` says so, and each gesture has a button or a menu line that does the same.
+
+| Piece | What it does |
+|---|---|
+| `.sinks(pressed)` | the press itself; every pill, row and tile has it already |
+| `ActionButton(ticks: true)` | a tick on the button for a second, where the screen stays |
+| `SavingSwitch` | moves at once, says "บันทึกแล้ว", goes back with the reason when the server says no |
+| `CopyButton`, `CopyIcon`, `Copier` | say "คัดลอกแล้ว" on the spot |
+| `HoldButton` | the ring of 900 ms. A quick tap must never reach the work: read the notes in the file before changing it |
+| `Undo` | the line with "เลิกทำ" for five seconds; the real delete goes out after it, or when the screen is left |
+| `.swipes([SwipeAction])` | buttons behind a row, one row open at a time |
+| `StepInput` | a small count between minus and plus; money is typed |
+| `PasswordMeter` | advice under a new password, the website's own count |
+| `Count` | a waiting number; it jumps only when it goes up |
+| `WalkingMascot` | น้อง Edity on a card; `WalkPlan` holds where it goes |
 
 All models are forgiving: an unknown value stays as text (`LooseText`), a missing field gets its empty value. Compare with the static members (`order.status == .review`).
 
 `edity://gallery` opens every shared piece on one screen in a debug build; any web address works the same way (`edity://orders/ord_1`).
+
+## Editor projects and the account
+
+The rules are in the website's `docs/EDITOR_FORMAT.md`, 7.7, and are the same in the Android app. `Projects` is the list and the files on this phone, one shelf per account and one for a guest. `ProjectSync` compares it with `/v1/projects` in rounds: after signing in, when the app comes to the front, when the list is opened, and shortly after a save. `ProjectAccount` holds the calls, and the tests put an account of their own in its place.
+
+- Nothing is merged. The newer version replaces one nobody touched; work made on an older version is kept beside it as a copy that says in its name why it is one (`Project.named`).
+- Every call names the account the projects belong to (`X-Edity-Account`), because the person may change while a round is on its way. A new call in `ProjectAccount` needs it too.
+- The editor writes straight to the stored file. Before an answer replaces or removes a project, the sync asks whether it changed here or is open; a finished AI cut asks the same.
+- What a newer Edity wrote and this app does not know lies in `Unread` and goes back where it was with every save.
+- Footage goes up and down only for a project with `keepFiles`, in pieces, on Wi-Fi unless the person allows mobile data. `ProjectStanding` has the words for how far a project has come.
 
 ## AI edits outlive the app
 
