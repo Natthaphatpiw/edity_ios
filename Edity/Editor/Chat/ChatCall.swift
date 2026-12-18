@@ -83,6 +83,8 @@ final class EditorTips {
 
     private func pick(_ model: EditorModel, _ exported: Bool) -> (String, String)? {
         let n = model.project.clips.count
+        // nothing to say about an empty timeline: the card on the picture already says what to do, and a tip would lie over it
+        guard n > 0 else { return nil }
         let all: [(String, Bool, String)] = [
             ("first-clip", first, "มีคลิปบนไทม์ไลน์แล้ว ลองกดเล่นดูหนึ่งรอบก่อน จะเห็นว่าช่วงไหนควรตัดออก"),
             ("text", model.clip?.isText == true, "เลือกข้อความอยู่ กดที่น้อง Edity แล้วพิมพ์บอกได้ เช่น ให้ใหญ่ขึ้น หรือย้ายมากลางจอ"),
