@@ -44,7 +44,7 @@ struct JobFactsPart: View {
                 Text(value).font(.app(.small, .medium)).monospacedDigit()
                 Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).rotationEffect(.degrees(open ? 180 : 0))
             }
-            .font(.app(.small)).lineLimit(1).foregroundStyle(bad ? .bad : .ink).padding(.horizontal, 14).frame(minHeight: Metrics.touch)
+            .font(.app(.small)).lineLimit(1).minimumScaleFactor(0.97).foregroundStyle(bad ? .bad : .ink).padding(.horizontal, 14).frame(minHeight: Metrics.touch)
             .background(open ? .white : .n100, in: .capsule)
             .overlay { Capsule().strokeBorder(bad ? Color.bad : .ink, lineWidth: 1.5).opacity(open || bad ? 1 : 0) }
             .contentShape(.capsule)

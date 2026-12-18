@@ -66,7 +66,7 @@ private struct CreatorBrowse: View {
             ChipRow {
                 ForEach(filter.active) { a in
                     Button { Haptic.pick(); a.clear(&filter) } label: {
-                        HStack(spacing: 8) { Text(a.label).font(.app(.small)).lineLimit(1); Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(.ink2) }
+                        HStack(spacing: 8) { Text(a.label).font(.app(.small)).lineLimit(1).minimumScaleFactor(0.97); Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(.ink2) }
                             .foregroundStyle(.ink).padding(.horizontal, 16).frame(minHeight: Metrics.touch).background(.white, in: .capsule).lift()
                     }
                     .buttonStyle(Press()).accessibilityLabel("เอาตัวกรอง \(a.label) ออก")

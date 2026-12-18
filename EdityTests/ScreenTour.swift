@@ -20,6 +20,8 @@ import UIKit
             var top: Double, bottom: Double
             /// large, xxxLarge, accessibility3 …
             var type: String?
+            /// pixels to a point, 2 on an iPad; what the phone has when left out
+            var scale: Double?
             var wait: Double?
             /// points to scroll the page down before the picture
             var scroll: Double?
@@ -82,6 +84,7 @@ import UIKit
             }
             if !own { classes(stop.width, stop.height) }
             window.traitOverrides.preferredContentSizeCategory = UIContentSizeCategory(size)
+            if let s = stop.scale { window.traitOverrides.displayScale = s }
             window.rootViewController = host
             window.makeKeyAndVisible()
             window.layoutIfNeeded()

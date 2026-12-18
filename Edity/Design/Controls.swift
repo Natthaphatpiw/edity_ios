@@ -187,7 +187,8 @@ struct Chip: View {
         Button { Haptic.pick(); action() } label: {
             HStack(spacing: 6) {
                 if let icon { Duo(icon, 18, onInk: on) }
-                Text(title).font(.app(.small, on ? .medium : .regular)).lineLimit(1)
+                // in a window of an odd width the chips stand between two pixels, and one a pixel too narrow would lose its last letters
+                Text(title).font(.app(.small, on ? .medium : .regular)).lineLimit(1).minimumScaleFactor(0.97)
             }
             .foregroundStyle(on ? .white : .n700).padding(.horizontal, 16).frame(minWidth: Metrics.touch, minHeight: Metrics.touch)
             .background(on ? Color.ink : inCard ? .n100 : .white, in: .capsule)

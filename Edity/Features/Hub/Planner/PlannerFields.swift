@@ -79,7 +79,7 @@ private struct PlatformChip: View {
     let action: () -> Void
     var body: some View {
         Button { Haptic.pick(); action() } label: {
-            HStack(spacing: 7) { PlatformMark(platform, 18); Text(Labels.platforms[platform]).font(.app(.small, on ? .medium : .regular)).lineLimit(1) }
+            HStack(spacing: 7) { PlatformMark(platform, 18); Text(Labels.platforms[platform]).font(.app(.small, on ? .medium : .regular)).lineLimit(1).minimumScaleFactor(0.97) }
                 .foregroundStyle(on ? .white : .n700).padding(.horizontal, 14).frame(minHeight: Metrics.touch).background(on ? Color.ink : .n100, in: .capsule)
         }
         .buttonStyle(Press()).accessibilityElement(children: .ignore).accessibilityLabel(Labels.platforms[platform]).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)

@@ -193,7 +193,7 @@ private struct StepChips: View {
                     Button { Haptic.pick(); go(i) } label: {
                         HStack(spacing: 8) {
                             Text("\(i + 1)").font(.app(.small, .semibold)).monospacedDigit().foregroundStyle(.ink).frame(width: 28, height: 28).background(on ? .white : .n100, in: .circle)
-                            Text(CampaignForm.steps[i]).font(.app(.label, on ? .medium : .regular)).foregroundStyle(on ? .white : .n700).lineLimit(1)
+                            Text(CampaignForm.steps[i]).font(.app(.label, on ? .medium : .regular)).foregroundStyle(on ? .white : .n700).lineLimit(1).minimumScaleFactor(0.97)
                         }
                         .padding(.leading, 8).padding(.trailing, 16).frame(minHeight: Metrics.touch).background(on ? Color.ink : .white, in: .capsule).lift()
                     }
