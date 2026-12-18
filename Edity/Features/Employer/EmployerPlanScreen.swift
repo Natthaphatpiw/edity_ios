@@ -45,7 +45,7 @@ struct EmployerPlanScreen: View {
             VStack(spacing: 0) {
                 figure("แพ็กเกจตอนนี้", cur.name, s.until.map { "ใช้ได้ถึง \(Fmt.thai($0))" } ?? (s.plan == .free ? nil : "ไม่มีวันหมดอายุ"))
                 Hairline()
-                figure("AI Match เดือนนี้", endless ? "\(Int(s.matchesThisMonth)) ครั้ง" : "\(Int(s.matchesThisMonth)) จาก \(Int(cur.aiMatchesPerMonth)) ครั้ง", endless ? "ไม่จำกัดจำนวนครั้ง" : nil)
+                figure("AI Match เดือนนี้", endless ? "\(Int(s.matchesThisMonth)) ครั้ง" : "\(Int(min(s.matchesThisMonth, cur.aiMatchesPerMonth))) จาก \(Int(cur.aiMatchesPerMonth)) ครั้ง", endless ? "ไม่จำกัดจำนวนครั้ง" : nil)
                 Hairline()
                 figure("ค่าจ้างที่จ่ายใน 30 วัน", Fmt.baht(s.monthlySpendThb), s.plan == .free && s.proSavingsThb > 0 ? "\(pro?.name ?? "") จะลดค่าบริการได้ \(Fmt.baht(s.proSavingsThb))" : nil)
             }
