@@ -97,6 +97,8 @@ There is one question, `Router.shared.wide`: is the WINDOW 840 or wider (`Metric
 
 A tile in a row has no swipe; its menu has the same commands.
 
+In a window that does not fill the screen, iPadOS lays its three buttons over the top left corner. A new bar with something at its left takes `.clearOfWindowButtons()`; `Screen` and `TabScreen` have it.
+
 All models are forgiving: an unknown value stays as text (`LooseText`), a missing field gets its empty value. Compare with the static members (`order.status == .review`).
 
 `edity://gallery` opens every shared piece on one screen in a debug build; any web address works the same way (`edity://orders/ord_1`).
