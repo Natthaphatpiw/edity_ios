@@ -25,6 +25,8 @@ import UIKit
             var scroll: Double?
         }
         var out: String
+        /// the server the tour is meant for, "http://localhost:…": it stops when the app talks to another one
+        var api: String?
         var email: String?
         var passwordFile: String?
         var stops: [Stop]
@@ -37,6 +39,7 @@ import UIKit
 
     @Test(.enabled(if: plan != nil), .timeLimit(.minutes(60))) func tour() async throws {
         let plan = try JSONDecoder().decode(Plan.self, from: Data(contentsOf: URL(fileURLWithPath: try #require(Self.plan))))
+        if let api = plan.api { try #require(Hosts.api.absoluteString == api, "start the app with -EdityAPI, -EdityWeb and -EdityBlob") }
         let out = URL(fileURLWithPath: plan.out)
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         Self.tellAccessibility()
