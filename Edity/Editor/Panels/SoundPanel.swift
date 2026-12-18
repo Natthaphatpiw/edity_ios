@@ -1,9 +1,15 @@
 import AVFoundation
 import SwiftUI
 
-/// The shelf of sounds: the ones in the app, then the ones online. Listen, then put one at the playhead.
+/// The shelf of sounds: one's own voice and files, the ones in the app, then the ones online. Listen, then put one at the playhead.
 struct SoundPanel: View {
     let model: EditorModel
+    @State private var voice: VoiceRecorder
+    @State private var fromFiles = false
+    init(model: EditorModel) {
+        self.model = model
+        _voice = State(initialValue: VoiceRecorder(model: model))
+    }
     @State private var kind = "music"
     @State private var words = ""
     @State private var category = ""
@@ -42,6 +48,7 @@ struct SoundPanel: View {
         ToolPanel("เสียง", model, scrolls: false) {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
+                    own
                     PanelHint("ใช้ในคลิปขายของได้ ไม่ต้องให้เครดิต กดบวกเพื่อวางลงไทม์ไลน์")
                     Segmented([("music", "เพลงประกอบ"), ("sfx", "เสียงเอฟเฟกต์")], value: $kind)
                     HStack(spacing: 8) {
@@ -71,7 +78,37 @@ struct SoundPanel: View {
             ear.stop()
         }
         .task(id: kind) { await shelf.load(kind) }
-        .onDisappear { ear.stop() }
+        .onDisappear {
+            ear.stop()
+            voice.stop()
+        }
+        .mediaPicker($fromFiles, kinds: [.audio], limit: 10, fromFiles: true) { files in
+            for f in files { model.add(f.asset) }
+        }
+    }
+
+    /// files of the phone, and the microphone
+    @ViewBuilder private var own: some View {
+        if voice.recording {
+            HStack(spacing: 12) {
+                Circle().fill(Color.bad).frame(width: 18, height: 18).scaleEffect(1 + voice.level * 1.2).frame(width: 48, height: 48).accessibilityHidden(true)
+                Text("กำลังอัดเสียง \(TimeScale.clock(voice.seconds, 1))").font(.app(.body, .medium)).monospacedDigit().foregroundStyle(.ink).frame(maxWidth: .infinity, alignment: .leading)
+                Button("หยุดอัด") { voice.stop() }.buttonStyle(.inkSmall)
+            }
+            .padding(.trailing, 8).frame(minHeight: 64).background(Color.badTint, in: .rect(cornerRadius: 16, style: .continuous))
+            .accessibilityElement(children: .contain)
+            PanelHint("ภาพเล่นไปด้วยโดยปิดเสียงคลิปไว้ เสียงที่อัดจะวางตรงจุดที่เริ่ม")
+        } else {
+            Beside(spacing: 8) {
+                Button {
+                    ear.stop()
+                    Task { await voice.start() }
+                } label: { Label(voice.opening ? "กำลังเปิดไมค์" : voice.keeping ? "กำลังวางเสียง" : "อัดเสียงพากย์", systemImage: "mic").frame(maxWidth: .infinity) }
+                .buttonStyle(.line).disabled(voice.keeping || voice.opening)
+                Button { ear.stop(); fromFiles = true } label: { Label("ไฟล์ในเครื่อง", systemImage: "folder").frame(maxWidth: .infinity) }.buttonStyle(.line)
+            }
+        }
+        if let t = voice.trouble { Note(t, .bad) }
     }
 
     private func row(_ l: Line) -> some View {
@@ -119,12 +156,13 @@ final class SoundShelf {
     static let shared = SoundShelf()
     private(set) var sounds: [String: [Sound]] = [:]
     private(set) var failed: Set<String> = []
-    private struct Answer: Decodable { var sounds: [Sound] }
+    /// the server answers `{ items, total }`, like every other list
+    private struct Answer: Decodable { var items: [Sound] }
 
     func load(_ kind: String) async {
         guard sounds[kind] == nil else { return }
         failed.remove(kind)
-        do { sounds[kind] = (try await API.get("/v1/sounds", ["kind": kind]) as Answer).sounds } catch { if !(error is CancellationError), !Task.isCancelled { failed.insert(kind) } }
+        do { sounds[kind] = (try await API.get("/v1/sounds", ["kind": kind]) as Answer).items } catch { if !(error is CancellationError), !Task.isCancelled { failed.insert(kind) } }
     }
 }
 

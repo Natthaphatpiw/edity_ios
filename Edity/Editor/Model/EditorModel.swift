@@ -186,6 +186,9 @@ final class EditorModel {
 
     // MARK: saving
 
+    /// false while nothing has been put in: such a project is not kept, so the bar must not say it was saved
+    var kept: Bool { !project.clips.isEmpty || !project.assets.isEmpty || shelf.cards.contains { $0.id == project.id } }
+
     func saveNow() {
         saver?.cancel()
         saver = nil
@@ -285,6 +288,12 @@ final class EditorModel {
     }
 
     func toggle() { playing ? pause() : play() }
+
+    /// plays the picture without a sound, for as long as a voice is recorded over it
+    var quietPlay: Bool {
+        get { sound.quiet }
+        set { sound.quiet = newValue }
+    }
 
     /// called for every screen refresh while playing
     func tick() {

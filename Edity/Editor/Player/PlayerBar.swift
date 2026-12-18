@@ -4,6 +4,8 @@ import SwiftUI
 struct PlayerBar: View {
     let model: EditorModel
     @Binding var full: Bool
+    /// opens the box for typing a time. The room holds it: the keyboard it raises makes the room hide this bar
+    let ask: () -> Void
     @Environment(\.horizontalSizeClass) private var wide
 
     var body: some View {
@@ -21,7 +23,7 @@ struct PlayerBar: View {
     private func row(steps: Bool, safe: Bool) -> some View {
         HStack(spacing: 8) {
             PlayButton(model: model)
-            PlayerClock(model: model)
+            PlayerClock(model: model, ask: ask)
             Spacer(minLength: 4)
             if steps {
                 bare("backward.frame", "ถอยหนึ่งเฟรม") { model.step(-1) }
@@ -64,16 +66,11 @@ struct PlayButton: View {
 /// The moment under the playhead, with as many digits as the ruler. A tap lets one type an exact moment.
 private struct PlayerClock: View {
     let model: EditorModel
-    @State private var asking = false
-    @State private var typed = ""
+    let ask: () -> Void
 
     var body: some View {
         let digits = TimeScale.tick(model.pps).decimals, now = TimeScale.clock(model.time, digits)
-        Button {
-            model.pause()
-            typed = TimeScale.clock(model.time, max(2, digits))
-            asking = true
-        } label: {
+        Button(action: ask) {
             ViewThatFits(in: .horizontal) {
                 (Text(now).fontWeight(.medium) + Text(" / " + TimeScale.clock(model.length)).foregroundStyle(.muted))
                 Text(now).fontWeight(.medium)
@@ -82,11 +79,6 @@ private struct PlayerClock: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("เวลาปัจจุบัน \(now) จาก \(TimeScale.clock(model.length)) กดเพื่อพิมพ์เวลาที่จะไป")
-        .alert("ไปที่เวลา", isPresented: $asking) {
-            TextField("00:04.25", text: $typed).keyboardType(.numbersAndPunctuation)
-            Button("ไป") { if let t = TimeScale.parse(typed) { model.seek(t) } else { model.say("พิมพ์เวลาแบบ 4.25 หรือ 1:02.5", .bad) } }
-            Button("ยกเลิก", role: .cancel) {}
-        } message: { Text("พิมพ์ได้ละเอียดถึง 0.000001 วินาที เช่น 4.25 หรือ 1:02.5") }
     }
 }
 

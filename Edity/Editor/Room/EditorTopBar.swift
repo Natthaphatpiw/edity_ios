@@ -24,7 +24,7 @@ struct EditorTopBar: View {
             } label: {
                 VStack(spacing: 0) {
                     Text(model.project.name).font(.app(.label, .semibold)).foregroundStyle(.ink).lineLimit(1)
-                    Text(model.saving ? "กำลังบันทึก…" : "บันทึกในเครื่องแล้ว").font(.fixed(12)).foregroundStyle(.ink2).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(model.saving ? "กำลังบันทึก…" : model.kept ? "บันทึกในเครื่องแล้ว" : "ใส่คลิปแล้วจะบันทึกให้").font(.fixed(12)).foregroundStyle(.ink2).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .frame(maxWidth: .infinity, minHeight: Metrics.touch).contentShape(.rect)
             }

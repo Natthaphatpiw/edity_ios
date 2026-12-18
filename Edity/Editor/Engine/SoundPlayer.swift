@@ -18,6 +18,13 @@ final class SoundPlayer: @unchecked Sendable {
     private var began: CFTimeInterval = 0
     private var hears = false
     private var last = 0.0
+    private var hush = false
+
+    /// the clock runs and nothing is heard: the picture plays while somebody records a voice over it
+    var quiet: Bool {
+        get { lock.withLock { hush } }
+        set { lock.withLock { hush = newValue } }
+    }
 
     init() {
         engine.attach(node)
@@ -40,9 +47,12 @@ final class SoundPlayer: @unchecked Sendable {
             }
             limiter.reset()
             #if os(iOS)
-            let session = AVAudioSession.sharedInstance()
-            try? session.setCategory(.playback, mode: .moviePlayback)
-            try? session.setActive(true)
+            // a recording owns the session while it runs; playing must not take the microphone away
+            if !quiet {
+                let session = AVAudioSession.sharedInstance()
+                try? session.setCategory(.playback, mode: .moviePlayback)
+                try? session.setActive(true)
+            }
             #endif
             if !engine.isRunning { try? engine.start() }
             hears = engine.isRunning
@@ -85,7 +95,7 @@ final class SoundPlayer: @unchecked Sendable {
     }
 
     private func schedule(_ id: Int) {
-        let (mix, at, live) = lock.withLock { (self.mix, next, run == id) }
+        let (mix, at, live) = lock.withLock { (hush ? nil : self.mix, next, run == id) }
         guard live, let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(Self.chunk)), let out = buffer.floatChannelData else { return }
         buffer.frameLength = AVAudioFrameCount(Self.chunk)
         var pairs = [Float](repeating: 0, count: Self.chunk * 2)

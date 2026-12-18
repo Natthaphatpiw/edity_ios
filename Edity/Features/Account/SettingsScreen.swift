@@ -14,7 +14,7 @@ struct SettingsScreen: View {
                 }
                 .padding(.horizontal, 4).accessibilityElement(children: .combine)
                 group("โปรไฟล์") {
-                    line(.user, "ชื่อที่แสดง", u.name, .accountName)
+                    line(.user, "รูปและชื่อที่แสดง", u.name, .accountName)
                     Hairline()
                     line(.send, "อีเมล", u.email, .accountEmail)
                 }

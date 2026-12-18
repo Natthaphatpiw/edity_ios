@@ -17,6 +17,9 @@ struct EditorRoom: View {
     @State private var told = false
     @State private var listing = false
     @State private var typing = false
+    /// the box for typing a moment, held here because the keyboard it raises hides the player bar that opens it
+    @State private var asking = false
+    @State private var typed = ""
 
     init(model: EditorModel, words: String? = nil) {
         self.model = model
@@ -38,7 +41,7 @@ struct EditorRoom: View {
                             .overlay(alignment: .bottomTrailing) { if !full, !tight, !exporting, model.panel != .chat { ChatCall(model: model, chat: chat, exported: exported, tips: tips, quiet: !stage.isFit).padding(.bottom, StageHandles.room(model, stage)) } }
                             .overlay(alignment: .top) { if !full { LostFiles(model: model) } }
                             .padding(.horizontal, full ? 0 : 12).padding(.vertical, full ? 0 : 4)
-                        if !tight { PlayerBar(model: model, full: $full) }
+                        if !tight { PlayerBar(model: model, full: $full, ask: askTime) }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     if !full { lower(g.size, wide: wide, tight: tight) }
@@ -54,6 +57,11 @@ struct EditorRoom: View {
         .overlay { if exporting { ExportScreen(model: model) { withAnimation(.move) { exporting = false } }.transition(.move(edge: .bottom)) } }
         .sheet(isPresented: $listing) { ProjectList(model: model) }
         .followsKeyboard($typing)
+        .alert("ไปที่เวลา", isPresented: $asking) {
+            TextField("00:04.25", text: $typed).keyboardType(.numbersAndPunctuation)
+            Button("ไป") { if let t = TimeScale.parse(typed) { model.seek(t) } else { model.say("พิมพ์เวลาแบบ 4.25 หรือ 1:02.5", .bad) } }
+            Button("ยกเลิก", role: .cancel) {}
+        } message: { Text("พิมพ์ได้ละเอียดถึง 0.000001 วินาที เช่น 4.25 หรือ 1:02.5") }
         .modifier(SoundBreaks(model: model))
         .onAppear {
             guard !told else { return }
@@ -68,6 +76,12 @@ struct EditorRoom: View {
             chat.stop()
             model.leave()
         }
+    }
+
+    private func askTime() {
+        model.pause()
+        typed = TimeScale.clock(model.time, max(2, TimeScale.tick(model.pps).decimals))
+        asking = true
     }
 
     private func lower(_ size: CGSize, wide: Bool, tight: Bool) -> some View {
