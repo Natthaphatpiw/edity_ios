@@ -8,7 +8,6 @@ struct ImageShelfPart: View {
     let use: () -> Void
     @State private var sharing: ShareThing?
     @State private var told = false
-    @State private var dropping = false
 
     var body: some View {
         Card(spacing: 16) {
@@ -37,7 +36,7 @@ struct ImageShelfPart: View {
         }
         .shares($sharing)
         .onChange(of: desk.shown) { told = false }
-        .confirmationDialog("ลบภาพนี้ออกจากเครื่องไหม", isPresented: $dropping, titleVisibility: .visible) { Button("ลบภาพนี้", role: .destructive) { if let i = desk.image { withAnimation(.move) { desk.remove(i) } } }; Button("เก็บไว้", role: .cancel) {} }
+        .settlesUndo()
     }
 
     private func facts(_ i: ShelfImage) -> String {
@@ -59,7 +58,7 @@ struct ImageShelfPart: View {
             if desk.job != .edit { Button("แก้ภาพนี้") { withAnimation(.move) { desk.job = .edit } }.buttonStyle(.line) }
             if i.drawn, i.editedFrom == nil { Button("ใช้คำสั่งนี้อีกครั้ง") { withAnimation(.move) { desk.reuse(i) } }.buttonStyle(.line) }
             Button("แชร์") { sharing = ShareThing(i.url) }.buttonStyle(.line)
-            Button("ลบภาพนี้") { dropping = true }.buttonStyle(.danger)
+            Button("ลบภาพนี้") { withAnimation(.move) { desk.remove(i) } }.buttonStyle(.danger)
         }
     }
 

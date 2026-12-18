@@ -68,31 +68,32 @@ private struct OpenJobRow: View {
     var body: some View {
         let n = Int(job.proposalCount)
         VStack(alignment: .leading, spacing: 12) {
-            Button { Router.shared.go(.job(job.id)) } label: {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(job.title).font(.app(.body, .medium)).foregroundStyle(.ink)
-                    FactLine(Labels.marketCategories[job.category], job.goal.map { Labels.jobGoal[$0] }, "งบ \(budget)", "ส่งงานภายใน \(Fmt.thai(job.due))")
-                    Flow(spacing: 6) {
-                        Tag(n > 0 ? "\(n) ข้อเสนอ" : "ยังไม่มีข้อเสนอ", n > 0 ? .sky : .plain)
-                        if job.isFeatured { Tag("โปรโมต") }
-                        if job.isRush { Tag("งานด่วน", .warn) }
+            HStack(alignment: .top, spacing: 4) {
+                Button { Router.shared.go(.job(job.id)) } label: {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(job.title).font(.app(.body, .medium)).foregroundStyle(.ink)
+                        FactLine(Labels.marketCategories[job.category], job.goal.map { Labels.jobGoal[$0] }, "งบ \(budget)", "ส่งงานภายใน \(Fmt.thai(job.due))")
+                        Flow(spacing: 6) {
+                            Tag(n > 0 ? "\(n) ข้อเสนอ" : "ยังไม่มีข้อเสนอ", n > 0 ? .sky : .plain)
+                            if job.isFeatured { Tag("โปรโมต") }
+                            if job.isRush { Tag("งานด่วน", .warn) }
+                        }
                     }
+                    .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
                 }
-                .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+                .buttonStyle(RowPress())
+                Menu {
+                    Button(n > 0 ? "ดูข้อเสนอ" : "ดูประกาศ", systemImage: "doc.text") { Router.shared.go(.job(job.id)) }
+                    Button("ปิดรับข้อเสนอ", systemImage: "lock", role: .destructive) { closing = true }
+                } label: { MoreDots() }.accessibilityLabel("ตัวเลือกของ \(job.title)").padding(.top, -10)
             }
-            .buttonStyle(RowPress())
-            Flow(spacing: 8) {
-                Button(n > 0 ? "ดูข้อเสนอ" : "ดูประกาศ") { Router.shared.go(.job(job.id)) }.buttonStyle(.lineSmall)
-                Button("ปิดรับ") { closing = true }.buttonStyle(.lineSmall)
-            }
+            Button(n > 0 ? "ดูข้อเสนอ" : "ดูประกาศ") { Router.shared.go(.job(job.id)) }.buttonStyle(.lineSmall)
             feature
         }
         .padding(.vertical, 16)
-        .confirmationDialog("ปิดรับข้อเสนอ", isPresented: $closing, titleVisibility: .visible) {
-            Button("ปิดรับข้อเสนอ", role: .destructive) { close() }
-            Button("ยังไม่ปิด", role: .cancel) {}
-        } message: {
-            Text(n > 0 ? "ครีเอเตอร์จะยื่นเพิ่มไม่ได้ และเปิดกลับมาใหม่ไม่ได้ ข้อเสนอที่ได้มาแล้วยังเลือกรับได้เหมือนเดิม" : "หลังปิดแล้วเปิดกลับมาใหม่ไม่ได้ ถ้ายังอยากหาครีเอเตอร์ต้องลงประกาศใหม่")
+        .swipes([SwipeAction("ปิดรับ", "lock.fill") { closing = true }])
+        .sheet(isPresented: $closing) {
+            AskPanel(title: "ปิดรับข้อเสนอ", text: n > 0 ? "ครีเอเตอร์จะยื่นเพิ่มไม่ได้ และเปิดกลับมาใหม่ไม่ได้ ข้อเสนอที่ได้มาแล้วยังเลือกรับได้เหมือนเดิม" : "หลังปิดแล้วเปิดกลับมาใหม่ไม่ได้ ถ้ายังอยากหาครีเอเตอร์ต้องลงประกาศใหม่", yes: "ปิดรับข้อเสนอ", no: "ยังไม่ปิด") { try await close() }
         }
     }
 
@@ -112,14 +113,9 @@ private struct OpenJobRow: View {
         }
     }
 
-    private func close() {
-        Task {
-            do {
-                try await API.tell("POST", "/v1/market/jobs/\(job.id)/close")
-                Toast.show("ปิดรับข้อเสนอแล้ว")
-                await changed()
-                await Waiting.shared.load(force: true)
-            } catch { Problem.show(error) }
-        }
+    private func close() async throws {
+        try await API.tell("POST", "/v1/market/jobs/\(job.id)/close")
+        Toast.show("ปิดรับข้อเสนอแล้ว")
+        Task { await changed(); await Waiting.shared.load(force: true) }
     }
 }

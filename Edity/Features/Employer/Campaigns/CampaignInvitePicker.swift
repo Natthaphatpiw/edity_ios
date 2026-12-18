@@ -39,7 +39,7 @@ struct CampaignInvitePicker: View {
 
     var body: some View {
         NavigationStack {
-            Screen("ชวนครีเอเตอร์", closes: true) {
+            Screen("ชวนครีเอเตอร์", closes: true, refresh: { await list.load() }) {
                 Text("เลือกได้หลายคนแล้วชวนพร้อมกัน ยังไม่เสียเงินจนกว่าจะกดจ้าง").font(.app(.small)).foregroundStyle(.n700).padding(.horizontal, 4)
                 ChipRow {
                     Chip("ค้นหา", on: source == .search) { source = .search }

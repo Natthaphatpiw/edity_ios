@@ -44,7 +44,7 @@ struct TemplateScreen: View {
                 if t.price > 0, config.digitalSales || a.template.owned { Text(a.template.owned ? "ใช้ได้ไม่จำกัด" : "ปลดล็อกครั้งเดียว ใช้ได้ตลอด").font(.app(.small)).foregroundStyle(.ink2).multilineTextAlignment(.trailing) }
             }
             if !a.template.locked {
-                Button("เปิดใน Editor ก่อน ใส่คลิปทีหลัง") { Task { await use([]) } }.buttonStyle(.lineLarge).disabled(opening)
+                ActionButton("เปิดใน Editor ก่อน ใส่คลิปทีหลัง", busy: "กำลังเปิด Editor", style: .lineLarge) { await use([]) }.disabled(opening)
                 Text("เลือกหลายไฟล์ได้ คลิปจะเรียงลงช่องตามลำดับ ช่องที่เหลือใส่ต่อใน Editor").font(.app(.small)).foregroundStyle(.ink2)
             }
             VStack(spacing: 0) {

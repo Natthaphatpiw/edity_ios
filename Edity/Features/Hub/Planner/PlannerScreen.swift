@@ -14,7 +14,6 @@ struct PlannerScreen: View {
     @State private var day = Day.today
     @State private var sheet: Sheet?
     @State private var share: ShareThing?
-    @State private var seeding = false
     /// the idea the open script was kept as, so keeping it again changes that one
     @State private var idea: String?
 
@@ -31,6 +30,7 @@ struct PlannerScreen: View {
             Button("เพิ่มไอเดียหรืองาน") { sheet = .add }.buttonStyle(.inkLarge).disabled(store.loader.value == nil)
         }
         .onAppear { store.claim() }
+        .settlesUndo()
         .onPlannerEntry { open($0) }
         .sheet(item: $sheet) { show($0) }
         .shares($share)
@@ -84,7 +84,7 @@ struct PlannerScreen: View {
             CardHead("แพลนเนอร์ยังว่างอยู่")
             Text("ที่นี่เก็บคลิปที่คุณจะทำพร้อมขั้นตอนของแต่ละคลิป งานจ้างพร้อมวันส่ง และเงินที่ได้รับแล้วหรือยังรออยู่").font(.app(.body)).foregroundStyle(.ink2)
             Text("กดปุ่มด้านล่างเพื่อจดไอเดียแรก หรือใส่ตัวอย่าง 3 รายการดูก่อนก็ได้ ลบออกได้ทุกเมื่อ").font(.app(.body)).foregroundStyle(.ink2)
-            Button(seeding ? "กำลังใส่ตัวอย่าง" : "ลองใส่ตัวอย่างให้ดู") { seed() }.buttonStyle(.line).disabled(seeding)
+            ActionButton("ลองใส่ตัวอย่างให้ดู", busy: "กำลังใส่ตัวอย่าง", style: .line) { await seed() }
         }
     }
 
@@ -93,22 +93,21 @@ struct PlannerScreen: View {
         if !rows.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
                 Text("มีรายการตัวอย่าง \(rows.count) รายการ และตัวเลขด้านบนนับรวมอยู่ด้วย").font(.app(.small)).foregroundStyle(.ink2)
-                Button("ลบตัวอย่างออก") { Task { for r in rows { await store.remove(r.id) } } }.font(.app(.small, .medium)).foregroundStyle(.skyDeep).frame(minHeight: Metrics.touch).buttonStyle(Press())
+                Button("ลบตัวอย่างออก") { store.remove(rows.map(\.id), "ลบตัวอย่าง \(rows.count) รายการแล้ว") }.font(.app(.small, .medium)).foregroundStyle(.skyDeep).frame(minHeight: Metrics.touch).buttonStyle(Press())
             }
             .padding(.horizontal, 6)
         }
     }
 
     /// three rows that show what each kind looks like; they are deleted when done looking
-    private func seed() {
-        seeding = true
+    private func seed() async {
         let today = Day.today, steps = PlannerDraft.templates[0].steps.enumerated().map { JSONValue.object(["id": .string("c_s\($0.offset)"), "text": .string($0.element), "done": .bool($0.offset < 3)]) }
         let rows: [PlannerStore.Patch] = [
             ["kind": "content", "title": .string("\(Self.sample) 5 ของใช้ที่ซื้อซ้ำ"), "status": "script", "date": .string(Day.add(today, 2)), "platforms": ["tiktok"], "notes": "เปิดด้วยของที่ใช้หมดไวที่สุด"],
             ["kind": "job", "title": .string("\(Self.sample) รีวิวเซรั่มให้แบรนด์"), "status": "shoot", "date": .string(Day.add(today, 5)), "time": "18:00", "platforms": ["tiktok", "instagram"], "brand": "แบรนด์ตัวอย่าง", "dealType": "paid", "amount": 3500, "pay": "waiting", "checklist": .list(steps)],
             ["kind": "income", "title": .string("\(Self.sample) ค่าคอมมิชชันปักตะกร้า"), "date": .string(today), "brand": "ร้านตัวอย่าง", "dealType": "affiliate", "amount": 1200, "pay": "paid"],
         ]
-        Task { for r in rows { await store.create(r) }; seeding = false }
+        for r in rows { await store.create(r) }
     }
 
     // MARK: sheets

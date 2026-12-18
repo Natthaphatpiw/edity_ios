@@ -85,27 +85,36 @@ extension PlannerEntry.Kind { var tint: Color { switch self { case .content: .n1
 /// What a long press offers, and dragging to another day or step.
 struct PlannerActions: ViewModifier {
     let entry: PlannerEntry
-    @Environment(\.openEntry) private var open
-    @State private var deleting = false
     @State private var choosing = false
 
     func body(content: Content) -> some View {
         if let i = entry.item, !i.isTemp {
             content
                 .contentShape(.contextMenuPreview, .rect(cornerRadius: 16, style: .continuous))
-                .contextMenu { menu(i) }
+                .contextMenu { PlannerMenu(entry: entry, i: i, choosing: $choosing) }
                 .draggable(i.id)
-                .confirmationDialog("ลบ “\(i.title)” เลยไหม", isPresented: $deleting, titleVisibility: .visible) {
-                    Button("ลบเลย", role: .destructive) { Task { await PlannerStore.shared.remove(i.id) } }
-                    Button("ไม่ลบ", role: .cancel) {}
-                } message: { Text("ลบแล้วกู้คืนไม่ได้") }
-                .sheet(isPresented: $choosing) { DayPanel(title: "ย้ายไปวันไหน", day: Binding { i.day } set: { PlannerStore.shared.move(i.id, to: $0) }, from: nil, clears: true) }
+                .choosesDay($choosing, i)
         } else { content }
     }
+}
 
-    @ViewBuilder private func menu(_ i: PlannerItem) -> some View {
+extension View {
+    func choosesDay(_ on: Binding<Bool>, _ i: PlannerItem) -> some View {
+        sheet(isPresented: on) { DayPanel(title: "ย้ายไปวันไหน", day: Binding { i.day } set: { PlannerStore.shared.move(i.id, to: $0) }, from: nil, clears: true) }
+    }
+}
+
+/// every command of an entry, behind a long press and behind three dots
+struct PlannerMenu: View {
+    let entry: PlannerEntry
+    let i: PlannerItem
+    @Binding var choosing: Bool
+    @Environment(\.openEntry) private var open
+
+    var body: some View {
         let store = PlannerStore.shared
         Button("เปิด", systemImage: "square.and.pencil") { open(entry) }
+        if i.canFinish { Button("เสร็จแล้ว", systemImage: "checkmark.circle") { store.finish(i) } }
         Menu("ย้ายวัน", systemImage: "calendar") {
             if i.day != Day.today { Button("วันนี้") { store.move(i.id, to: Day.today) } }
             Button("พรุ่งนี้") { store.move(i.id, to: Day.add(Day.today, 1)) }
@@ -123,11 +132,13 @@ struct PlannerActions: ViewModifier {
             Button(i.pay == .paid ? "ยังไม่ได้รับเงิน" : "ได้รับเงินแล้ว", systemImage: "banknote") { store.change(i.id, ["pay": .string(i.pay == .paid ? "waiting" : "paid")]) }
         }
         Divider()
-        Button("ลบ", systemImage: "trash", role: .destructive) { deleting = true }
+        Button("ลบ", systemImage: "trash", role: .destructive) { store.remove([i.id]) }
     }
 }
 
 extension PlannerItem {
+    /// a clip or a job that is not posted yet; money has its own line, "ได้รับเงินแล้ว"
+    var canFinish: Bool { kind != .income && status != .posted }
     /// where a deal stands; one that was never placed is read from its work and its money
     var stage: CrmStage {
         if let s = crmStage { return s }

@@ -28,7 +28,7 @@ struct DealLinkRow: View {
                         Button("คัดลอกลิงก์", systemImage: "link") { copy(d.address.absoluteString) }
                         Button("คัดลอกพร้อมข้อความ", systemImage: "doc.on.doc") { copy(d.message, "คัดลอกแล้ว") }
                         Button("ยกเลิกลิงก์", systemImage: "xmark.circle", role: .destructive, action: cancel)
-                    } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).foregroundStyle(.ink2).frame(width: 44, height: 44).contentShape(.rect) }
+                    } label: { MoreDots() }
                     .accessibilityLabel("ตัวเลือกของลิงก์ \(d.title)")
                 }
             }

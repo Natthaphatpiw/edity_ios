@@ -27,10 +27,9 @@ struct ProjectList: View {
         }
         .onAppear { model.picture() }
         .task { await projects.held.look() }
-        .confirmationDialog("ลบ “\(dropping?.name ?? "")” ไหม", isPresented: Binding { dropping != nil } set: { if !$0 { dropping = nil } }, titleVisibility: .visible, presenting: dropping) { c in
-            Button("ลบโปรเจกต์", role: .destructive) { drop(c) }
-            Button("เก็บไว้", role: .cancel) {}
-        } message: { _ in Text("คลิปและรูปที่ใช้ในโปรเจกต์นี้อย่างเดียวจะถูกลบออกจากแอปด้วย ลบแล้วเอากลับมาไม่ได้") }
+        .sheet(item: $dropping) { c in
+            AskPanel(title: "ลบโปรเจกต์นี้", text: "“\(c.name)” และคลิปกับรูปที่ใช้ในโปรเจกต์นี้อย่างเดียวจะถูกลบออกจากแอป เอากลับมาไม่ได้", yes: "ลบโปรเจกต์", no: "เก็บไว้", hold: "กดค้างเพื่อลบโปรเจกต์") { withAnimation(.move) { drop(c) } }
+        }
     }
 
     private func row(_ c: Projects.Card) -> some View {

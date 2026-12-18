@@ -24,7 +24,7 @@ struct ReviewPlayer: View {
     }
 
     private var lost: some View {
-        VStack(spacing: 10) { Text("เล่นคลิปไม่ได้").font(.app(.small)).foregroundStyle(.white); Button("โหลดใหม่") { Task { await desk.reload() } }.buttonStyle(.line) }.padding(6)
+        VStack(spacing: 10) { Text("เล่นคลิปไม่ได้").font(.app(.small)).foregroundStyle(.white); ActionButton("โหลดใหม่", style: .line) { await desk.reload() } }.padding(6)
     }
 
     private var pins: some View {

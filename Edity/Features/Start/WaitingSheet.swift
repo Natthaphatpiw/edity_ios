@@ -16,7 +16,7 @@ struct WaitingSheet: View {
     }
 
     var body: some View {
-        Panel("รอคุณอยู่") {
+        Panel("รอคุณอยู่", refresh: { await waiting.load(force: true) }) {
             if lines.isEmpty { Text("ตอนนี้ไม่มีอะไรรอ เมื่อมีงานส่งมา มีคนเสนองาน หรือถึงตาคุณในออเดอร์ จะขึ้นที่นี่").font(.app(.body)).foregroundStyle(.ink2).padding(.bottom, 12) }
             else { Rows(lines) { l in Row(l.icon, l.title, sub: l.text) { Router.shared.sheet = nil; Router.shared.go(to: l.place, l.route) } } }
         }

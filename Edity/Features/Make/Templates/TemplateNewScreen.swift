@@ -5,7 +5,6 @@ struct TemplateNewScreen: View {
     @State private var maker = TemplateMaker.shared
     @State private var config = AppConfig.shared
     @State private var session = Session.shared
-    @State private var clearing = false
 
     var body: some View {
         ScrollViewReader { to in
@@ -20,12 +19,13 @@ struct TemplateNewScreen: View {
                     MayClose("เทมเพลต")
                     ToolWorking(title: maker.tool.resumed ? "วางเทมเพลตที่ค้างไว้ต่อ" : "AI กำลังวางเทมเพลต") { maker.tool.giveUp() }
                 }
-                else if maker.spec != nil { Button(maker.busy == .opening ? "กำลังเปิด Editor" : "ลองใช้ใน Editor") { Task { await maker.tryOut() } }.buttonStyle(.inkLarge).disabled(maker.busy != nil) }
+                else if maker.spec != nil { ActionButton("ลองใช้ใน Editor", busy: "กำลังเปิด Editor") { await maker.tryOut() }.disabled(maker.busy != nil) }
                 else { Button { maker.make() } label: { PillWords("ให้ AI วางเทมเพลต", note: cost) }.buttonStyle(.inkLarge) }
             }
             .onChange(of: maker.cards) { if maker.spec != nil { Task { try? await Task.sleep(for: .milliseconds(200)); withAnimation(.move) { to.scrollTo("result", anchor: .top) } } } }
         }
         .task(id: session.user?.id) { await maker.open() }
+        .settlesUndo()
         .onChange(of: [maker.title, maker.desc, "\(maker.premium)"]) { maker.keep() }
     }
 
@@ -80,7 +80,7 @@ struct TemplateNewScreen: View {
                     FactLine("หมวด\(Labels.templateCategories[s.category])", TemplateWords.song(s.music), "โทน\(TemplateWords.look(s.filterPreset))")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                TextLink("ล้าง") { clearing = true }.disabled(maker.busy != nil).confirmationDialog("ล้างเทมเพลตนี้ไหม", isPresented: $clearing, titleVisibility: .visible) { Button("ล้างเทมเพลตนี้", role: .destructive) { withAnimation(.move) { maker.clear() } }; Button("เก็บไว้", role: .cancel) {} }
+                TextLink("ล้าง") { withAnimation(.move) { maker.wipe() } }.disabled(maker.busy != nil)
             }
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 12) {
@@ -116,8 +116,8 @@ struct TemplateNewScreen: View {
             }
             VStack(spacing: 10) {
                 if session.signedIn {
-                    Button(maker.busy == .publishing ? "กำลังเผยแพร่" : maker.premium && config.digitalSales ? "เผยแพร่แบบพรีเมียม" : "เผยแพร่ให้ใช้ฟรี") { Task { await maker.publish(true) } }.buttonStyle(.lineLarge)
-                    Button(maker.busy == .keeping ? "กำลังเก็บ" : "เก็บไว้ใช้เอง") { Task { await maker.publish(false) } }.buttonStyle(.lineLarge)
+                    ActionButton(maker.premium && config.digitalSales ? "เผยแพร่แบบพรีเมียม" : "เผยแพร่ให้ใช้ฟรี", busy: "กำลังเผยแพร่", style: .lineLarge) { await maker.publish(true) }
+                    ActionButton("เก็บไว้ใช้เอง", busy: "กำลังเก็บ", style: .lineLarge) { await maker.publish(false) }
                 } else { Button("เข้าสู่ระบบเพื่อเผยแพร่") { Router.shared.signIn() }.buttonStyle(.lineLarge) }
             }
             .disabled(maker.busy != nil)

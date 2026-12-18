@@ -89,7 +89,7 @@ struct EmployerDesk: View {
         Card {
             if !hasOrders { CardHead("รอคุณอยู่") } else { CardHead("รอคุณอยู่", more: "ออเดอร์ทั้งหมด") { router.go(.employerOrders) } }
             Rows(lines) { l in
-                Row(l.icon, l.title, sub: l.text, action: { router.go(l.route) }) { if l.count > 0 { Count(l.count) } }.accessibilityValue(l.count > 0 ? "\(l.count) รายการ" : "")
+                Row(l.icon, l.title, sub: l.text, action: { router.go(l.route) }) { Count(l.count) }.accessibilityValue(l.count > 0 ? "\(l.count) รายการ" : "")
             }
             .padding(.vertical, -6)
         }

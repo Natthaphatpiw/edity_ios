@@ -31,10 +31,9 @@ struct CampaignScreen: View {
             .sheet(isPresented: $inviting) {
                 if let d = one.value { CampaignInvitePicker(campaign: d.campaign, members: d.members) { text in Toast.show(text); Task { await one.load() } } }
             }
-            .confirmationDialog("จบแคมเปญนี้", isPresented: $finishing, titleVisibility: .visible) {
-                Button("จบแคมเปญ") { Task { do { try await patch(["status": "completed"], "จบแคมเปญแล้ว") } catch { Problem.show(error) } } }
-                Button("ยังไม่จบ", role: .cancel) {}
-            } message: { Text("ประกาศจะปิดรับสมัคร และชวนหรือจ้างเพิ่มไม่ได้ งานที่จ้างไปแล้วเดินต่อจนเสร็จตามปกติ เปิดแคมเปญอีกครั้งได้ทุกเมื่อ") }
+            .sheet(isPresented: $finishing) {
+                AskPanel(title: "จบแคมเปญนี้", text: "ประกาศจะปิดรับสมัคร และชวนหรือจ้างเพิ่มไม่ได้ งานที่จ้างไปแล้วเดินต่อจนเสร็จตามปกติ เปิดแคมเปญอีกครั้งได้ทุกเมื่อ", yes: "จบแคมเปญ", no: "ยังไม่จบ") { try await patch(["status": "completed"], "จบแคมเปญแล้ว") }
+            }
         }
     }
 

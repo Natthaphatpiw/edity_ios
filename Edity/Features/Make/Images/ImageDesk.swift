@@ -116,8 +116,17 @@ final class ImageDesk {
 
     // MARK: the shelf
 
+    /// off the shelf at once; its file goes when "เลิกทำ" is over
     func remove(_ i: ShelfImage) {
-        ImageShelf.drop(i)
+        guard let at = all.firstIndex(where: { $0.id == i.id }) else { return }
+        let mine = owner, ticked = picked.contains(i.id)
+        Undo.shared.offer("ลบภาพแล้ว") { [self] in
+            guard owner == mine else { return }
+            all.insert(i, at: min(at, all.count))
+            (all, kept) = ImageShelf.save(all, mine ?? "")
+            if ticked { picked.insert(i.id) }
+            shown = i.id
+        } send: { ImageShelf.drop(i) }
         (all, kept) = ImageShelf.save(all.filter { $0.id != i.id }, owner ?? "")
         picked.remove(i.id)
         if shown == i.id { shown = nil }

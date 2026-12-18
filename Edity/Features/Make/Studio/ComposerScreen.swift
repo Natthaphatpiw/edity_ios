@@ -10,7 +10,9 @@ struct Composer: View {
     @State private var cut = Cut.shared
     @State private var session = Session.shared
     /// the clip that waits for another try
-    private var held: HeldState? { Projects.shared.held.states[HeldCuts.studio] }
+    private var held: HeldState? { leaving ? nil : Projects.shared.held.states[HeldCuts.studio] }
+    /// it was thrown away and can still be brought back
+    @State private var leaving = false
     @State private var scrolled = false
     @State private var replacing = false
     @FocusState private var typing: Bool
@@ -44,6 +46,7 @@ struct Composer: View {
         .background { SkyTop(tall: true) }
         .toolbarVisibility(.hidden, for: .navigationBar)
         .navigationTitle("น้อง Edity")
+        .settlesUndo()
         .task(id: session.user?.id) { async let a: Void = AI.shared.load(); async let b: Void = desk.loadMemory(); _ = await (a, b) }
         .confirmationDialog(cut.busy ? "มีอีกคลิปกำลังตัดอยู่ หยุดคลิปนั้นแล้วเริ่มคลิปนี้ไหม" : "มีคลิปที่ AI ทำค้างไว้ ลบคลิปนั้นแล้วเริ่มคลิปนี้ไหม", isPresented: $replacing, titleVisibility: .visible) {
             Button(cut.busy ? "หยุดแล้วเริ่มคลิปนี้" : "ลบแล้วเริ่มคลิปนี้", role: .destructive, action: begin)
@@ -55,7 +58,7 @@ struct Composer: View {
 
     private var sheet: some View {
         VStack(alignment: .leading, spacing: 22) {
-            if cut.open { if !inCover { CutRow() } } else if let held { HeldRow(state: held, inCover: inCover) }
+            if cut.open { if !inCover { CutRow() } } else if let held { HeldRow(state: held, inCover: inCover, drop: dropHeld) }
             if !desk.from.isEmpty { FromNote(from: desk.from) { desk.dropFrom() } }
             Segmented([(StudioStart.Mode.brief, "ให้ Edity คิดให้"), (.reference, "ตัดตามต้นแบบ")], value: $desk.order.mode)
             CutSentence()
@@ -107,8 +110,20 @@ struct Composer: View {
         .background { LinearGradient(stops: [.init(color: .white.opacity(0), location: 0), .init(color: .white, location: 0.18), .init(color: .white, location: 1)], startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
     }
 
+    private func dropHeld() {
+        withAnimation(.move) { leaving = true }
+        let held = Projects.shared.held, run = held.open(HeldCuts.studio)?.run.id
+        Undo.shared.offer("ลบคลิปที่ทำค้างไว้แล้ว") { leaving = false } send: {
+            // another clip may have taken its place by now
+            if held.open(HeldCuts.studio)?.run.id == run { held.discard(HeldCuts.studio) }
+            leaving = false
+        }
+    }
+
     private func begin() {
         Haptic.tap()
+        // the new clip takes the place of the one that was thrown away: it is too late to bring that back
+        if leaving { Undo.shared.now() }
         cut.start(desk.order)
         if !inCover { Router.shared.cover = .studio(StudioStart()) }
     }
@@ -163,7 +178,7 @@ struct CutRow: View {
 private struct HeldRow: View {
     let state: HeldState
     let inCover: Bool
-    @State private var dropping = false
+    let drop: () -> Void
     var body: some View {
         HStack(spacing: 0) {
             Button {
@@ -182,13 +197,9 @@ private struct HeldRow: View {
                 .multilineTextAlignment(.leading).contentShape(.rect)
             }
             .buttonStyle(Press()).disabled(state.action == nil)
-            Button { dropping = true } label: { Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(.ink2).frame(width: Metrics.touch, height: Metrics.touch).contentShape(.rect) }.buttonStyle(Press()).accessibilityLabel("ลบคลิปที่ค้างไว้")
+            Button(action: drop) { Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(.ink2).frame(width: Metrics.touch, height: Metrics.touch).contentShape(.rect) }.buttonStyle(Press()).accessibilityLabel("ลบคลิปที่ค้างไว้")
         }
         .padding(.leading, 14).padding(.vertical, 14).padding(.trailing, 4).background(.noteSky, in: .rect(cornerRadius: 20, style: .continuous))
-        .confirmationDialog("ลบคลิปที่ AI ทำค้างไว้ไหม", isPresented: $dropping, titleVisibility: .visible) {
-            Button("ลบคลิปนี้", role: .destructive) { withAnimation(.move) { Projects.shared.held.discard(HeldCuts.studio) } }
-            Button("เก็บไว้", role: .cancel) {}
-        } message: { Text("ไฟล์ต้นฉบับในเครื่องยังอยู่ แต่ขั้นที่ AI ทำไว้แล้วเอากลับมาไม่ได้") }
     }
 }
 

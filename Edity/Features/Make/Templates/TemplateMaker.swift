@@ -47,14 +47,16 @@ final class TemplateMaker {
             // what was typed before signing in comes along; what another account made stays with that account
             if let home, !home.path.contains("/guest/") { empty() }
             home = ToolShelf.folder
-            if let m: Made = ToolShelf.read(Self.made) { (idea, aspect, seconds) = (m.idea, m.aspect, m.seconds); show(m.spec); (title, desc, premium) = (m.title, m.desc, m.premium) }
+            if let m: Made = ToolShelf.read(Self.made) { take(m) }
         }
         await AI.shared.load()
         if tool.open(), let a = tool.ask {
             if a.base != nil { if tweak.isEmpty { tweak = a.words } } else if idea.isEmpty { (idea, aspect, seconds) = (a.words, a.aspect, a.seconds) }
         }
     }
-    func keep() { if let spec { ToolShelf.write(Made(spec: spec, idea: idea, aspect: aspect, seconds: seconds, title: title, desc: desc, premium: premium), Self.made) } }
+    func keep() { if let now { ToolShelf.write(now, Self.made) } }
+    private var now: Made? { spec.map { Made(spec: $0, idea: idea, aspect: aspect, seconds: seconds, title: title, desc: desc, premium: premium) } }
+    private func take(_ m: Made) { (idea, aspect, seconds) = (m.idea, m.aspect, m.seconds); show(m.spec); (title, desc, premium) = (m.title, m.desc, m.premium) }
 
     /// from the idea, or the one that is here with a wish
     func make(again: Bool = false) {
@@ -106,6 +108,13 @@ final class TemplateMaker {
             clear()
             Router.shared.back(); Router.shared.go(out ? .template(a.template.id) : .myTemplates)
         } catch { problem = error.thai; Haptic.failed() }
+    }
+    /// thrown away by hand: it is small enough to be kept in mind until "เลิกทำ" is over
+    func wipe() {
+        guard let was = now else { return }
+        let place = home
+        clear()
+        Undo.shared.offer("ล้างเทมเพลตแล้ว") { [self] in if home == place, spec == nil { take(was); keep() } } send: {}
     }
     func clear() { ToolShelf.drop(Self.made, home); empty() }
     private func empty() { problem = nil; spec = nil; cards = []; idea = ""; title = ""; desc = ""; tweak = ""; premium = false }

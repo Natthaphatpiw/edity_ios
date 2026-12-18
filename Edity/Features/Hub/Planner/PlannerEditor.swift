@@ -34,7 +34,6 @@ private struct PlannerKept: View {
     let leave: Leave
     @State private var draft: PlannerDraft?
     @State private var store = PlannerStore.shared
-    @State private var deleting = false
     @State private var writing = false
     @Environment(\.dismiss) private var dismiss
 
@@ -49,16 +48,12 @@ private struct PlannerKept: View {
                 }
                 if draft.work { scriptCard(item, draft) }
                 PlannerFields(draft: draft, item: item)
-                Button("ลบรายการนี้") { deleting = true }.buttonStyle(.danger).frame(maxWidth: .infinity).padding(.top, 6)
+                Button("ลบรายการนี้") { draft.forget(); dismiss(); Task { try? await Task.sleep(for: .milliseconds(300)); store.remove([id]) } }.buttonStyle(.danger).frame(maxWidth: .infinity).padding(.top, 6)
             } else if draft != nil { Card { EmptyNote(.calendar, "ไม่พบรายการนี้แล้ว", "อาจถูกลบไปแล้ว") } }
         }
         .environment(\.onClose, nil)
         .onAppear { if let draft { draft.open() } else if let item { draft = PlannerDraft(item) } }
         .onDisappear { draft?.close() }
-        .confirmationDialog("ลบ “\(item?.title ?? "")” เลยไหม", isPresented: $deleting, titleVisibility: .visible) {
-            Button("ลบเลย", role: .destructive) { draft?.forget(); dismiss(); Task { try? await Task.sleep(for: .milliseconds(300)); await store.remove(id) } }
-            Button("ไม่ลบ", role: .cancel) {}
-        } message: { Text("ลบแล้วกู้คืนไม่ได้") }
         .sheet(isPresented: $writing) {
             if let item, let draft {
                 ScriptStudio(saved: item.scriptData, product: item.scriptData == nil ? draft.f.title : "", brief: String(draft.f.notes.prefix(600)), saveLabel: "เก็บบทไว้กับคลิปนี้", leave: { after in writing = false; leave(after) }) { try await keep($0, draft) }

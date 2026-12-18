@@ -13,6 +13,10 @@ final class PlannerStore {
     let loader: Loader<PlannerData>
     /// changes still on their way, per item: the server's copy is taken only when the last one lands
     @ObservationIgnored private var inFlight: [String: Int] = [:]
+    /// taken off the list: while "เลิกทำ" can still bring them back, and for good after that.
+    /// An answer that left the server before must not show them again.
+    @ObservationIgnored private var hidden: [String: PlannerItem] = [:]
+    @ObservationIgnored private var gone: Set<String> = []
     @ObservationIgnored private var owner: String?
 
     private init() {
@@ -27,16 +31,17 @@ final class PlannerStore {
     /// another account's planner must never flash up
     func claim() {
         let me = Session.shared.user?.id
-        if owner != me { loader.reset(); inFlight = [:]; owner = me }
+        if owner != me { loader.reset(); inFlight = [:]; hidden = [:]; gone = []; owner = me }
     }
 
     func load() async { claim(); await loader.load() }
 
     /// an answer that left the server before a change of ours keeps that change
     private func merged(_ fresh: PlannerData) -> PlannerData {
-        guard let now = loader.value else { remind(fresh.items); return fresh }
         var d = fresh
-        d.items = fresh.items.map { f in inFlight[f.id] == nil ? f : now.items.first { $0.id == f.id } ?? f } + now.items.filter(\.isTemp)
+        d.items = fresh.items.filter { hidden[$0.id] == nil && !gone.contains($0.id) }
+        guard let now = loader.value else { remind(d.items); return d }
+        d.items = d.items.map { f in inFlight[f.id] == nil ? f : now.items.first { $0.id == f.id } ?? f } + now.items.filter(\.isTemp)
         remind(d.items)
         return d
     }
@@ -48,7 +53,8 @@ final class PlannerStore {
         remind(d.items)
     }
     private func put(_ item: PlannerItem, for id: String) { mutate { l in if let i = l.firstIndex(where: { $0.id == id }) { l[i] = item } } }
-    private func remind(_ items: [PlannerItem]) { PlannerReminders.shared.sync(items) }
+    /// one that can still come back keeps its reminder
+    private func remind(_ items: [PlannerItem]) { PlannerReminders.shared.sync(items + hidden.values) }
 
     private struct Answer: Decodable { let item: PlannerItem }
 
@@ -98,13 +104,30 @@ final class PlannerStore {
 
     func change(_ id: String, _ changes: Patch) { Haptic.tap(); Task { await patch(id, changes) } }
 
-    func remove(_ id: String) async {
-        guard let was = item(id) else { return }
-        mutate { $0.removeAll { $0.id == id } }
-        do { try await API.tell("DELETE", "/v1/hub/planner/items/\(id)") } catch {
-            mutate { l in if !l.contains(where: { $0.id == id }) { l.append(was) } }
-            say("ลบ “\(was.title)” ไม่สำเร็จ จึงใส่กลับให้แล้ว", error)
+    func finish(_ i: PlannerItem) { change(i.id, ["status": .string(PlannerStatus.posted.rawValue)]) }
+
+    /// they leave the list at once; the server hears of it when "เลิกทำ" is over
+    func remove(_ ids: [String], _ said: String? = nil) {
+        let was = items.filter { ids.contains($0.id) && !$0.isTemp }
+        guard let first = was.first else { return }
+        Undo.shared.offer(said ?? "ลบ “\(first.title)” แล้ว") { [self] in putBack(was) } send: { [self] in
+            for i in was {
+                do {
+                    try await API.tell("DELETE", "/v1/hub/planner/items/\(i.id)")
+                    gone.insert(i.id); hidden[i.id] = nil
+                } catch {
+                    putBack([i])
+                    say("ลบ “\(i.title)” ไม่สำเร็จ จึงใส่กลับให้แล้ว", error)
+                }
+            }
+            remind(items)
         }
+        for i in was { hidden[i.id] = i }
+        mutate { l in l.removeAll { hidden[$0.id] != nil } }
+    }
+    private func putBack(_ was: [PlannerItem]) {
+        for i in was { hidden[i.id] = nil }
+        mutate { l in l += was.filter { i in !l.contains { $0.id == i.id } } }
     }
 
     /// a new day for an item, or nil to take its day away

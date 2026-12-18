@@ -69,7 +69,7 @@ struct ReviewLinkRow: View {
                 else { Button("ปล่อยไฟล์จริง", systemImage: "lock.open") { asking = .release } }
             }
             Button("ลบลิงก์", systemImage: "trash", role: .destructive) { asking = .delete }
-        } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).foregroundStyle(.ink).frame(width: 44, height: 44).contentShape(.rect) }
+        } label: { MoreDots() }
         .accessibilityLabel("ตัวเลือกของ \(link.title)")
     }
 }

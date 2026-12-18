@@ -59,23 +59,21 @@ struct PromptPay: View {
             Button("สร้าง QR ใหม่", action: renew).buttonStyle(.lineLarge).disabled(pay.opening)
         } else if saved {
             slip.buttonStyle(.inkLarge)
-            Button("บันทึกรูป QR อีกครั้ง") { save() }.buttonStyle(.lineLarge)
+            ActionButton("บันทึกรูป QR อีกครั้ง", busy: "กำลังบันทึก", style: .lineLarge) { try await save() }
         } else {
-            Button("บันทึกรูป QR") { save() }.buttonStyle(.inkLarge)
+            ActionButton("บันทึกรูป QR", busy: "กำลังบันทึก") { try await save() }
             slip.buttonStyle(.lineLarge)
         }
     }
 
-    private func save() {
+    private func save() async throws {
         guard let card = card() else { return }
-        Task {
-            guard await PHPhotoLibrary.requestAuthorization(for: .addOnly) != .denied else { Toast.show("เปิดสิทธิ์รูปภาพให้ Edity ในการตั้งค่าของ iPhone ก่อน", .bad); return }
-            do {
-                try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest.creationRequestForAsset(from: card) }
-                withAnimation(.move) { saved = true }
-                Toast.show("บันทึกรูป QR ลงคลังภาพแล้ว")
-            } catch { Toast.show("บันทึกรูปไม่สำเร็จ ลองใหม่อีกครั้ง", .bad) }
-        }
+        guard await PHPhotoLibrary.requestAuthorization(for: .addOnly) != .denied else { Toast.show("เปิดสิทธิ์รูปภาพให้ Edity ในการตั้งค่าของ iPhone ก่อน", .bad); return }
+        do {
+            try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest.creationRequestForAsset(from: card) }
+            withAnimation(.move) { saved = true }
+            Toast.show("บันทึกรูป QR ลงคลังภาพแล้ว")
+        } catch { Toast.show("บันทึกรูปไม่สำเร็จ ลองใหม่อีกครั้ง", .bad) }
     }
 
     /// the QR with the amount and the receiver under it, for the bank app to read from the photo library

@@ -34,12 +34,16 @@ final class Undo {
     }
 
     /// what waits is sent now
-    func now() {
-        guard let w = waiting else { return }
+    func now() { if let send = take() { Task { await send() } } }
+    /// the same, for a page that is about to be read again: the answer must not bring back what is on its way out
+    func settle() async { await take()?() }
+
+    private func take() -> (() async -> Void)? {
+        guard let w = waiting else { return nil }
         waiting = nil
         Toast.hide(w.id)
         let hold = UIApplication.shared.beginBackgroundTask(withName: "undo")
-        Task { await w.send(); if hold != .invalid { UIApplication.shared.endBackgroundTask(hold) } }
+        return { await w.send(); if hold != .invalid { UIApplication.shared.endBackgroundTask(hold) } }
     }
 }
 

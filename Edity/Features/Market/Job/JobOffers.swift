@@ -18,10 +18,13 @@ struct JobOffers: View {
                 Rows(offers) { p in offer(p, alone: offers.count == 1) }
             }
         }
-        .confirmationDialog("ปิดรับข้อเสนอ", isPresented: $closing, titleVisibility: .visible) {
-            Button("ปิดรับข้อเสนอ", role: .destructive) { Task { do { try await API.tell("POST", "/v1/market/jobs/\(j.id)/close"); Toast.show("ปิดรับข้อเสนอแล้ว"); await changed() } catch { Problem.show(error) } } }
-            Button("ยังก่อน", role: .cancel) {}
-        } message: { Text("ครีเอเตอร์จะยื่นเพิ่มไม่ได้ และเปิดกลับมาใหม่ไม่ได้ ข้อเสนอที่ได้มาแล้วยังเลือกรับได้") }
+        .sheet(isPresented: $closing) {
+            AskPanel(title: "ปิดรับข้อเสนอ", text: "ครีเอเตอร์จะยื่นเพิ่มไม่ได้ และเปิดกลับมาใหม่ไม่ได้ ข้อเสนอที่ได้มาแล้วยังเลือกรับได้", yes: "ปิดรับข้อเสนอ", no: "ยังก่อน") {
+                try await API.tell("POST", "/v1/market/jobs/\(j.id)/close")
+                Toast.show("ปิดรับข้อเสนอแล้ว")
+                Task { await changed() }
+            }
+        }
     }
 
     private func offer(_ p: Proposal, alone: Bool) -> some View {

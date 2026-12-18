@@ -246,7 +246,7 @@ struct ToastView: View {
         if let l = toast.line {
             HStack(spacing: 10) {
                 if l.tone != .plain { Image(systemName: l.tone == .bad ? "exclamationmark.circle.fill" : "checkmark.circle.fill").foregroundStyle(l.tone == .bad ? Color(hex: 0xff9db0) : .sky2) }
-                Text(l.text).font(.app(.small, .medium)).foregroundStyle(.white)
+                Text(l.text).font(.app(.small, .medium)).foregroundStyle(.white).lineLimit(4)
                 if let u = l.undo {
                     Button { u.run() } label: { Text("เลิกทำ").font(.app(.small, .semibold)).foregroundStyle(.sky2).fixedSize().padding(.horizontal, 12).frame(minWidth: Metrics.touch, minHeight: Metrics.touch).contentShape(.rect) }
                         .buttonStyle(Press()).padding(.vertical, -10).padding(.trailing, -12)

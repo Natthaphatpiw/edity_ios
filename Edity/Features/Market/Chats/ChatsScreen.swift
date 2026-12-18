@@ -92,7 +92,7 @@ struct ChatsScreen: View {
         // only what the next screen holds: messages from the media kit have their own line on "ฉัน"
         let n = waiting.invites
         return Card(padding: 0) {
-            Row(.deal, "คำเชิญและลิงก์ลูกค้า", sub: n > 0 ? "มี \(n) คำชวนใหม่จากแบรนด์" : "แบรนด์ที่ชวนคุณ และข้อเสนอที่คุณส่งให้ลูกค้าเอง", action: { router.go(.deals) }) { if n > 0 { Count(n) } }
+            Row(.deal, "คำเชิญและลิงก์ลูกค้า", sub: n > 0 ? "มี \(n) คำชวนใหม่จากแบรนด์" : "แบรนด์ที่ชวนคุณ และข้อเสนอที่คุณส่งให้ลูกค้าเอง", action: { router.go(.deals) }) { Count(n, known: waiting.known) }
                 .padding(.horizontal, Metrics.cardPadding).padding(.vertical, 2)
         }
     }

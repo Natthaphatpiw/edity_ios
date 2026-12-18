@@ -59,7 +59,7 @@ struct MyTemplatesScreen: View {
             Menu {
                 Button(live ? "เลิกเผยแพร่" : "เผยแพร่", systemImage: live ? "eye.slash" : "eye") { Task { await publish(t, !live) } }
                 Button("ลบเทมเพลต", systemImage: "trash", role: .destructive) { deleting = t }
-            } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).foregroundStyle(.ink2).frame(width: 44, height: 44).contentShape(.rect) }
+            } label: { MoreDots() }
                 .accessibilityLabel("เพิ่มเติม \(t.title)")
         }
         .padding(.vertical, 12)

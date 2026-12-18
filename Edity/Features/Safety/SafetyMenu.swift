@@ -21,7 +21,7 @@ struct SafetyMenu: View {
         } label: {
             switch look {
             case .bar: RoundFace(symbol: "ellipsis")
-            case .plain: Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).foregroundStyle(.ink2).frame(width: Metrics.touch, height: Metrics.touch).contentShape(.rect)
+            case .plain: MoreDots()
             }
         }
         .accessibilityLabel("ตัวเลือกเพิ่มเติม")

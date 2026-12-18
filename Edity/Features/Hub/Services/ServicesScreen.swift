@@ -112,7 +112,7 @@ private struct OwnServiceCard: View {
                         if switches { Button(live ? "พักการขาย" : "เปิดขาย", systemImage: live ? "pause" : "play") { change(to: !live) } }
                         if live { ShareLink(item: siteLink("/hire/services/\(service.id)")) { Label("ส่งต่อหน้าขาย", systemImage: "square.and.arrow.up") } }
                         if service.orders == 0 { Button("ลบ", systemImage: "trash", role: .destructive, action: delete) }
-                    } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).foregroundStyle(.ink).frame(width: 44, height: 44).contentShape(.rect) }
+                    } label: { MoreDots() }
                     .accessibilityLabel("ตัวเลือกของ \(service.title)")
                 }
             }

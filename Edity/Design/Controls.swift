@@ -496,3 +496,8 @@ enum Haptic {
     @MainActor static func held() { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
     @MainActor static func failed() { UINotificationFeedbackGenerator().notificationOccurred(.error) }
 }
+
+/// the three dots at the end of a row or a card: the label of its menu
+struct MoreDots: View {
+    var body: some View { Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).foregroundStyle(.ink).frame(width: Metrics.touch, height: Metrics.touch).contentShape(.rect) }
+}

@@ -7,25 +7,28 @@ struct StylesCard: View {
     let change: (String, String, JSONValue?) async -> Void
     @State private var renaming: StyleProfile?
     @State private var name = ""
-    @State private var deleting: StyleProfile?
+    /// taken away, and it can still be brought back
+    @State private var hidden: Set<String> = []
+    private var shown: [StyleProfile] { styles.filter { !hidden.contains($0.id) } }
 
     var body: some View {
         Card {
             CardHead("สไตล์จากคลิปตัวอย่าง")
-            if styles.isEmpty {
+            if shown.isEmpty {
                 Text("ยังไม่มีสไตล์ที่บันทึกไว้ ส่งคลิปต้นแบบในตัดคลิปด้วย AI แล้วกด “จำสไตล์นี้”").font(.app(.small)).foregroundStyle(.ink2)
                 Button("ตัดคลิปด้วย AI") { Router.shared.go(to: .edity) }.buttonStyle(.line)
-            } else { Rows(styles) { row($0) } }
+            } else { Rows(shown) { row($0) } }
         }
         .alert("ชื่อสไตล์", isPresented: Binding { renaming != nil } set: { if !$0 { renaming = nil } }, presenting: renaming) { s in
             TextField("ชื่อสไตล์", text: $name)
             Button("บันทึก") { let n = name.trimmingCharacters(in: .whitespaces); if !n.isEmpty { Task { await change("PATCH", s.id, ["name": .string(n)]) } } }
             Button("ยกเลิก", role: .cancel) {}
         }
-        .confirmationDialog("ลบสไตล์ \(deleting?.name ?? "")?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } }, titleVisibility: .visible, presenting: deleting) { s in
-            Button("ลบสไตล์", role: .destructive) { Task { await change("DELETE", s.id, nil) } }
-            Button("ไม่ลบ", role: .cancel) {}
-        }
+    }
+
+    private func remove(_ s: StyleProfile) {
+        Undo.shared.offer("ลบสไตล์ “\(s.name)” แล้ว") { hidden.remove(s.id) } send: { await change("DELETE", s.id, nil); hidden.remove(s.id) }
+        withAnimation(.move) { _ = hidden.insert(s.id) }
     }
 
     private func row(_ s: StyleProfile) -> some View {
@@ -38,8 +41,8 @@ struct StylesCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Menu {
                     Button("เปลี่ยนชื่อ", systemImage: "pencil") { name = s.name; renaming = s }
-                    Button("ลบสไตล์", systemImage: "trash", role: .destructive) { deleting = s }
-                } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).foregroundStyle(.ink2).frame(width: 44, height: 44).contentShape(.rect) }
+                    Button("ลบสไตล์", systemImage: "trash", role: .destructive) { remove(s) }
+                } label: { MoreDots() }
                     .accessibilityLabel("เพิ่มเติม \(s.name)")
             }
             if !s.dna.summary.isEmpty { Text(s.dna.summary).font(.app(.small)).foregroundStyle(.ink2) }

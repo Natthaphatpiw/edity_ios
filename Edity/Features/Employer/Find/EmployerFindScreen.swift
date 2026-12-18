@@ -4,12 +4,14 @@ import SwiftUI
 struct EmployerFindScreen: View {
     private enum Way: Hashable { case brief, list }
     @State private var way = Way.brief
+    @State private var page = Pages<Paged<CreatorCard>>("/v1/market/creators")
 
     var body: some View {
         EmployerGate {
-            Screen("หาครีเอเตอร์") {
+            // on the side of the AI there is nothing to read again
+            Screen("หาครีเอเตอร์", refresh: { if way == .list { await page.load() } }) {
                 Segmented([(Way.brief, "ให้ AI ช่วยหา"), (.list, "เลือกดูเอง")], value: $way)
-                if way == .brief { BriefSide() } else { CreatorBrowse() }
+                if way == .brief { BriefSide() } else { CreatorBrowse(page: page) }
             } trailing: { RoundButton("star", "ครีเอเตอร์ที่เก็บไว้") { Router.shared.go(.employerSaved) } }
         }
     }
@@ -43,7 +45,7 @@ private struct CreatorBrowse: View {
     @State private var words = ""
     @State private var filter = CreatorFilter()
     @State private var sort = "recommended"
-    @State private var page = Pages<Paged<CreatorCard>>("/v1/market/creators")
+    let page: Pages<Paged<CreatorCard>>
     @State private var filtering = false
     @State private var reading = false
 

@@ -10,6 +10,8 @@ struct VideosScreen: View {
     @State private var fromPhotos = false
     @State private var fromFiles = false
     @State private var leaving: CreatorVideo?
+    /// the clip a client is to check
+    @State private var checking: CreatorVideo?
 
     init(orderId: String? = nil, links: Bool = false) { _order = State(initialValue: orderId); _side = State(initialValue: links ? .links : .clips) }
 
@@ -30,6 +32,7 @@ struct VideosScreen: View {
         .mediaPicker($fromPhotos) { $0.first.map(store.send) }
         .background { Color.clear.mediaPicker($fromFiles, fromFiles: true) { $0.first.map(store.send) } }
         .deletesClip($leaving, store)
+        .sheet(item: $checking) { ReviewLinkForm(video: $0, orderId: order) }
         .task { await store.links.load() }
     }
 
@@ -43,6 +46,13 @@ struct VideosScreen: View {
         }
     }
 
+    @ViewBuilder private func commands(_ v: CreatorVideo) -> some View {
+        Button("แก้ใน Editor", systemImage: "slider.horizontal.3") { Router.shared.cover = .editor(.video(v)) }
+        Button("ส่งลิงก์ให้ลูกค้าตรวจ", systemImage: "link") { checking = v }
+        Button("โชว์ในโปรไฟล์", systemImage: "star") { Router.shared.go(.portfolioWith(video: v.id)) }
+        Button("ลบคลิปนี้", systemImage: "trash", role: .destructive) { leaving = v }
+    }
+
     private var clips: some View {
         Load(store.clips) { _ in
             if store.items.isEmpty {
@@ -50,12 +60,10 @@ struct VideosScreen: View {
             } else {
                 TileGrid(gap: 14) {
                     ForEach(store.items) { v in
-                        ClipTile(video: v) { Router.shared.go(order.map { .videoFor(v.id, order: $0) } ?? .video(v.id)) }
-                            .contextMenu {
-                                Button("แก้ใน Editor", systemImage: "slider.horizontal.3") { Router.shared.cover = .editor(.video(v)) }
-                                Button("โชว์ในโปรไฟล์", systemImage: "star") { Router.shared.go(.portfolioWith(video: v.id)) }
-                                Button("ลบคลิปนี้", systemImage: "trash", role: .destructive) { leaving = v }
-                            }
+                        ClipTile(video: v, dots: true) { Router.shared.go(order.map { .videoFor(v.id, order: $0) } ?? .video(v.id)) }
+                            .overlay(alignment: .bottomTrailing) { Menu { commands(v) } label: { MoreDots() }.accessibilityLabel("ตัวเลือกของ \(v.title)") }
+                            .contextMenu { commands(v) }
+                            .swipes([SwipeAction("ลิงก์ตรวจงาน", "link") { checking = v }, SwipeAction("ลบ", "trash", .danger) { leaving = v }], tall: true)
                     }
                 }
                 .padding(.top, 2)
@@ -91,6 +99,8 @@ private struct StorageCard: View {
 
 struct ClipTile: View {
     let video: CreatorVideo
+    /// leaves room for a menu at the end of its words
+    var dots = false
     let action: () -> Void
     @Environment(\.dynamicTypeSize) private var type
     var body: some View {
@@ -100,8 +110,11 @@ struct ClipTile: View {
                 ClipCover(video).frame(maxWidth: .infinity).aspectRatio(9 / 16, contentMode: .fit).background(.ink).clipShape(.rect(cornerRadius: 20, style: .continuous))
                     .overlay(alignment: .bottomTrailing) { if video.duration > 0 { Text(Fmt.clock(video.duration)).font(.app(.tiny, .medium)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 9).padding(.vertical, 3).background(.ink.opacity(0.75), in: .capsule).padding(10) } }
                     .tileCover(type).padding(.bottom, 6)
-                Text(video.title).font(.app(.label, .medium)).foregroundStyle(.ink).lineLimit(big ? 3 : 1)
-                Text((video.variantLabel ?? "").isEmpty ? Fmt.thai(video.createdAt) : video.variantLabel!).font(.app(.small)).foregroundStyle(.ink2).lineLimit(big ? 2 : 1)
+                Group {
+                    Text(video.title).font(.app(.label, .medium)).foregroundStyle(.ink).lineLimit(big ? 3 : 1)
+                    Text((video.variantLabel ?? "").isEmpty ? Fmt.thai(video.createdAt) : video.variantLabel!).font(.app(.small)).foregroundStyle(.ink2).lineLimit(big ? 2 : 1)
+                }
+                .padding(.trailing, dots ? 40 : 0)
             }
             .multilineTextAlignment(.leading)
         }

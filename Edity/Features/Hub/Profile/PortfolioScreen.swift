@@ -13,7 +13,7 @@ struct PortfolioScreen: View {
     private var items: [PortfolioItem] { profile.value?.creator?.portfolio ?? [] }
 
     var body: some View {
-        Screen("ผลงานที่โชว์", refresh: { await profile.load() }) {
+        Screen("ผลงานที่โชว์", refresh: { await Undo.shared.settle(); await profile.load() }) {
             Load(profile) { _ in
                 if items.isEmpty {
                     Card {
@@ -32,6 +32,7 @@ struct PortfolioScreen: View {
         .sheet(item: $draft) { PortfolioForm(draft: $0) { piece in try await save([piece] + items) } }
         .sheet(isPresented: $sorting) { PortfolioOrder(items: items) { try await save($0) } }
         .task { await bring() }
+        .settlesUndo()
     }
 
     private var list: some View {
@@ -51,8 +52,8 @@ struct PortfolioScreen: View {
                     Menu {
                         if i > 0 { Button("ย้ายไปบนสุด", systemImage: "arrow.up.to.line") { move(i, to: 0) }; Button("เลื่อนขึ้น", systemImage: "arrow.up") { move(i, to: i - 1) } }
                         if i < items.count - 1 { Button("เลื่อนลง", systemImage: "arrow.down") { move(i, to: i + 1) } }
-                        Button("เอาออกจากโปรไฟล์", systemImage: "trash", role: .destructive) { var l = items; l.remove(at: i); keep(l) }
-                    } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).foregroundStyle(.ink).frame(width: 44, height: 44).contentShape(.rect) }
+                        Button("เอาออกจากโปรไฟล์", systemImage: "trash", role: .destructive) { takeOut(i) }
+                    } label: { MoreDots() }
                         .accessibilityLabel("ตัวเลือกของ \(it.title)")
                 }
                 .padding(.vertical, 10)
@@ -61,6 +62,23 @@ struct PortfolioScreen: View {
     }
 
     private func move(_ i: Int, to j: Int) { var l = items; l.insert(l.remove(at: i), at: j); keep(l) }
+
+    /// Gone from the page at once, from the profile when "เลิกทำ" is over. The whole list is what is sent, so any other change
+    /// in between has taken it out already, and bringing it back sends the list once more.
+    private func takeOut(_ i: Int) {
+        let piece = items[i], page = profile
+        func put(_ edit: (inout [PortfolioItem]) -> Void) { guard var p = page.value, p.creator != nil else { return }; edit(&p.creator!.portfolio); withAnimation(.move) { page.set(p) } }
+        Undo.shared.offer("เอา “\(piece.title)” ออกจากโปรไฟล์แล้ว") {
+            put { $0.insert(piece, at: min(i, $0.count)) }
+            keep(page.value?.creator?.portfolio ?? [])
+        } send: {
+            do { page.set(try await API.send("PUT", "/v1/hub/portfolio", ["items": page.value?.creator?.portfolio ?? []])) } catch {
+                put { $0.insert(piece, at: min(i, $0.count)) }
+                Problem.show(error)
+            }
+        }
+        put { $0.remove(at: i) }
+    }
 
     /// shows the change at once and takes it back if the server refuses
     private func keep(_ next: [PortfolioItem]) {

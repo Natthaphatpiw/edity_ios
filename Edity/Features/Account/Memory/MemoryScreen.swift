@@ -6,9 +6,10 @@ struct MemoryScreen: View {
     @State private var forgetting = false
 
     var body: some View {
-        Screen("สิ่งที่ AI จำ", refresh: { await memory.load() }) {
+        Screen("สิ่งที่ AI จำ", refresh: { await Undo.shared.settle(); await memory.load() }) {
             Load(memory) { m in content(m) } skeleton: { CardBones(count: 3, height: 190) }
         }
+        .settlesUndo()
         .confirmationDialog("ลบทุกอย่างที่จำไว้?", isPresented: $forgetting, titleVisibility: .visible) {
             Button("ลบทั้งหมด", role: .destructive) { Task { await change("DELETE", "/v1/me/memory", said: "ลืมทั้งหมดแล้ว") } }
             Button("ไม่ลบ", role: .cancel) {}
