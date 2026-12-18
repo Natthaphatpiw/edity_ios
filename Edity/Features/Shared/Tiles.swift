@@ -31,15 +31,16 @@ struct TemplateTile: View {
         let big = type.isAccessibilitySize
         Button { Router.shared.go(.template(template.id)) } label: {
             VStack(alignment: .leading, spacing: 3) {
-                Picture(template.cover).aspectRatio(9 / 16, contentMode: .fit).background(.ink).clipShape(.rect(cornerRadius: 18, style: .continuous)).tileCover(type).padding(.bottom, 5)
+                Picture(template.cover).aspectRatio(9 / 16, contentMode: .fit).opacity(template.removed ? 0.6 : 1).background(template.removed ? .white : .ink).clipShape(.rect(cornerRadius: 18, style: .continuous)).tileCover(type).padding(.bottom, 5)
                 Text(template.title).font(.app(.label, .medium)).foregroundStyle(.ink).lineLimit(big ? 3 : 1)
                 Beside(spacing: 6) {
                     Text("\(Int(template.slotCount)) ช่อง \(Int(template.duration.rounded())) วินาที").lineLimit(big ? 2 : 1)
                     if !big { Spacer(minLength: 0) }
-                    Text(price).foregroundStyle(template.price > 0 ? .ink : .ink2).fixedSize(horizontal: !big, vertical: true)
+                    if !template.removed { Text(price).foregroundStyle(template.price > 0 ? .ink : .ink2).fixedSize(horizontal: !big, vertical: true) }
                 }
                 .font(.app(.small)).monospacedDigit().foregroundStyle(.ink2)
                 if template.author.handle != "edity" { Beside(spacing: 6) { Text("@\(template.author.handle)").font(.app(.tiny)).foregroundStyle(.ink2).lineLimit(big ? 2 : 1); if template.isSample { SampleTag() } } }
+                if template.removed { RemovedTag().padding(.top, 3) }
             }
             .multilineTextAlignment(.leading)
         }

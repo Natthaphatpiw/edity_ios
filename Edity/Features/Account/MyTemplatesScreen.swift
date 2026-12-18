@@ -45,11 +45,11 @@ struct MyTemplatesScreen: View {
         return HStack(spacing: 14) {
             Button { Router.shared.go(.template(t.id)) } label: {
                 HStack(spacing: 14) {
-                    Picture(t.cover).frame(width: 54, height: 96).background(.ink).clipShape(.rect(cornerRadius: 12, style: .continuous)).accessibilityHidden(true)
+                    Picture(t.cover).opacity(t.removed ? 0.6 : 1).frame(width: 54, height: 96).background(t.removed ? .white : .ink).clipShape(.rect(cornerRadius: 12, style: .continuous)).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(t.title).font(.app(.body, .medium)).foregroundStyle(.ink).lineLimit(2)
                         FactLine(t.price > 0 ? Fmt.baht(t.price) : "ฟรี", "ใช้แล้ว \(Fmt.count(t.uses)) ครั้ง")
-                        Tag(live ? "เผยแพร่อยู่" : "ฉบับร่าง", live ? .good : .plain)
+                        if t.removed { RemovedTag() } else { Tag(live ? "เผยแพร่อยู่" : "ฉบับร่าง", live ? .good : .plain) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -57,7 +57,8 @@ struct MyTemplatesScreen: View {
             }
             .buttonStyle(RowPress())
             Menu {
-                Button(live ? "เลิกเผยแพร่" : "เผยแพร่", systemImage: live ? "eye.slash" : "eye") { Task { await publish(t, !live) } }
+                // what the team took down can still be deleted, nothing else
+                if !t.removed { Button(live ? "เลิกเผยแพร่" : "เผยแพร่", systemImage: live ? "eye.slash" : "eye") { Task { await publish(t, !live) } } }
                 Button("ลบเทมเพลต", systemImage: "trash", role: .destructive) { deleting = t }
             } label: { MoreDots() }
                 .accessibilityLabel("เพิ่มเติม \(t.title)")
@@ -66,6 +67,6 @@ struct MyTemplatesScreen: View {
     }
 
     private func publish(_ t: ClipTemplate, _ on: Bool) async {
-        do { try await API.tell("PATCH", "/v1/templates/\(t.id)", ["publish": on]); Toast.show(on ? "เผยแพร่แล้ว" : "เลิกเผยแพร่แล้ว"); await mine.load() } catch { Problem.show(error) }
+        do { try await API.tell("PATCH", "/v1/templates/\(t.id)", ["publish": on]); Toast.show(on ? "เผยแพร่แล้ว" : "เลิกเผยแพร่แล้ว"); await mine.load() } catch { Problem.show(error); if error.api?.code == "removed" { await mine.load() } }
     }
 }

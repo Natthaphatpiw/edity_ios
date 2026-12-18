@@ -81,7 +81,9 @@ struct PackForm: View {
     private func send() async throws {
         var body: JSONObject = ["title": .string(title.trimmingCharacters(in: .whitespacesAndNewlines)), "description": .string(about.trimmingCharacters(in: .whitespacesAndNewlines)), "price": .number(price), "sampleAfter": .string(after), "sampleBefore": .string(after.isEmpty ? "" : before), "publish": .bool(live)]
         if pack == nil { body["styleProfileId"] = .string(style) }
-        try await API.tell(pack == nil ? "POST" : "PATCH", "/v1/style-packs\(pack.map { "/\($0.id)" } ?? "")", JSONValue.object(body))
+        do { try await API.tell(pack == nil ? "POST" : "PATCH", "/v1/style-packs\(pack.map { "/\($0.id)" } ?? "")", JSONValue.object(body)) }
+        // taken down while this was open: the list under it says so
+        catch { if error.api?.code == "removed" { await saved() }; throw error }
         Haptic.done()
         Toast.show(pack == nil ? "เผยแพร่แล้ว" : "บันทึกแล้ว")
         await saved()

@@ -13,13 +13,19 @@ struct TemplateScreen: View {
     init(id: String) { self.id = id; _page = State(initialValue: Loader { try await API.get("/v1/templates/\(id)") }) }
 
     var body: some View {
-        Screen(page.value?.template.template.title ?? "เทมเพลต", refresh: { await page.load() }) {
+        Screen("เทมเพลต", refresh: { await page.load() }) {
             Load(page) { a in content(a) } skeleton: {
                 Bone().aspectRatio(9 / 16, contentMode: .fit).frame(maxHeight: 420).clipShape(.rect(cornerRadius: 28, style: .continuous)).frame(maxWidth: .infinity)
                 CardBones(count: 2, height: 180)
             }
         } trailing: {
             if let t = page.value?.template { RoundButton(t.saved ? "bookmark.fill" : "bookmark", t.saved ? "บันทึกไว้แล้ว" : "บันทึกไว้ดูทีหลัง") { Router.shared.needAccount { Task { await keep() } } } }
+            if let t = page.value?.template.template, t.status == "published", !t.removed {
+                let link = PageLink("/templates/\(t.id)", t.title)
+                // nobody reports what Edity made, or their own
+                if t.author.handle == "edity" || t.author.id == session.user?.id { ShareRound(link.path, link.title) }
+                else { SafetyMenu(what: .init(target: .template, id: t.id, name: t.title), label: "รายงานเทมเพลตนี้", page: link) }
+            }
         } bottom: { if let t = page.value?.template { main(t) } }
         .mediaPicker($picking, kinds: [.video, .image], limit: max(1, Int(page.value?.template.template.slotCount ?? 1))) { f in Task { await use(f) } }
         .onPaid(.proPlan) { await page.load() }
@@ -31,12 +37,17 @@ struct TemplateScreen: View {
 
     @ViewBuilder private func content(_ a: Answer) -> some View {
         let t = a.template.template
+        VStack(alignment: .leading, spacing: 4) {
+            Text(t.title).font(.app(.title, .semibold)).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
+            if !t.description.isEmpty { Text(t.description).font(.app(.body)).foregroundStyle(.n700) }
+        }
+        .padding(.horizontal, 2).frame(maxWidth: .infinity, alignment: .leading)
+        if t.removed { RemovedNote(.template) }
         Group {
             if let v = t.previewVideo, let url = Hosts.media(v) { LoopPlayer(url: url, shape: t.aspectRatio.shape, poster: t.cover, label: "ตัวอย่างเทมเพลต \(t.title)") }
             else { Picture(t.cover).aspectRatio(t.aspectRatio.shape, contentMode: .fit).background(.ink).clipShape(.rect(cornerRadius: 28, style: .continuous)).accessibilityHidden(true) }
         }
         .frame(maxHeight: 440).frame(maxWidth: .infinity)
-        if !t.description.isEmpty { Text(t.description).font(.app(.body)).foregroundStyle(.n700).padding(.horizontal, 4) }
         Card {
             HStack(alignment: .firstTextBaseline) {
                 Text(price(a.template)).font(.app(.title, .semibold)).monospacedDigit().foregroundStyle(.ink)

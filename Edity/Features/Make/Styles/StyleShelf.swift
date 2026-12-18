@@ -67,24 +67,27 @@ struct StylePacksPart: View {
             CardHead("สไตล์ที่ฉันแบ่งปัน", sub: !config.digitalSales ? nil : made.isEmpty ? "แจกฟรี หรือขาย \(Int(StyleShelf.price.lowerBound)) ถึง \(Int(StyleShelf.price.upperBound)) บาท ได้รับ \(StyleShelf.share)% ของทุกยอดขาย" : earned > 0 ? "ได้รับจากการขายแล้ว \(Fmt.baht(earned))" : nil)
             if !made.isEmpty {
                 Rows(made) { p in
-                    Button { editing = .pack(p) } label: {
-                        Beside(spacing: 14) {
-                            Group { if let s = p.sampleAfter, !s.isEmpty { SampleFace(address: s) } else { Duo(.filter, 24) } }.frame(width: 44, height: 60).background(.n100).clipShape(.rect(cornerRadius: 10, style: .continuous))
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(p.title).font(.app(.body, .medium)).foregroundStyle(.ink).lineLimit(2)
-                                Text("\(p.price > 0 ? Fmt.baht(p.price) : "ฟรี") มีคนใช้ \(Fmt.count(p.sales)) คน").font(.app(.small)).monospacedDigit().foregroundStyle(.ink2)
-                                if p.status == "draft" { Tag("ปิดการขายอยู่") }
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            Text("แก้ไข").font(.app(.small, .medium)).foregroundStyle(.skyDeep)
-                        }
-                        .multilineTextAlignment(.leading).padding(.vertical, 10).contentShape(.rect)
-                    }
-                    .buttonStyle(RowPress())
+                    // what the team took down cannot be changed any more
+                    if p.removed { VStack(alignment: .leading, spacing: 0) { row(p); RemovedNote(.stylePack).padding(.bottom, 10) } }
+                    else { Button { editing = .pack(p) } label: { row(p) }.buttonStyle(RowPress()) }
                 }
             }
             Button(config.digitalSales ? "แบ่งปันหรือขายสไตล์" : "แบ่งปันสไตล์") { editing = .new }.buttonStyle(.line)
         }
+    }
+
+    private func row(_ p: StylePack) -> some View {
+        Beside(spacing: 14) {
+            Group { if let s = p.sampleAfter, !s.isEmpty { SampleFace(address: s) } else { Duo(.filter, 24) } }.frame(width: 44, height: 60).opacity(p.removed ? 0.6 : 1).background(.n100).clipShape(.rect(cornerRadius: 10, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(p.title).font(.app(.body, .medium)).foregroundStyle(p.removed ? .ink2 : .ink).lineLimit(2)
+                Text("\(p.price > 0 ? Fmt.baht(p.price) : "ฟรี") มีคนใช้ \(Fmt.count(p.sales)) คน").font(.app(.small)).monospacedDigit().foregroundStyle(.ink2)
+                if !p.removed, p.status == "draft" { Tag("ปิดการขายอยู่") }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if !p.removed { Text("แก้ไข").font(.app(.small, .medium)).foregroundStyle(.skyDeep) }
+        }
+        .multilineTextAlignment(.leading).padding(.vertical, 10).contentShape(.rect)
     }
 }
 
@@ -98,23 +101,27 @@ struct SampleFace: View {
 private struct PackTile: View {
     let pack: StylePack
     let open: () -> Void
+    @State private var session = Session.shared
     @Environment(\.dynamicTypeSize) private var type
     var body: some View {
         let big = type.isAccessibilitySize
-        Button(action: open) {
-            VStack(alignment: .leading, spacing: 3) {
-                PackSamples(pack: pack).aspectRatio(9 / 16, contentMode: .fit).clipShape(.rect(cornerRadius: 18, style: .continuous)).tileCover(type).padding(.bottom, 5)
-                Text(pack.title).font(.app(.label, .medium)).foregroundStyle(.ink).lineLimit(big ? 3 : 1)
-                Beside(spacing: 6) {
-                    Text(pack.authorHandle.isEmpty ? pack.authorName : "@\(pack.authorHandle)").lineLimit(big ? 2 : 1)
-                    if !big { Spacer(minLength: 0) }
-                    Text(pack.owned == true ? "มีแล้ว" : pack.price > 0 ? Fmt.baht(pack.price) : "ฟรี").foregroundStyle(pack.price > 0 && pack.owned != true ? .ink : .ink2).fixedSize()
-                }
-                .font(.app(.small)).monospacedDigit().foregroundStyle(.ink2)
+        VStack(alignment: .leading, spacing: 3) {
+            Button(action: open) { PackSamples(pack: pack).aspectRatio(9 / 16, contentMode: .fit).clipShape(.rect(cornerRadius: 18, style: .continuous)).tileCover(type) }
+                .buttonStyle(Press()).padding(.bottom, 5)
+                .accessibilityElement(children: .ignore).accessibilityLabel("\(pack.title) โดย \(pack.authorName) \(pack.price > 0 ? Fmt.baht(pack.price) : "ฟรี")").accessibilityAddTraits(.isButton)
+            HStack(spacing: 4) {
+                Text(pack.title).font(.app(.label, .medium)).foregroundStyle(.ink).lineLimit(big ? 3 : 1).frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(true)
+                // the dots reach to the edge of the tile, and the line stays as low as its words
+                if !pack.removed, pack.authorId != session.user?.id { SafetyMenu(what: .init(target: .stylePack, id: pack.id, name: pack.title), label: "รายงาน Style Pack นี้", look: .plain).padding(.vertical, -11).padding(.trailing, -10) }
             }
-            .multilineTextAlignment(.leading)
+            Beside(spacing: 6) {
+                Text(pack.authorHandle.isEmpty ? pack.authorName : "@\(pack.authorHandle)").lineLimit(big ? 2 : 1)
+                if !big { Spacer(minLength: 0) }
+                Text(pack.owned == true ? "มีแล้ว" : pack.price > 0 ? Fmt.baht(pack.price) : "ฟรี").foregroundStyle(pack.price > 0 && pack.owned != true ? .ink : .ink2).fixedSize()
+            }
+            .font(.app(.small)).monospacedDigit().foregroundStyle(.ink2).accessibilityHidden(true)
         }
-        .buttonStyle(Press()).accessibilityElement(children: .ignore).accessibilityLabel("\(pack.title) โดย \(pack.authorName) \(pack.price > 0 ? Fmt.baht(pack.price) : "ฟรี")").accessibilityAddTraits(.isButton)
+        .multilineTextAlignment(.leading).contentShape(.rect).onTapGesture(perform: open)
     }
 }
 

@@ -16,8 +16,9 @@ struct CreatorScreen: View {
             } trailing: {
                 if let d = page.value, d.mine != true {
                     SaveStar(creator: d.card)
-                    SafetyMenu(what: .init(target: .user, id: d.creator.id, name: d.creator.name), label: "รายงานโปรไฟล์นี้", person: d.creator.demo ? nil : .init(id: d.creator.id, name: d.creator.name)) { Router.shared.back() }
+                    SafetyMenu(what: .init(target: .user, id: d.creator.id, name: d.creator.name), label: "รายงานโปรไฟล์นี้", person: d.creator.demo ? nil : .init(id: d.creator.id, name: d.creator.name), page: share(d.creator)) { Router.shared.back() }
                 }
+                if let c = page.value?.creator, page.value?.mine == true, let p = share(c) { ShareRound(p.path, p.title) }
             } bottom: {
                 if let d = page.value, !d.services.isEmpty, d.creator.availability != "closed", d.mine != true {
                     if pick != nil || d.services.count == 1 { Button("ดูแพ็กเกจ") { Router.shared.go(.service(pick ?? d.services[0].id)) }.buttonStyle(.inkLarge) }
@@ -28,6 +29,9 @@ struct CreatorScreen: View {
         // asked again once the account is known, so "mine" and "saved" are right
         .onChange(of: session.user?.id) { _, _ in Task { await page.load() } }
     }
+
+    /// a sample person has no page to send to anyone, and a draft is seen by nobody else
+    private func share(_ c: CreatorProfile) -> PageLink? { c.demo || c.status != "published" ? nil : PageLink("/hire/creators/\(c.handle)", c.name) }
 
     @ViewBuilder private func content(_ d: CreatorPage) -> some View {
         let c = d.creator

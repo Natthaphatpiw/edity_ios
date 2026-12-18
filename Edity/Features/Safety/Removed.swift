@@ -10,6 +10,8 @@ extension OrderReview: Removable {}
 extension JobPost: Removable {}
 extension ServiceCard: Removable {}
 extension CreatorService: Removable {}
+extension ClipTemplate: Removable {}
+extension StylePack: Removable {}
 
 /// the line beside it, in the same words as the website and the other phone
 struct RemovedNote: View {
