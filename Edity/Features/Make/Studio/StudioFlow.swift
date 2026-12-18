@@ -12,6 +12,7 @@ struct StudioFlow: View {
             case .signIn: CutNeedsAccount()
             case .credits: CutNeedsCredits()
             case .failed(let why): CutFailed(why: why)
+            case .expired: CutExpired()
             case .asking: if let q = cut.questions { CutAsking(q: q) }
             case .working, .rendering: if cut.file == nil { CuttingScreen() } else { CutResult() }
             case .done: CutResult()
@@ -21,11 +22,11 @@ struct StudioFlow: View {
         .animation(.easeInOut(duration: 0.25), value: scene)
         .onAppear {
             guard start != StudioStart() else { return }
-            if !cut.busy { cut.reset() }
+            if !cut.busy { cut.putAside() }
             CutDesk.shared.take(start)
         }
     }
-    private var scene: Int { switch cut.phase { case .idle: 0; case .signIn: 1; case .credits: 2; case .failed: 3; case .asking: 4; case .working, .rendering: cut.file == nil ? 5 : 6; case .done: 6 } }
+    private var scene: Int { switch cut.phase { case .idle: 0; case .signIn: 1; case .credits: 2; case .failed: 3; case .asking: 4; case .working, .rendering: cut.file == nil ? 5 : 6; case .done: 6; case .expired: 7 } }
 }
 
 /// One subject under a big น้อง Edity: working, sign in, credits, what went wrong.
@@ -73,7 +74,7 @@ struct CuttingScreen: View {
                     Spacer(minLength: 8)
                     TimelineView(.periodic(from: cut.startedAt, by: 1)) { t in Text(Fmt.clock(max(0, t.date.timeIntervalSince(cut.startedAt)))).font(.app(.small)).monospacedDigit().foregroundStyle(.ink2) }.accessibilityHidden(true)
                 }
-                Text("ใช้เวลาราว 1 ถึง 3 นาที ปิดหน้านี้ไปใช้ส่วนอื่นของแอปได้ แต่อย่าเพิ่งปิดแอป").font(.app(.small)).foregroundStyle(.ink2)
+                Text(cut.resumed ? "ทำต่อจากที่ค้างไว้ ขั้นที่เสร็จแล้วไม่คิดเครดิตซ้ำ" : cut.keeping ? "ใช้เวลาราว 1 ถึง 3 นาที ถ้าปิดแอปไปก่อน เปิดใหม่แล้ว Edity ทำต่อให้" : "ใช้เวลาราว 1 ถึง 3 นาที ปิดหน้านี้ไปใช้ส่วนอื่นของแอปได้ แต่อย่าเพิ่งปิดแอป").font(.app(.small)).foregroundStyle(.ink2)
             }
             Meter(cut.shown, height: 12)
             VStack(alignment: .leading, spacing: 11) {

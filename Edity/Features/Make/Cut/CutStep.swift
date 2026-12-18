@@ -2,7 +2,7 @@ import Foundation
 
 /// A stage of a cut as it is reported while it runs. Weights and words are the web studio's.
 struct CutStep: Hashable, Identifiable {
-    enum Name: String, CaseIterable { case signals, style, refine, analyze, clarify, plan, review, apply, revise }
+    enum Name: String, CaseIterable, Codable { case signals, style, refine, analyze, clarify, plan, review, apply, revise }
     enum State { case waiting, running, done }
     let name: Name
     var state = State.waiting

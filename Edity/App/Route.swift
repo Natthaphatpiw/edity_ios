@@ -69,7 +69,7 @@ struct Boxed<Value: Hashable>: Hashable {
 
 /// How the studio opens: what the home screen, a template page or a saved style already knows.
 struct StudioStart: Hashable {
-    enum Mode: Hashable { case brief, reference }
+    enum Mode: String, Codable, Hashable { case brief, reference }
     var mode = Mode.brief
     /// files picked before, as copies inside the app's own folder
     var clips: [URL] = []

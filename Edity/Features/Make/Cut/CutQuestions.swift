@@ -5,7 +5,7 @@ import Observation
 @MainActor @Observable
 final class CutQuestions {
     enum Answer: Hashable { case level(Double), picks([String]); var first: String? { if case .picks(let p) = self { p.first } else { nil } }; var picks: [String] { if case .picks(let p) = self { p } else { [] } } }
-    struct Reply { var answers: JSONObject = [:]; var custom: [String: String] = [:]; var note = ""; var products: [ConfirmProduct] = [] }
+    struct Reply: Codable { var answers: JSONObject = [:]; var custom: [String: String] = [:]; var note = ""; var products: [ConfirmProduct] = [] }
     static let own = "__custom__"
 
     let ask: ClarifyPayload

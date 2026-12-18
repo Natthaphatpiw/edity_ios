@@ -2,6 +2,11 @@ import Foundation
 import Testing
 @testable import Edity
 
+/// Tests that need the media folder to stay where it is: it belongs to the account that is signed in, and there is one
+/// for the whole app. One of these at a time, or an account changes in the middle of somebody else's export.
+@Suite(.serialized) struct MediaFolder {}
+
+extension MediaFolder {
 struct AccountDraftTests {
     @MainActor @Test func separateAccountsAndGuest() throws {
         let a = UUID().uuidString, b = UUID().uuidString
@@ -38,4 +43,5 @@ struct AccountDraftTests {
         #expect(try Data(contentsOf: #require(Projects.file(asset))) == Data([1]))
         #expect(Projects.shared.open("../index") == nil)
     }
+}
 }

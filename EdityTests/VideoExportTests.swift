@@ -5,6 +5,7 @@ import Testing
 
 private final class FixtureBundle {}
 
+extension MediaFolder {
 /// Input is one second of red/440 Hz followed by one second of blue/880 Hz.
 /// Reverse the order of two trimmed halves. The cut must land on the exact frame.
 struct VideoExportTests {
@@ -63,4 +64,5 @@ struct VideoExportTests {
             }
         }
     }
+}
 }

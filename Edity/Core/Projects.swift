@@ -28,11 +28,14 @@ final class Projects {
 
     private(set) var cards: [Card] = []
     private let folder: URL
+    /// what น้อง Edity has not finished, kept beside them
+    let held: HeldCuts
     private var index: URL { folder.appending(path: "index.json") }
 
     private init(key: String) {
         self.key = key
         folder = URL.applicationSupportDirectory.appending(path: "drafts/\(key)/projects")
+        held = HeldCuts(URL.applicationSupportDirectory.appending(path: "drafts/\(key)/held"))
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         cards = (try? JSONDecoder().decode([Card].self, from: Data(contentsOf: index))) ?? []
     }
@@ -65,10 +68,11 @@ final class Projects {
         guard self === Self.shared, valid(id) else { return }
         let mine = Set(open(id)?.assets.map(\.id) ?? [])
         cards.removeAll { $0.id == id }
+        held.discard(id)
         try? FileManager.default.removeItem(at: folder.appending(path: "\(id).json"))
         writeIndex()
         let others = Set(cards.flatMap { open($0.id)?.assets.map(\.id) ?? [] })
-        for a in mine.subtracting(others) { if let f = Self.file(a) { try? FileManager.default.removeItem(at: f) } }
+        for a in mine.subtracting(others) where !held.holds(a) { if let f = Self.file(a) { try? FileManager.default.removeItem(at: f) } }
     }
 
     private func writeIndex() {

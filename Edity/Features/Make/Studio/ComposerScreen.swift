@@ -9,6 +9,8 @@ struct Composer: View {
     @State private var desk = CutDesk.shared
     @State private var cut = Cut.shared
     @State private var session = Session.shared
+    /// the clip that waits for another try
+    private var held: HeldState? { Projects.shared.held.states[HeldCuts.studio] }
     @State private var scrolled = false
     @State private var replacing = false
     @FocusState private var typing: Bool
@@ -43,9 +45,9 @@ struct Composer: View {
         .toolbarVisibility(.hidden, for: .navigationBar)
         .navigationTitle("น้อง Edity")
         .task(id: session.user?.id) { async let a: Void = AI.shared.load(); async let b: Void = desk.loadMemory(); _ = await (a, b) }
-        .confirmationDialog("มีอีกคลิปกำลังตัดอยู่ หยุดคลิปนั้นแล้วเริ่มคลิปนี้ไหม", isPresented: $replacing, titleVisibility: .visible) {
-            Button("หยุดแล้วเริ่มคลิปนี้", role: .destructive, action: begin)
-            Button("ไม่หยุด", role: .cancel) {}
+        .confirmationDialog(cut.busy ? "มีอีกคลิปกำลังตัดอยู่ หยุดคลิปนั้นแล้วเริ่มคลิปนี้ไหม" : "มีคลิปที่ AI ทำค้างไว้ ลบคลิปนั้นแล้วเริ่มคลิปนี้ไหม", isPresented: $replacing, titleVisibility: .visible) {
+            Button(cut.busy ? "หยุดแล้วเริ่มคลิปนี้" : "ลบแล้วเริ่มคลิปนี้", role: .destructive, action: begin)
+            Button(cut.busy ? "ไม่หยุด" : "เก็บไว้ก่อน", role: .cancel) {}
         }
     }
 
@@ -53,7 +55,7 @@ struct Composer: View {
 
     private var sheet: some View {
         VStack(alignment: .leading, spacing: 22) {
-            if cut.open, !inCover { CutRow() }
+            if cut.open { if !inCover { CutRow() } } else if let held { HeldRow(state: held, inCover: inCover) }
             if !desk.from.isEmpty { FromNote(from: desk.from) { desk.dropFrom() } }
             Segmented([(StudioStart.Mode.brief, "ให้ Edity คิดให้"), (.reference, "ตัดตามต้นแบบ")], value: $desk.order.mode)
             CutSentence()
@@ -88,7 +90,7 @@ struct Composer: View {
         Button {
             typing = false
             guard desk.ready() else { return }
-            if cut.busy { replacing = true } else { begin() }
+            if cut.busy || (held != nil && held != .lost) { replacing = true } else { begin() }
         } label: {
             PillWords(desk.order.missing == .reference ? "เลือกคลิปต้นแบบ" : desk.order.missing == .clips ? "เลือกคลิปของคุณ" : desk.order.follows ? "ตัดตามคลิปต้นแบบ" : "ให้ Edity ตัดให้", note: CutCost(order: desk.order).label)
         }
@@ -152,9 +154,42 @@ struct CutRow: View {
         .accessibilityElement(children: .combine)
     }
     private var title: String {
-        switch cut.phase { case .working, .rendering: "กำลังตัดคลิปให้ \(Int(cut.shown * 100))%"; case .asking: "Edity ขอถามก่อนตัด"; case .done: cut.preview ? "ตัวอย่าง 15 วินาทีแรก" : "คลิปพร้อมโพสต์แล้ว"; case .failed: "ตัดคลิปไม่สำเร็จ"; case .signIn: "เข้าสู่ระบบก่อนให้ Edity ตัดคลิป"; case .credits: "เครดิตไม่พอสำหรับคลิปนี้"; case .idle: "" }
+        switch cut.phase { case .working, .rendering: "กำลังตัดคลิปให้ \(Int(cut.shown * 100))%"; case .asking: "Edity ขอถามก่อนตัด"; case .done: cut.preview ? "ตัวอย่าง 15 วินาทีแรก" : "คลิปพร้อมโพสต์แล้ว"; case .failed: cut.paused ? HeldState.offline.title : "ตัดคลิปไม่สำเร็จ"; case .expired: HeldState.expired.title; case .signIn: "เข้าสู่ระบบก่อนให้ Edity ตัดคลิป"; case .credits: "เครดิตไม่พอสำหรับคลิปนี้"; case .idle: "" }
     }
     private var sub: String { cut.project?.name ?? cut.order?.projectName ?? "" }
+}
+
+/// The clip that stopped before it was finished: what happened, and one press goes on with it.
+private struct HeldRow: View {
+    let state: HeldState
+    let inCover: Bool
+    @State private var dropping = false
+    var body: some View {
+        HStack(spacing: 0) {
+            Button {
+                Cut.shared.goOn(asked: true)
+                if !inCover, Cut.shared.open { Router.shared.cover = .studio(StudioStart()) }
+            } label: {
+                HStack(spacing: 12) {
+                    Image(.starSmall).resizable().scaledToFit().frame(width: 40, height: 40)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(state.title).font(.app(.label, .medium)).foregroundStyle(.ink)
+                        Text(state.line).font(.app(.small)).foregroundStyle(.ink2)
+                        if let a = state.action { Text(a).font(.app(.small, .medium)).foregroundStyle(.skyDeep).padding(.top, 2) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .multilineTextAlignment(.leading).contentShape(.rect)
+            }
+            .buttonStyle(Press()).disabled(state.action == nil)
+            Button { dropping = true } label: { Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(.ink2).frame(width: Metrics.touch, height: Metrics.touch).contentShape(.rect) }.buttonStyle(Press()).accessibilityLabel("ลบคลิปที่ค้างไว้")
+        }
+        .padding(.leading, 14).padding(.vertical, 14).padding(.trailing, 4).background(.noteSky, in: .rect(cornerRadius: 20, style: .continuous))
+        .confirmationDialog("ลบคลิปที่ AI ทำค้างไว้ไหม", isPresented: $dropping, titleVisibility: .visible) {
+            Button("ลบคลิปนี้", role: .destructive) { withAnimation(.move) { Projects.shared.held.discard(HeldCuts.studio) } }
+            Button("เก็บไว้", role: .cancel) {}
+        } message: { Text("ไฟล์ต้นฉบับในเครื่องยังอยู่ แต่ขั้นที่ AI ทำไว้แล้วเอากลับมาไม่ได้") }
+    }
 }
 
 private struct FromNote: View {

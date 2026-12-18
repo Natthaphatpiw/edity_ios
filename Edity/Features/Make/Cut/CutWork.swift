@@ -6,8 +6,8 @@ import Foundation
 final class CutWork {
     let order: CutOrder
     let preview: Bool
-    /// one id for all AI calls of this clip: one line in the credit history
-    let run = AI.newRun()
+    /// the request being done, as the server knows it
+    private(set) var run: AIRun
     private(set) var project: Project
     let clips: [MediaFile]
     private var pictures: [CutOrder.Extra], extras: [CutOrder.Extra]
@@ -23,7 +23,7 @@ final class CutWork {
     private var known = false
 
     // worked out for the request being done
-    private struct Request { var prompt: String; var follows: Bool; var typed: String; var brief: JSONValue?; var named = false, decided = false; var questions: JSONValue?; var reply: CutQuestions.Reply?; var summary: String?; var draft: JSONValue?; var script: JSONValue?; var settled = false }
+    struct Request: Codable { var prompt: String; var follows: Bool; var typed: String; var brief: JSONValue?; var named = false, decided = false; var questions: JSONValue?; var reply: CutQuestions.Reply?; var summary: String?; var draft: JSONValue?; var script: JSONValue?; var settled = false }
     private var now: Request
     private var brief: JSONValue?
     private var preferences: JSONValue?
@@ -31,7 +31,7 @@ final class CutWork {
 
     // what the result page says
     private(set) var made: Made?
-    struct Made {
+    struct Made: Codable {
         var summary = "", stats = CompileStats(), warnings: [String] = []
         /// stages the AI could not do, and why: the plain cut stood in for them
         var fallbacks: [CutStep.Name] = [], reasons: [String] = []
@@ -54,14 +54,48 @@ final class CutWork {
         extras = preview ? [] : order.extras
         project = PlainProject.make(order.projectName, aspect: order.aspect, clips: self.clips, bin: (pictures + extras).map { ($0.file, $0.note) })
         now = Request(prompt: order.firstPrompt, follows: false, typed: order.firstPrompt)
+        run = AIRun(projectId: project.id)
+    }
+
+    // MARK: kept for later
+
+    /// What was worked out so far, as it is written down while the AI works.
+    struct Kept: Codable {
+        var order: CutOrder, clips: [MediaFile], preview: Bool, project: Project, now: Request, known: Bool, holdCards: Bool
+        var parts: [String: JSONValue], style: JSONValue?, understanding: JSONValue?, products: [ConfirmProduct], pictureNotes: JSONObject, extraNotes: JSONObject
+        var brief: JSONValue?, preferences: JSONValue?, made: Made?
+        var files: [MediaFile] { order.files + clips.filter { !order.clips.contains($0) } }
+    }
+    var kept: Kept {
+        Kept(order: order, clips: clips, preview: preview, project: project, now: now, known: known, holdCards: holdCards, parts: parts, style: style, understanding: understanding, products: products, pictureNotes: pictureNotes, extraNotes: extraNotes, brief: brief, preferences: preferences, made: made)
+    }
+    /// goes on with one that was written down
+    init(_ k: Kept, run: AIRun) {
+        (order, clips, preview, project, now, known, holdCards) = (k.order, k.clips, k.preview, k.project, k.now, k.known, k.holdCards)
+        (parts, style, understanding, products, pictureNotes, extraNotes) = (k.parts, k.style, k.understanding, k.products, k.pictureNotes, k.extraNotes)
+        (brief, preferences, made) = (k.brief, k.preferences, k.made)
+        pictures = k.preview ? [] : k.order.pictures
+        extras = k.preview ? [] : k.order.extras
+        self.run = run
+    }
+
+    /// The next request starts: the steps of one are never taken for those of another.
+    func begin(_ r: AIRun? = nil) {
+        let r = r ?? AIRun(projectId: project.id)
+        guard r !== run else { return }
+        r.changed = run.changed
+        run.changed = {}
+        run = r
     }
 
     /// a new request for the same footage
     func next(_ prompt: String) { now = Request(prompt: prompt, follows: known, typed: prompt); if !known { preferences = nil; parts = [:]; understanding = nil } }
     func use(_ p: Project) { project = p }
 
-    private func step(_ n: CutStep.Name, _ s: CutStep.State, _ part: Double? = nil) { say(CutStep(name: n, state: s, part: part)) }
-    private func stage(_ kind: String, _ body: [String: JSONValue?]) async throws -> JSONValue { try await AIStage.run(kind, body.compactMapValues { $0 }, run: run) }
+    private func step(_ n: CutStep.Name, _ s: CutStep.State, _ part: Double? = nil) { say(CutStep(name: n, state: s, part: part)); if s == .done { run.changed() } }
+    private func stage(_ kind: String, _ body: [String: JSONValue?], step: String? = nil) async throws -> JSONValue { try await AIStage.run(kind, body.compactMapValues { $0 }, in: run, step: step) }
+    /// the answer of a step that was asked for before the app was closed: the clip it is about need not be sent again
+    private func before(_ step: String) async throws -> JSONValue? { try await AIStage.earlier(step, in: run, free: false)?.result }
     /// a stage failed: go on with the plain way, unless the reason ends the cut
     private func stand(in n: CutStep.Name, for e: Error, _ what: String) throws { if e.stopsCut { throw e }; fallbacks.append(n); reasons.append("\(what): \(e.thai ?? "")") }
 
@@ -72,6 +106,7 @@ final class CutWork {
     func cut() async throws {
         warnings = []; fallbacks = []; reasons = []
         await AI.shared.load()
+        try run.check()
         let ai = AI.shared.status?.configured == true
         async let seen = reading(ai)
         step(.signals, .running)
@@ -115,7 +150,8 @@ final class CutWork {
         guard style == nil, let f = order.reference else { return }
         guard ai else { warnings.append("ยังอ่านสไตล์จากคลิปตัวอย่างไม่ได้ เพราะไม่ได้เชื่อมต่อ AI ระบบตัดตามค่าเริ่มต้นแทน"); return }
         do {
-            let file = try await AIFile.of(f, run: run)
+            if let was = try await before("style-reference") { style = was["dna"]; return }
+            let file = try await AIFile.of(f, run: run.id, log: run)
             style = try await stage("style-reference", ["file": file.json, "name": .string(f.name), "duration": .number(f.duration), "note": now.prompt.isEmpty ? nil : .string(now.prompt), "tier": .string(tier)])["dna"]
         } catch { if error.stopsCut { throw error }; warnings.append("อ่านสไตล์จากคลิปตัวอย่างไม่สำเร็จ: \(error.thai ?? "")") }
     }
@@ -143,18 +179,18 @@ final class CutWork {
     /// 1.5: the footage, two minutes at a time
     private func watch() async throws {
         if understanding != nil { return step(.analyze, .done) }
-        struct Window { let file: MediaFile; let start: Double; let end: Double; var key: String { "\(file.id)@\(Int(start))" } }
+        struct Window { let file: MediaFile; let start: Double; let end: Double; var key: String { "\(file.id)@\(Int(start))" }; var step: String { "analyze:\(file.id):\(Int(start))" } }
         let all = clips.flatMap { f in Array(stride(from: 0.0, to: max(0.05, f.duration - 0.05), by: 120)).map { Window(file: f, start: $0, end: min(f.duration, $0 + 121.5)) } }
         step(.analyze, .running, 0)
         var failed = false
         do {
-            try await withThrowingTaskGroup(of: Void.self) { g in for f in clips { g.addTask { _ = try await AIFile.of(f, run: self.run) } }; try await g.waitForAll() }
+            try await withThrowingTaskGroup(of: Void.self) { g in for f in clips where all.contains(where: { $0.file == f && parts[$0.key] == nil && run.job($0.step) == nil }) { g.addTask { _ = try await AIFile.of(f, run: self.run.id, log: self.run) } }; try await g.waitForAll() }
         } catch { try stand(in: .analyze, for: error, "อัปโหลดคลิปไม่สำเร็จ"); failed = true }
         if !failed {
             var done = 0, problems: [String] = []
             try await withThrowingTaskGroup(of: String?.self) { g in
                 var rest = all.makeIterator()
-                func add() { guard let w = rest.next() else { return }; g.addTask { try await self.look(w.file, w.start, w.end, w.key) } }
+                func add() { guard let w = rest.next() else { return }; g.addTask { try await self.look(w.file, w.start, w.end, w.key, w.step) } }
                 for _ in 0..<4 { add() }
                 while let problem = try await g.next() {
                     done += 1
@@ -170,11 +206,13 @@ final class CutWork {
     }
 
     /// nil when the window was read, else the reason
-    private func look(_ f: MediaFile, _ start: Double, _ end: Double, _ key: String) async throws -> String? {
+    private func look(_ f: MediaFile, _ start: Double, _ end: Double, _ key: String, _ name: String) async throws -> String? {
         guard parts[key] == nil else { return nil }
         do {
-            let file = try await AIFile.of(f, run: run), quiet = signals[f.id]?.silences(from: start, to: end) ?? []
-            parts[key] = try await stage("analyze", ["file": file.json, "assetName": .string(f.name), "start": .number(start), "end": .number(end), "duration": .number(f.duration), "silences": JSONValue(encoding: quiet)?.compact, "brief": now.brief, "fps": .number(f.duration <= 150 ? 1.5 : 1), "tier": .string(tier)])["analysis"]
+            if let was = try await before(name) { parts[key] = was["analysis"]; run.changed(); return nil }
+            let file = try await AIFile.of(f, run: run.id, log: run), quiet = signals[f.id]?.silences(from: start, to: end) ?? []
+            parts[key] = try await stage("analyze", ["file": file.json, "assetName": .string(f.name), "start": .number(start), "end": .number(end), "duration": .number(f.duration), "silences": JSONValue(encoding: quiet)?.compact, "brief": now.brief, "fps": .number(f.duration <= 150 ? 1.5 : 1), "tier": .string(tier)], step: name)["analysis"]
+            run.changed()
             return nil
         } catch {
             if error.stopsCut { throw error }
@@ -222,6 +260,7 @@ final class CutWork {
             pictureNotes[id] = .object(o)
             remember(id) { $0.picture = JSONValue.object(o).decoded() }
         }
+        run.changed()
     }
 
     private func readExtras() async throws {
@@ -231,11 +270,17 @@ final class CutWork {
         }
     }
     private func readExtra(_ x: CutOrder.Extra) async throws {
-        let file = try await AIFile.of(x.file, run: run)
-        guard var o = try await stage("overlays", ["file": file.json, "name": .string(x.file.name), "duration": .number(x.file.duration), "width": .number(x.file.width), "height": .number(x.file.height), "about": .string(String(now.prompt.prefix(400))), "userPrompt": PictureWords.note(x), "tier": .string(tier)])["overlay"]?.object else { return }
+        var was = try await before("overlays:\(x.id)")
+        if was == nil { was = try await watch(x) }
+        guard var o = was?["overlay"]?.object else { return }
         if let n = PictureWords.note(x) { o["userPrompt"] = n }
         extraNotes[x.id] = .object(o)
         remember(x.id) { $0.overlay = JSONValue.object(o).decoded() }
+        run.changed()
+    }
+    private func watch(_ x: CutOrder.Extra) async throws -> JSONValue {
+        let file = try await AIFile.of(x.file, run: run.id, log: run)
+        return try await stage("overlays", ["file": file.json, "name": .string(x.file.name), "duration": .number(x.file.duration), "width": .number(x.file.width), "height": .number(x.file.height), "about": .string(String(now.prompt.prefix(400))), "userPrompt": PictureWords.note(x), "tier": .string(tier)], step: "overlays:\(x.id)")
     }
     private func remember(_ id: String, _ change: (inout MediaAsset) -> Void) { if let i = project.assets.firstIndex(where: { $0.id == id }) { change(&project.assets[i]) } }
 
@@ -264,6 +309,7 @@ final class CutWork {
             let a = try await stage("clarify", ["prompt": .string(words), "brief": now.brief, "understanding": understanding?.compact, "styleReference": style, "askIllustrations": false, "userPictures": plannedPictures, "userOverlays": plannedExtras, "tier": .string(tier)])
             now.questions = a["clarify"] ?? .null
             now.summary = a["assessment"]?["videoInsightSummary"]?.string
+            run.changed()
         }
         guard let raw = now.questions, let payload = raw.decoded(ClarifyPayload.self), !payload.questions.isEmpty else { if let dna { preferences = .object(dna.preferences(note: now.prompt)) }; return }
         if now.reply == nil {
@@ -272,6 +318,7 @@ final class CutWork {
             now.reply = r
             now.typed = ([now.typed] + r.custom.values + [r.note]).joined(separator: "\n")
             try await take(r)
+            run.changed()
         }
         guard let r = now.reply else { return }
         do {
@@ -305,8 +352,8 @@ final class CutWork {
         let words = { (l: [CutOrder.Extra]) -> JSONValue? in l.isEmpty ? nil : .list(l.map { .object(["id": .string($0.id), "userPrompt": PictureWords.note($0)].compactMapValues { $0 }) }) }
         return try await EditStep.run("check", ["project": EditStep.slim(project), "script": script, "understanding": understanding ?? .null, "brief": now.brief, "preferences": preferences, "pictures": plannedPictures == nil ? nil : words(pictures), "overlays": plannedExtras == nil ? nil : words(extras), "tier": .string(tier)].compactMapValues { $0 })
     }
-    private func look(over script: JSONValue, _ errors: JSONValue?) async throws -> JSONValue? {
-        try await stage("review", ["brief": now.brief, "understanding": understanding?.compact, "script": script, "preferences": preferences, "errors": errors, "styleReference": style, "userPictures": plannedPictures, "userOverlays": plannedExtras, "tier": .string(tier)])["script"]
+    private func look(over script: JSONValue, _ errors: JSONValue?, step: String = "review") async throws -> JSONValue? {
+        try await stage("review", ["brief": now.brief, "understanding": understanding?.compact, "script": script, "preferences": preferences, "errors": errors, "styleReference": style, "userPictures": plannedPictures, "userOverlays": plannedExtras, "tier": .string(tier)], step: step)["script"]
     }
 
     private func review() async throws {
@@ -326,7 +373,7 @@ final class CutWork {
         // one round of repair for what the timeline cannot run
         if let wrong = after["errors"]?.list, !wrong.isEmpty, read {
             do {
-                if let fixed = try await look(over: after["script"] ?? script, .list(wrong)) { let again = try await check(fixed); if !(again["script"]?["segments"]?.list ?? []).isEmpty { after = again } }
+                if let fixed = try await look(over: after["script"] ?? script, .list(wrong), step: "review:repair") { let again = try await check(fixed); if !(again["script"]?["segments"]?.list ?? []).isEmpty { after = again } }
             } catch { if error.stopsCut { throw error } }
         }
         now.script = after["script"] ?? script
@@ -362,8 +409,10 @@ final class CutWork {
 
     /// Changes only what was asked for. nil: this needs a whole new cut.
     func revise(_ request: String) async throws -> String? {
+        await AI.shared.load()
+        try run.check()
         step(.revise, .running)
-        API.quietly("POST", "/v1/me/memory/events", JSONValue.object(["kind": "revise", "text": .string(request)]))
+        if !run.begun { API.quietly("POST", "/v1/me/memory/events", JSONValue.object(["kind": "revise", "text": .string(request)])) }
         let timeline = try await EditStep.run("timeline", ["project": EditStep.slim(project), "selection": [], "playhead": 0])["timeline"]
         let r = try await stage("revise", ["request": .string(request), "timeline": timeline, "brief": brief, "tier": .string(tier)])["result"]
         step(.revise, .done)

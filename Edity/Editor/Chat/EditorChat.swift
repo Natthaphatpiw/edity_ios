@@ -2,6 +2,7 @@ import SwiftUI
 
 /// The conversation with Edity about the open project. A first request, or one that needs a new plan, cuts the whole clip with the studio's own
 /// `CutWork`; anything else changes only what was asked for. Either way the result is one step of undo.
+/// A request is written down as it goes (`HeldCut`): when the room or the app was closed in the middle, it goes on the next time the project opens.
 @MainActor @Observable
 final class EditorChat {
     struct Answer {
@@ -15,6 +16,10 @@ final class EditorChat {
         /// how long the list of undo steps was right after the change
         var depth: Int?
         var spent: (credits: Double, left: Double, free: Bool)?
+        /// it stopped and can go on
+        var held: HeldState?
+        /// it was begun before the room was closed
+        var resumed = false
     }
     struct Message: Identifiable {
         let id: Int
@@ -38,9 +43,11 @@ final class EditorChat {
     @ObservationIgnored private var waiting: CheckedContinuation<CutQuestions.Reply, Error>?
     @ObservationIgnored private var steps: [CutStep] = []
     @ObservationIgnored private var next = 0
-    /// AI runs of the request being done, with what they had used before it
-    @ObservationIgnored private var runs: [String] = []
-    @ObservationIgnored private var paid: [String: Double] = [:]
+    /// the request being done as it is written down, and its steps on the server
+    @ObservationIgnored private var asked: HeldCut?
+    @ObservationIgnored private var run: AIRun?
+    /// the app may be closed: this request goes on later
+    private(set) var keeping = false
 
     init(_ model: EditorModel) { self.model = model }
 
@@ -67,30 +74,120 @@ final class EditorChat {
         model.pause()
         model.endGesture()
         draft = ""
-        messages.append(Message(id: next, words: words, about: model.clip.map(Self.name)))
-        messages.append(Message(id: next + 1, answer: Answer()))
-        let mine = next + 1
-        next += 2
-        (busy, shown, runs, steps) = (true, 0, [], [CutStep(name: .revise)])
+        settle()
+        perform(HeldCut(run: AIRun.Kept(projectId: model.project.id), words: words, prompt: full, about: model.clip.map(Self.name), whole: whole || !edited, tier: tier, selection: model.selection, time: model.time))
+    }
+
+    private func perform(_ h: HeldCut, resumed: Bool = false) {
+        show(h, Answer(resumed: resumed))
+        let mine = next - 1, run = AIRun(h.run)
+        (asked, self.run, busy, shown, steps) = (h, run, true, 0, [CutStep(name: .revise)])
         tick()
         task = Task {
             let hold = UIApplication.shared.beginBackgroundTask(withName: "chat")
             defer { UIApplication.shared.endBackgroundTask(hold) }
             do {
                 await AI.shared.load()
-                let ai = AI.shared.status?.configured == true
-                if whole || !edited || !ai { try await cut(full, mine) } else if try await !change(full, mine) { try await cut(full, mine) }
+                try run.check()
+                let s = AI.shared.status
+                keeping = s?.resume == true
+                run.changed = { self.keep(run) }
+                keep(run)
+                if h.whole || s?.configured != true { try await cut(h, run, mine) } else if try await !change(h, run, mine) {
+                    asked?.whole = true
+                    keep(run)
+                    try await cut(h, run, mine)
+                }
+                model.saveNow()
+                drop(run)
                 answer(mine) { $0.done = true }
                 Haptic.done()
             } catch {
+                // left for later: nothing is said, and what was done is kept
+                if run.leaving { return }
                 let stopped = Task.isCancelled || error is CancellationError
-                answer(mine) { $0.done = true; $0.trouble = stopped ? "ยกเลิกแล้ว" : error.thai ?? "ทำไม่สำเร็จ ลองใหม่อีกครั้ง" }
+                var held: HeldState?
+                if stopped || (!run.begun && !resumed) { drop(run) } else if keeping || resumed {
+                    keeping = true
+                    let e = error.api, why = error.thai ?? "ทำไม่สำเร็จ ลองใหม่อีกครั้ง"
+                    // signing in again or a lost connection is no reason to ask: it goes on by itself the next time
+                    asked?.stopped = e?.expired == true ? .expired : e?.outOfCredits == true ? .credits : e?.offline == true || e?.needsSignIn == true ? nil : .failed(why)
+                    keep(run)
+                    held = asked?.stopped == nil ? .offline : asked?.state
+                }
+                answer(mine) { $0.done = true; $0.trouble = stopped ? "ยกเลิกแล้ว" : error.thai ?? "ทำไม่สำเร็จ ลองใหม่อีกครั้ง"; $0.held = held }
                 if !stopped { Haptic.failed() }
             }
             ticker?.cancel()
-            (busy, questions, waiting) = (false, nil, nil)
-            await count(mine)
+            (busy, keeping, questions, waiting) = (false, false, nil, nil)
+            await count(run, mine)
         }
+    }
+
+    private func show(_ h: HeldCut, _ a: Answer) {
+        messages.append(Message(id: next, words: h.words, about: h.about))
+        messages.append(Message(id: next + 1, answer: a))
+        next += 2
+    }
+
+    // MARK: going on later
+
+    @ObservationIgnored private let shelf = Projects.shared.held
+
+    private func keep(_ r: AIRun) {
+        guard keeping, r === run, !r.leaving, var h = asked else { return }
+        h.run = r.kept
+        if h.whole, let work, work.run === r { h.work = work.kept }
+        asked = h
+        shelf.save(h, r.kept.projectId)
+    }
+    private func drop(_ r: AIRun) { if r === run { keeping = false; shelf.drop(r.kept.projectId) } }
+
+    /// The project opened: a request that was under way on it goes on, one that stopped is shown with a way to go on.
+    func goOn() {
+        guard !busy, Session.shared.signedIn, !messages.contains(where: { $0.answer?.held != nil }), let h = shelf.open(model.project.id) else { return }
+        let state = lost(h) ? .lost : h.state
+        model.panel = .chat
+        if state == .going || state == .ready { return perform(h, resumed: true) }
+        let why = if case .failed(let w) = state { w } else { state.title }
+        show(h, Answer(done: true, trouble: why, held: state))
+    }
+    private func lost(_ h: HeldCut) -> Bool { !(h.work?.files ?? []).allSatisfy { FileManager.default.fileExists(atPath: $0.url.path) } }
+
+    /// the button under a request that stopped
+    func again() {
+        guard !busy, var h = shelf.open(model.project.id) else { return }
+        forget()
+        if h.state == .expired { h.run = AIRun.Kept(projectId: h.run.projectId) }
+        h.stopped = nil
+        perform(h, resumed: !h.run.jobs.isEmpty)
+    }
+    /// takes the stopped request out of the conversation, with its words
+    private func forget() {
+        guard let i = messages.firstIndex(where: { $0.answer?.held != nil }) else { return }
+        messages.removeSubrange(max(0, i - 1)...i)
+    }
+    /// something else is asked instead of going on
+    private func settle() {
+        guard let i = messages.firstIndex(where: { $0.answer?.held != nil }) else { return }
+        messages[i].answer?.held = nil
+        shelf.discard(model.project.id)
+    }
+    /// the person does not want it any more
+    func giveUp() { shelf.discard(model.project.id); withAnimation(.move) { forget() } }
+
+    /// The room closes, or shows another project: the request waits for the next time this one opens.
+    func leave() {
+        if keeping { run?.leaving = true; keeping = false }
+        stop()
+        (busy, work) = (false, nil)
+        ticker?.cancel()
+    }
+    /// another project is open now: the conversation is about that one
+    func turn() {
+        leave()
+        messages = []
+        goOn()
     }
 
     func stop() {
@@ -109,6 +206,7 @@ final class EditorChat {
     /// a fresh conversation: what was learnt about the footage is forgotten too
     func clear() {
         guard !busy else { return }
+        settle()
         messages = []
         work = nil
     }
@@ -125,13 +223,11 @@ final class EditorChat {
     // MARK: the work
 
     /// Changes what was asked for. False: this needs a new plan for the whole clip.
-    private func change(_ request: String, _ mine: Int) async throws -> Bool {
+    private func change(_ h: HeldCut, _ run: AIRun, _ mine: Int) async throws -> Bool {
         steps = [CutStep(name: .revise, state: .running), CutStep(name: .apply)]
-        API.quietly("POST", "/v1/me/memory/events", JSONValue.object(["kind": "revise", "text": .string(request)]))
-        let run = AI.newRun()
-        runs.append(run)
-        let timeline = try await EditStep.run("timeline", ["project": EditStep.slim(model.project), "selection": .list(model.selection.map { .string($0) }), "playhead": .number(model.time)])["timeline"]
-        let r = try await AIStage.run("revise", ["request": .string(request), "timeline": timeline ?? .null, "tier": .string(tier.rawValue)], run: run)["result"]
+        if !run.begun { API.quietly("POST", "/v1/me/memory/events", JSONValue.object(["kind": "revise", "text": .string(h.prompt)])) }
+        let timeline = try await EditStep.run("timeline", ["project": EditStep.slim(model.project), "selection": .list(h.selection.map { .string($0) }), "playhead": .number(h.time)])["timeline"]
+        let r = try await AIStage.run("revise", ["request": .string(h.prompt), "timeline": timeline ?? .null, "tier": .string(h.tier.rawValue)], in: run)["result"]
         guard r?["action"]?.string != "replan", let patches = r?["patches"]?.list, !patches.isEmpty else { return false }
         steps = [CutStep(name: .revise, state: .done), CutStep(name: .apply, state: .running)]
         let a = try await EditStep.run("apply", ["project": EditStep.slim(model.project), "patches": .list(patches)])
@@ -147,14 +243,12 @@ final class EditorChat {
     }
 
     /// Cuts the whole clip anew from its footage.
-    private func cut(_ prompt: String, _ mine: Int) async throws {
-        let order = try await self.order(prompt)
-        let work: CutWork
-        if let old = self.work, old.order.clips == order.clips, old.order.pictures == order.pictures, old.order.extras == order.extras, old.order.tier == order.tier { work = old } else { work = CutWork(order) }
-        self.work = work
-        runs.append(work.run)
-        work.next(prompt)
+    private func cut(_ h: HeldCut, _ run: AIRun, _ mine: Int) async throws {
+        let prompt = h.prompt
+        if let k = h.work { work = CutWork(k, run: run) } else { try await prepare(prompt, h.tier, run) }
+        guard let work else { return }
         work.use(model.project)
+        keep(run)
         steps = work.steps
         work.say = { [weak self, weak work] s in
             guard let self else { return }
@@ -191,6 +285,16 @@ final class EditorChat {
         }
     }
 
+    /// the work for a new request: what was learnt about the same footage is used again
+    private func prepare(_ prompt: String, _ tier: CutOrder.Tier, _ run: AIRun) async throws {
+        let order = try await self.order(prompt, tier)
+        let changed = run.changed
+        if let old = work, old.order.clips == order.clips, old.order.pictures == order.pictures, old.order.extras == order.extras, old.order.tier == order.tier {} else { work = CutWork(order) }
+        work?.begin(run)
+        run.changed = changed
+        work?.next(prompt)
+    }
+
     private func take(_ p: Project) {
         model.commit(select: []) { now in
             var p = p
@@ -206,7 +310,7 @@ final class EditorChat {
     }
 
     /// The footage on the main row, the pictures and extra clips Edity was asked to place.
-    private func order(_ prompt: String) async throws -> CutOrder {
+    private func order(_ prompt: String, _ tier: CutOrder.Tier) async throws -> CutOrder {
         let p = model.project, main = p.main.id
         let byHand = Set(p.clips.filter { $0.trackId != main && $0.aiNote == nil }.compactMap(\.assetId))
         let onMain = p.clips(on: main).filter(\.isVideo).sorted { $0.start < $1.start }.compactMap(\.assetId)
@@ -251,16 +355,8 @@ final class EditorChat {
         }
     }
 
-    private func count(_ mine: Int) async {
-        var spent = 0.0, last: CreditSummary?
-        for r in Set(runs) {
-            guard let c: CreditSummary = try? await API.get("/v1/credits", ["run": r]) else { continue }
-            let now = c.runSpent ?? 0
-            spent += now - (paid[r] ?? 0)
-            paid[r] = now
-            last = c
-        }
-        if let last, spent > 0 { answer(mine) { $0.spent = (spent, last.credits, last.free) } }
+    private func count(_ run: AIRun, _ mine: Int) async {
+        if let c: CreditSummary = try? await API.get("/v1/credits", ["run": run.id]), let spent = c.runSpent, spent > 0 { answer(mine) { $0.spent = (spent, c.credits, c.free) } }
         await Session.shared.refresh()
     }
 }

@@ -11,13 +11,15 @@ final class Session {
         didSet {
             guard oldValue?.id != user?.id else { return }
             if oldValue != nil {
-                Cut.shared.reset()
+                Cut.shared.putAside()
                 CutDesk.shared.forgetAccount()
                 Router.shared.cover = nil
                 Router.shared.dropAfterSignIn()
                 Router.shared.leave()
             }
             Projects.select(user?.id)
+            // a clip that was being cut when the app was closed
+            Cut.shared.goOn()
         }
     }
     private(set) var creator: CreatorProfile?

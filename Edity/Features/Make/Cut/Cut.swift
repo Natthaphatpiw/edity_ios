@@ -3,11 +3,11 @@ import Observation
 import UIKit
 
 /// The clip น้อง Edity is working on. It lives outside the screens: its cover can be closed and opened again while it runs.
+/// It is written down as it goes (`HeldCut`), so it goes on after the app itself was closed.
 @MainActor @Observable
 final class Cut {
     static let shared = Cut()
-    enum Phase: Equatable { case idle, working, asking, rendering, signIn, credits, done, failed(String) }
-    private enum Job { case cut, revise(String), render }
+    enum Phase: Equatable { case idle, working, asking, rendering, signIn, credits, done, expired, failed(String) }
 
     private(set) var phase = Phase.idle
     private(set) var order: CutOrder?
@@ -29,9 +29,16 @@ final class Cut {
     private(set) var startedAt = Date.now
     private(set) var shown = 0.0
     private(set) var run = 0
+    /// it was begun before the app was closed
+    private(set) var resumed = false
+    /// it is written down while it is worked on: closing the app loses nothing
+    private(set) var keeping = false
+    /// the line was lost, not the work
+    private(set) var paused = false
 
     @ObservationIgnored private var work: CutWork?
-    @ObservationIgnored private var job = Job.cut
+    @ObservationIgnored private var job = HeldCut.Job.cut
+
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var waiting: CheckedContinuation<CutQuestions.Reply, Error>?
     @ObservationIgnored private var rendered = 0.0
@@ -59,6 +66,7 @@ final class Cut {
         stop()
         clear()
         order = o
+        Projects.shared.held.discard(HeldCuts.studio)
         self.preview = preview
         job = .cut
         // the AI works on an account: ask before the slow part, the clips stay where they are
@@ -66,7 +74,7 @@ final class Cut {
         go { [self] in
             if preview {
                 let w = CutWork(o, clips: [try await Self.opening(of: o.clips[0])], preview: true)
-                let _: JSONValue = try await API.send("POST", "/v1/ai/preview", [String: String](), run: w.run)
+                let _: JSONValue = try await API.send("POST", "/v1/ai/preview", [String: String](), run: w.run.id)
                 work = w
             } else { work = CutWork(o) }
         }
@@ -75,22 +83,61 @@ final class Cut {
     /// goes on where it stopped; nothing that was done is done (or paid for) again
     func again() { if work == nil, let order { start(order, preview: preview) } else { go() } }
 
-    func revise(_ text: String) { let t = text.trimmingCharacters(in: .whitespacesAndNewlines); guard !t.isEmpty, !busy, work != nil else { return }; job = .revise(t); revising = true; go() }
+    func revise(_ text: String) { let t = text.trimmingCharacters(in: .whitespacesAndNewlines); guard !t.isEmpty, !busy, let work else { return }; work.begin(); job = .revise(t); revising = true; go() }
     /// the whole cut once more, after a plain one stood in for the AI
-    func redo() { guard let work, let order else { return }; work.next(order.prompt(order.words)); job = .cut; revising = true; go() }
+    func redo() { guard let work, let order else { return }; work.begin(); work.next(order.prompt(order.words)); job = .cut; revising = true; go() }
 
     func reply(_ r: CutQuestions.Reply) { questions = nil; phase = .working; waiting?.resume(returning: r); waiting = nil }
 
     /// stops the work; with a finished clip on screen it stays there
-    func cancel() { stop(); if file == nil { clear() } else { phase = .done; revising = false } }
+    func cancel() { stop(); drop(); if file == nil { clear() } else { phase = .done; revising = false } }
 
     /// done with this clip: the desk is free for the next one
-    func reset() { stop(); clear() }
+    func reset() { stop(); drop(); clear() }
+
+    // MARK: going on after the app was closed
+
+    /// leaves the clip for later: what runs on the server is finished there, and what was done so far is kept
+    func putAside() {
+        if keeping { work?.run.leaving = true; keeping = false; stop(); forgetClip() } else if file == nil, phase != .idle { reset() } else { stop(); clear() }
+    }
+
+    /// back to the desk from a clip that stopped: it waits there for another try
+    func stepBack() { if file == nil, keeping { putAside() } else { cancel() } }
+
+    /// The clip that was being cut when the app was closed goes on by itself. One that stopped waits until the person asks for it.
+    func goOn(asked: Bool = false) {
+        let held = Projects.shared.held
+        guard phase == .idle, Session.shared.signedIn, let h = held.open(HeldCuts.studio), let k = h.work else { return }
+        guard asked || h.state == .going || h.state == .ready else { return }
+        guard k.files.allSatisfy({ FileManager.default.fileExists(atPath: $0.url.path) }) else { held.mark(HeldCuts.studio, .lost); return }
+        (order, preview, project, made, job, resumed) = (k.order, k.preview, h.job == .cut ? nil : k.project, k.made, h.job, true)
+        style = k.style?.decoded()
+        keeping = true
+        work = CutWork(k, run: AIRun(h.run))
+        if CutDesk.shared.order.clips.isEmpty { CutDesk.shared.order = k.order }
+        if h.state == .expired { phase = .expired; return }
+        // a free look that was opened stays open for its run
+        go(k.preview ? { let _: JSONValue? = try? await API.send("POST", "/v1/ai/preview", [String: String](), run: h.run.id) } : nil)
+    }
+
+    /// after a week the server let go of what it had: the steps that are missing are done, and paid for, again
+    func startOver() { guard let work else { return }; work.begin(); resumed = false; go() }
+
+    private func keep(_ stop: HeldCut.Stop? = nil) {
+        guard keeping, let work else { return }
+        Projects.shared.held.save(HeldCut(run: work.run.kept, work: work.kept, stopped: stop, job: job), HeldCuts.studio)
+    }
+    private func drop() { if keeping { keeping = false; Projects.shared.held.drop(HeldCuts.studio) } }
 
     private func stop() { task?.cancel(); task = nil; waiting?.resume(throwing: CancellationError()); waiting = nil; questions = nil; ticker?.cancel(); rest() }
 
     private func clear() {
         if preview, let w = work, let o = order { for f in w.clips where !o.clips.contains(f) { MediaFile.discard(f) } }
+        forgetClip()
+    }
+    private func forgetClip() {
+        resumed = false; paused = false; keeping = false
         work = nil; order = nil; file = nil; made = nil; project = nil; style = nil; credits = []; reply = nil; preview = false; revising = false; refused = nil; steps = []; phase = .idle
     }
 
@@ -98,7 +145,7 @@ final class Cut {
 
     private func go(_ prepare: (() async throws -> Void)? = nil) {
         task?.cancel()
-        startedAt = .now; rendered = 0; run += 1; refused = nil
+        startedAt = .now; rendered = 0; run += 1; refused = nil; paused = false
         steps = work?.steps ?? [CutStep(name: .signals, state: .running)]
         phase = .working
         UIApplication.shared.isIdleTimerDisabled = true
@@ -122,7 +169,8 @@ final class Cut {
                 }
             }
             guard mine == run else { return }
-            phase = .done; revising = false
+            drop()
+            phase = .done; revising = false; resumed = false
             // the desk is free for the next clip, unless it was changed meanwhile
             if !preview, CutDesk.shared.order == order { CutDesk.shared.clear() }
             rest()
@@ -134,6 +182,11 @@ final class Cut {
 
     private func step() async throws {
         guard let work else { return }
+        await AI.shared.load()
+        try Task.checkCancellation()
+        keeping = AI.shared.status?.resume == true || keeping
+        work.run.changed = { [weak self] in self?.keep() }
+        keep()
         work.say = { [weak self] s in guard let self else { return }; if let i = steps.firstIndex(where: { $0.name == s.name }) { steps[i] = s } else { steps.append(s) } }
         work.ask = { [weak self] q in
             guard let me = self else { throw CancellationError() }
@@ -147,6 +200,7 @@ final class Cut {
             steps = [CutStep(name: .revise), CutStep(name: .apply)]
             if let p = project.flatMap({ Projects.shared.open($0.id) }) { work.use(p) }
             if let said = work.made?.plain == true ? nil : try await work.revise(text) { reply = said; made = work.made; project = work.project; job = .render } else { work.next(text); job = .cut }
+            keep()
         }
         if case .cut = job {
             steps = work.steps
@@ -159,6 +213,7 @@ final class Cut {
         }
         try Task.checkCancellation()
         phase = .rendering
+        keep()
         // a free look is only for watching: it never becomes a project
         if !preview { Projects.shared.save(work.project, cover: await VideoExport.cover(of: work.project)) }
         let wide = work.project.aspectRatio.frame
@@ -171,11 +226,15 @@ final class Cut {
     private func fail(_ e: Error) {
         rest()
         guard let text = e.thai else { cancel(); return }
+        // signing in again or a lost connection is no reason to ask: it goes on by itself the next time
         if let a = e.api {
             if a.needsSignIn { phase = .signIn; return }
-            if a.outOfCredits || a.aiBlocked { if preview, work == nil { refused = a.message }; phase = .credits; Task { await Session.shared.refresh() }; return }
+            if a.expired { keep(.expired); phase = .expired; return }
+            if a.offline { keep(); paused = keeping }
+            if a.outOfCredits || a.aiBlocked { keep(.credits); if preview, work == nil { refused = a.message }; phase = .credits; Task { await Session.shared.refresh() }; return }
         }
-        Haptic.failed()
+        if e.api?.offline != true { keep(.failed(text)) }
+        if !paused { Haptic.failed() }
         phase = .failed(text)
     }
 
@@ -207,7 +266,7 @@ extension MediaFile {
     /// removes a file that was picked and is no longer wanted, unless a project on this phone plays it
     @MainActor static func discard(_ f: MediaFile) {
         let cut = Cut.shared.order
-        guard f.url.path().contains("/media/"), f != cut?.reference, !(cut?.clips.contains(f) ?? false), !((cut?.pictures ?? []) + (cut?.extras ?? [])).contains(where: { $0.file == f }), !Projects.shared.cards.contains(where: { Projects.shared.open($0.id)?.assets.contains { $0.id == f.id } == true }) else { return }
+        guard f.url.path().contains("/media/"), f != cut?.reference, !Projects.shared.held.holds(f.id), !(cut?.clips.contains(f) ?? false), !((cut?.pictures ?? []) + (cut?.extras ?? [])).contains(where: { $0.file == f }), !Projects.shared.cards.contains(where: { Projects.shared.open($0.id)?.assets.contains { $0.id == f.id } == true }) else { return }
         try? FileManager.default.removeItem(at: f.url)
     }
 }
