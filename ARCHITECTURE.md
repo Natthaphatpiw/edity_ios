@@ -78,7 +78,6 @@ One piece each, so the whole app reacts alike. They stand still or only fade whe
 | `StepInput` | a small count between minus and plus; money is typed |
 | `PasswordMeter` | advice under a new password, the website's own count |
 | `Count` | a waiting number; it jumps only when it goes up |
-| `WalkingMascot` | น้อง Edity on a card; `WalkPlan` holds where it goes |
 
 ## Wide windows
 

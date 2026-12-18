@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// The first screen of a wide window: a box for the clips to cut on the left, what is next with น้อง Edity walking on it on the right.
+/// The first screen of a wide window: a box for the clips to cut on the left, what is next with น้อง Edity standing behind it on the right.
 struct HomeDesk<Next: View>: View {
-    let seen: Bool
     @ViewBuilder var next: Next
     @Environment(\.dynamicTypeSize) private var type
 
@@ -23,7 +22,8 @@ struct HomeDesk<Next: View>: View {
                 }
             }
             VStack(spacing: 0) {
-                if !type.isAccessibilitySize { WalkingMascot(seen: seen) }
+                // her feet stand behind the card
+                if !type.isAccessibilitySize { Image(.star).resizable().scaledToFit().frame(width: 148).padding(.bottom, -12).frame(maxWidth: .infinity, alignment: .trailing).accessibilityHidden(true) }
                 next
             }
             .frame(maxHeight: .infinity, alignment: .bottom)
