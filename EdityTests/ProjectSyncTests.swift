@@ -499,22 +499,6 @@ struct ProjectSyncTests {
         }
     }
 
-    @Test func everyCallNamesTheAccountOfTheProjects() async throws {
-        var asked: [URLRequest] = []
-        API.stand = { r in
-            asked.append(r)
-            return (200, r.httpMethod == "DELETE" ? #"{"ok":true,"inClips":["ast_a"]}"# : r.url!.path().hasSuffix("projects") ? #"{"items":[],"max":10}"# : #"{"project":{"id":"prj_one","version":3},"files":[],"missing":[]}"#)
-        }
-        defer { API.stand = nil }
-        let side = ProjectAccount.live(for: "usr_1")
-        #expect(try await side.delete("prj_one", 3).inClips == ["ast_a"])
-        _ = try await side.list(nil)
-        _ = try await side.read("prj_one", 2)
-        _ = try await side.save("prj_one", Data("{}".utf8))
-        let mine = asked.filter { $0.url!.path().hasPrefix("/v1/projects") }
-        #expect(mine.count == 4 && mine.allSatisfy { $0.value(forHTTPHeaderField: "X-Edity-Account") == "usr_1" } && mine[0].url?.query() == "version=3")
-    }
-
     // MARK: copies from somewhere else
 
     @Test func aSnapshotNeverTakesThePlaceOfTheStoredOne() async throws {
@@ -733,6 +717,28 @@ struct ProjectSyncTests {
         #expect(say() == "ไฟล์ยังไม่ครบ ขาด 2 ไฟล์")
         (p.here, p.device) = (false, "เว็บบน Mac")
         #expect(say() == "ตัดล่าสุดบน Mac")
+    }
+}
+}
+
+// inside the other suite: both answer in the server's place, so they must not run at the same time
+extension HeldCutTests {
+@Suite @MainActor
+struct ProjectCalls {
+    @Test func everyCallNamesTheAccountOfTheProjects() async throws {
+        var asked: [URLRequest] = []
+        API.stand = { r in
+            asked.append(r)
+            return (200, r.httpMethod == "DELETE" ? #"{"ok":true,"inClips":["ast_a"]}"# : r.url!.path().hasSuffix("projects") ? #"{"items":[],"max":10}"# : #"{"project":{"id":"prj_one","version":3},"files":[],"missing":[]}"#)
+        }
+        defer { API.stand = nil }
+        let side = ProjectAccount.live(for: "usr_1")
+        #expect(try await side.delete("prj_one", 3).inClips == ["ast_a"])
+        _ = try await side.list(nil)
+        _ = try await side.read("prj_one", 2)
+        _ = try await side.save("prj_one", Data("{}".utf8))
+        let mine = asked.filter { $0.url!.path().hasPrefix("/v1/projects") }
+        #expect(mine.count == 4 && mine.allSatisfy { $0.value(forHTTPHeaderField: "X-Edity-Account") == "usr_1" } && mine[0].url?.query() == "version=3")
     }
 }
 }

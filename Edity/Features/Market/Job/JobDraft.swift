@@ -1,7 +1,7 @@
 import Observation
 import SwiftUI
 
-/// A post being written: what the person typed, what the AI added, and what is still wrong with it.
+/// A post being written: what the person typed, the pictures, what the AI added, and what is still wrong with it.
 @MainActor @Observable
 final class JobDraft {
     struct Form: Equatable {
@@ -21,15 +21,23 @@ final class JobDraft {
     /// what was said after the button was pressed follows the typing until it is right
     var f = Form() { didSet { if !bad.isEmpty { let now = problems; bad = bad.reduce(into: [:]) { $0[$1.key] = now[$1.key] } } } }
     var bad: [Spot: String] = [:]
+    /// shown at once and sent while the person writes on
+    var pictures: [PostPicture] = []
+    static let maxPictures = 4
     private(set) var ai: SmartBriefDraft?
+    /// the AI took the fields out of an old post; what that did not say is still to be filled in
+    private(set) var read = false
     private(set) var before: Form?
     private(set) var employer: EmployerProfile?
+    /// whether there is an employer's name to post under is known
+    private(set) var loaded = false
     private(set) var feePct: Double?
 
     nonisolated static func day(_ n: Int) -> String { Fmt.day(Fmt.calendar.date(byAdding: .day, value: n, to: .now)!) }
 
     init(from job: JobPost?) {
         guard let j = job else { return }
+        pictures = j.images.map(PostPicture.init(sent:))
         let b = j.brief
         f = Form(goal: j.goal ?? .organic, product: b.product, sellingPoints: b.sellingPoints.joined(separator: "\n"), bannedClaims: b.bannedClaims.joined(separator: "\n"), mustShow: b.mustShow, lengthSec: b.lengthSec, title: j.title, body: j.body, category: j.category, platforms: j.platforms, referenceUrl: j.referenceUrl ?? "", monthly: j.dealType == .retainer, budgetMin: j.budgetMin, budgetMax: j.budgetMax, creatorsWanted: max(1, j.creatorsWanted), followerMin: j.followerMin, due: j.due >= Self.day(0) ? j.due : Self.day(14), usageRights: j.usageRights, sendsProduct: j.sendsProduct, deliverables: j.deliverables.joined(separator: "\n"), evergreen: j.evergreen ?? false, threeHooks: j.threeHooks ?? false, adDays: j.sparkAdsDays ?? 0, editableHandoff: j.editableHandoff ?? false, agreement: j.agreementText ?? "")
     }
@@ -41,6 +49,7 @@ final class JobDraft {
         await Fees.shared.load()
         employer = await p?.employer
         feePct = await s?.current.buyerFeePct
+        loaded = true
     }
 
     var fee: Double { feePct ?? Fees.shared.now.buyerPct }
@@ -62,38 +71,88 @@ final class JobDraft {
     // MARK: the AI's first draft
 
     func write() async throws {
-        guard trimmed(f.product).count >= 2 else { bad[.product] = "ใส่ชื่อสินค้าก่อน AI จะได้เขียนถูก"; Haptic.failed(); return }
+        guard trimmed(f.product).count >= 2 else { bad[.product] = "ใส่ชื่อสินค้าก่อน AI จะได้เขียนถูก"; Haptic.failed(); throw Unready() }
         struct Answer: Decodable { let draft: SmartBriefDraft }
         let a: Answer = try await API.send("POST", "/v1/ai-tools/smart-brief", JSONValue.object([
             "productName": .string(trimmed(f.product)), "goal": .string(f.goal.rawValue), "category": .string(f.category.rawValue), "keyPoints": .string(lines(f.sellingPoints, 20).joined(separator: ", ")),
             "evergreen": .bool(f.evergreen), "threeHooks": .bool(f.threeHooks), "sparkAdsDays": .number(f.adDays), "editableHandoff": .bool(f.editableHandoff),
         ]), timeout: 90)
         before = f
+        read = false
         ai = a.draft
-        f.title = String(a.draft.title.prefix(100))
-        f.body = String(a.draft.body.prefix(1500))
+        f.title = a.draft.title.cut(100)
+        f.body = a.draft.body.cut(1500)
         if !a.draft.deliverables.isEmpty { f.deliverables = a.draft.deliverables.joined(separator: "\n") }
         bad = [:]
         Haptic.done()
         await Session.shared.refresh()
     }
-    func undo() { if let b = before { f = b; before = nil; ai = nil } }
+    func undo() { if let b = before { f = b; before = nil; ai = nil; read = false } }
+
+    /// an old post, read into the fields. What its text did not say stays as it was
+    func fill(from d: JobTextDraft) {
+        before = f
+        ai = nil
+        read = true
+        var n = f
+        if !d.title.isEmpty { n.title = d.title.cut(100) }
+        if !d.body.isEmpty { n.body = d.body.cut(1500) }
+        if let c = d.category { n.category = c }
+        if !d.platforms.isEmpty { n.platforms = d.platforms }
+        if !d.deliverables.isEmpty { n.deliverables = d.deliverables.joined(separator: "\n") }
+        if let b = d.budgetMin, b > 0 { n.budgetMin = b }
+        if let b = d.budgetMax, b > 0 { n.budgetMax = b }
+        if let w = d.creatorsWanted, w >= 1 { n.creatorsWanted = w }
+        if let m = d.followerMin, m > 0 { n.followerMin = m }
+        if let day = d.due, day >= Self.day(0) { n.due = day }
+        if d.dealType == .affiliate { n.goal = .affiliate } else if d.dealType == .barter { n.goal = .barter }
+        n.monthly = d.dealType == .retainer
+        n.sendsProduct = d.dealType == .barter || (d.sendsProduct ?? n.sendsProduct)
+        f = n
+        bad = [:]
+    }
+
+    // MARK: the pictures
+
+    var room: Int { Self.maxPictures - pictures.count }
+    func add(_ files: [MediaFile]) {
+        for f in files { if room > 0 { pictures.append(PostPicture(f)) } else { MediaFile.discard(f) } }
+    }
+    func drop(_ p: PostPicture) { pictures.removeAll { $0.id == p.id } }
+    /// why the post has to wait for its pictures
+    var waiting: String? {
+        pictures.contains { $0.sending } ? "รูปยังอัปโหลดไม่เสร็จ รอสักครู่แล้วกดอีกครั้ง" : pictures.contains { $0.problem != nil } ? "มีรูปที่อัปโหลดไม่สำเร็จ กดลองใหม่หรือเอารูปนั้นออก" : nil
+    }
+
+    /// the post as creators will see it
+    var preview: JobPost {
+        var j = JobPost()
+        j.id = "preview"
+        j.brandName = employer?.name ?? (trimmed(f.brandName).isEmpty ? "ชื่อร้านหรือแบรนด์" : trimmed(f.brandName))
+        if let e = employer { j.employer = JobPostEmployer(id: e.id, name: e.name, verified: e.verified, kind: e.kind, logo: e.logo) }
+        j.title = trimmed(f.title).isEmpty ? "หัวข้อประกาศ" : trimmed(f.title)
+        j.body = trimmed(f.body).isEmpty ? "รายละเอียดที่คุณเขียนจะขึ้นตรงนี้" : trimmed(f.body)
+        j.category = f.category; j.platforms = f.platforms; j.budgetMin = f.budgetMin; j.budgetMax = f.top; j.followerMin = f.followerMin
+        j.due = f.due ?? ""; j.status = "open"; j.createdAt = Self.day(0); j.dealType = f.dealType; j.creatorsWanted = f.people
+        j.sendsProduct = f.sendsProduct; j.goal = f.goal; j.sparkAdsDays = f.adDays
+        return j
+    }
 
     // MARK: checking and sending
 
-    private func trimmed(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private func lines(_ s: String, _ max: Int, _ each: Int = 300) -> [String] { Array(s.split(separator: "\n").map { String(trimmed(String($0)).prefix(each)) }.filter { !$0.isEmpty }.prefix(max)) }
+    func trimmed(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines) }
+    func lines(_ s: String, _ max: Int, _ each: Int = 300) -> [String] { Array(s.split(separator: "\n").map { trimmed(String($0)).cut(each) }.filter { !$0.isEmpty }.prefix(max)) }
     private var reference: String { let r = trimmed(f.referenceUrl); return r.isEmpty || r.lowercased().hasPrefix("http://") || r.lowercased().hasPrefix("https://") ? r : "https://" + r }
 
     /// the order of the screen, so the first wrong field is the first one to show
-    static let order: [Spot] = [.brandName, .product, .title, .body, .deliverables, .platforms, .referenceUrl, .budget, .due]
+    static let order: [Spot] = [.brandName, .title, .body, .product, .budget, .due, .platforms, .deliverables, .referenceUrl]
 
     var problems: [Spot: String] {
         var b: [Spot: String] = [:]
         if employer == nil, trimmed(f.brandName).count < 2 { b[.brandName] = "ใส่ชื่อร้านหรือแบรนด์ อย่างน้อย 2 ตัวอักษร" }
         if trimmed(f.product).count < 2 { b[.product] = "ใส่ชื่อสินค้าหรือบริการ" }
-        if trimmed(f.title).count < 8 { b[.title] = "หัวข้อสั้นไป เขียนอย่างน้อย 8 ตัวอักษร ให้รู้ว่าหาครีเอเตอร์ทำอะไร" }
-        if trimmed(f.body).count < 20 { b[.body] = "เล่าเพิ่มอีกนิด อย่างน้อย 20 ตัวอักษร" }
+        b[.title] = Check.tooShort(f.title, 8)
+        b[.body] = Check.tooShort(f.body, 20)
         if f.platforms.isEmpty { b[.platforms] = "เลือกอย่างน้อย 1 ช่องทาง" }
         if lines(f.deliverables, 8).isEmpty { b[.deliverables] = "ใส่อย่างน้อย 1 ข้อ" }
         if !reference.isEmpty, reference.wholeMatch(of: /(?i)https?:\/\/[^\s<>"']+\.[^\s<>"']+/) == nil { b[.referenceUrl] = "ลิงก์นี้ใช้ไม่ได้ วางลิงก์คลิปทั้งลิงก์ หรือเว้นว่างไว้" }
@@ -112,6 +171,7 @@ final class JobDraft {
             "budgetMin": .number(f.budgetMin), "budgetMax": .number(f.top), "followerMin": .number(f.followerMin), "due": .string(f.due ?? ""), "deliverables": .list(lines(f.deliverables, 8, 120).map { .string($0) }),
             "dealType": .string(f.dealType.rawValue), "creatorsWanted": .number(f.people), "usageRights": .string(trimmed(f.usageRights)), "sendsProduct": .bool(f.sendsProduct), "goal": .string(f.goal.rawValue), "smartBrief": .object(brief),
             "evergreen": .bool(f.evergreen), "threeHooks": .bool(f.threeHooks), "sparkAdsDays": .number(f.adDays), "editableHandoff": .bool(f.editableHandoff), "agreementText": .string(trimmed(f.agreement)),
+            "images": .list(pictures.compactMap { $0.address.map { .string($0) } }),
         ]
         if !reference.isEmpty { body["referenceUrl"] = .string(reference) }
         let a: Answer = try await API.send("POST", "/v1/market/jobs", JSONValue.object(body))

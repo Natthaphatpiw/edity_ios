@@ -44,15 +44,7 @@ struct EmployerJobsScreen: View {
         }
         if !closed.isEmpty {
             Card(spacing: 4) {
-                Button { withAnimation(.move) { showClosed.toggle() } } label: {
-                    HStack {
-                        Text("ประกาศที่ปิดรับแล้ว \(closed.count)").font(.app(.heading, .semibold)).foregroundStyle(.ink)
-                        Spacer()
-                        Image(systemName: "chevron.down").font(.system(size: 14, weight: .semibold)).foregroundStyle(.n400).rotationEffect(.degrees(showClosed ? 180 : 0))
-                    }
-                    .frame(minHeight: Metrics.touch).contentShape(.rect)
-                }
-                .buttonStyle(RowPress()).accessibilityValue(showClosed ? "เปิดอยู่" : "ปิดอยู่")
+                FoldHead("ประกาศที่ปิดรับแล้ว \(closed.count)", open: $showClosed)
                 if showClosed { Rows(closed) { j in Row(j.title, sub: "ปิดรับแล้ว ได้ \(Int(j.proposalCount)) ข้อเสนอ ลงเมื่อ \(Fmt.thai(j.createdAt))", action: { Router.shared.go(.job(j.id)) }) } }
             }
         }

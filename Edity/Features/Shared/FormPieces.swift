@@ -9,6 +9,28 @@ struct FormCard<Content: View>: View {
     var body: some View { Card(spacing: 18) { CardHead(title, sub: sub); content } }
 }
 
+/// A heading that folds what is under it away: a card of its own, or the foot of one.
+struct FoldHead: View {
+    let title: String
+    var sub: String?
+    @Binding var open: Bool
+    init(_ title: String, sub: String? = nil, open: Binding<Bool>) { self.title = title; self.sub = sub; _open = open }
+    var body: some View {
+        Button { withAnimation(.move) { open.toggle() } } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.app(.heading, .semibold)).foregroundStyle(.ink)
+                    if let sub { Text(sub).font(.app(.small)).foregroundStyle(.ink2) }
+                }
+                .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.down").font(.system(size: 14, weight: .semibold)).foregroundStyle(.n400).rotationEffect(.degrees(open ? 180 : 0))
+            }
+            .frame(minHeight: Metrics.touch).contentShape(.rect)
+        }
+        .buttonStyle(RowPress()).accessibilityValue(open ? "เปิดอยู่" : "ปิดอยู่")
+    }
+}
+
 /// Chips of a label list bound to a form's value. `max` stops further picks; `single` swaps the pick.
 struct ChipPicks<T: LooseText>: View {
     let labels: [LabelMap.Item]

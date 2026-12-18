@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Words that get health, beauty and food ads into trouble, checked while typing against a list on the server.
-/// No AI and no credits, so a failed check simply shows nothing.
+/// No AI and no credits, so a failed check simply shows nothing. It stands right under its field, in a stack without gaps.
 struct ComplianceHints: View {
     let text: String
     @State private var found: [ScriptComplianceFlag] = []
@@ -19,7 +19,7 @@ struct ComplianceHints: View {
                     }
                     Text("เช็กจากรายการคำที่พบบ่อย ไม่ใช่การรับรองจาก อย.").font(.app(.tiny))
                 }
-                .foregroundStyle(.warn).padding(14).frame(maxWidth: .infinity, alignment: .leading).background(.warnTint, in: .rect(cornerRadius: 16, style: .continuous))
+                .foregroundStyle(.warn).padding(14).frame(maxWidth: .infinity, alignment: .leading).background(.warnTint, in: .rect(cornerRadius: 16, style: .continuous)).padding(.top, 12)
             }
         }
         .task(id: clean) {

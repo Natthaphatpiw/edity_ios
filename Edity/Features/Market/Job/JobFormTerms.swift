@@ -1,28 +1,46 @@
 import SwiftUI
 
-// What the clip has to follow, what the brand may do with it, and the money.
+// The money, and what is folded away at the foot of the form.
 
-struct JobRulesPart: View {
+/// What most posts leave as it is: what is delivered, the rules of the clip, what the brand may do with it, the terms.
+struct JobMorePart: View {
     @Bindable var d: JobDraft
+    @Binding var open: Bool
+    @State private var fees = Fees.shared
     private let lengths = [(0, "แล้วแต่ครีเอเตอร์"), (15, "15 วินาที"), (30, "30 วินาที"), (45, "45 วินาที"), (60, "60 วินาที"), (90, "90 วินาที")]
+
+    private var sum: String { "ต้องส่ง \(d.lines(d.f.deliverables, 8).count) อย่าง, \(d.f.adDays > 0 ? adRights(d.f.adDays) : "ไม่รวมสิทธิ์ยิงแอด"), \(d.trimmed(d.f.agreement).isEmpty ? "ใช้ข้อตกลงมาตรฐาน" : "มีข้อตกลงเพิ่ม")" }
+
     var body: some View {
-        FormCard("กติกาของคลิป", sub: "ครีเอเตอร์จะเห็นเป็นรายการเช็กก่อนส่งร่าง ยิ่งชัดยิ่งแก้น้อยรอบ") {
-            TextInput("คำหรือคำอ้างที่ห้ามพูด (ไม่บังคับ)", text: $d.f.bannedClaims, prompt: "ห้ามบอกว่ารักษาสิว\nห้ามเทียบกับแบรนด์อื่น", help: "บรรทัดละ 1 ข้อ", lines: 3...8)
-            TextInput("สิ่งที่ต้องเห็นในคลิป (ไม่บังคับ)", text: $d.f.mustShow, prompt: "เช่น ฉลากหน้าขวด และตอนทาจริง", lines: 1...3, limit: 300)
-            Field("ความยาวคลิป") { ChipWrap { ForEach(lengths, id: \.0) { l in Chip(l.1, on: d.f.lengthSec == l.0) { d.f.lengthSec = l.0 } } } }
-            VStack(spacing: 4) { SwitchRow(Wish.threeHooks, sub: Wish.threeHooksSub, on: $d.f.threeHooks); SwitchRow(Wish.evergreen, sub: Wish.evergreenSub, on: $d.f.evergreen) }
+        Card(spacing: 18) {
+            FoldHead("ตั้งค่าเพิ่ม", sub: sum, open: $open)
+            if open {
+                TextInput("สิ่งที่ต้องส่ง", text: $d.f.deliverables, help: "บรรทัดละ 1 ข้อ ไม่เกิน 8 ข้อ ใช้เป็นข้อตกลงและรายการตรวจตอนส่งร่าง", error: d.bad[.deliverables], lines: 2...8) { d.problems[.deliverables] }.id(JobDraft.Spot.deliverables)
+                TextInput("ลิงก์คลิปตัวอย่าง (ไม่บังคับ)", text: $d.f.referenceUrl, prompt: "วางลิงก์จาก TikTok, Instagram หรือ YouTube", help: "คลิปแนวที่อยากได้ ช่วยให้เข้าใจตรงกันเร็วขึ้น", error: d.bad[.referenceUrl], limit: 300) { d.problems[.referenceUrl] }.keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().id(JobDraft.Spot.referenceUrl)
+
+                subject("กติกาของคลิป", "ครีเอเตอร์จะเห็นเป็นรายการเช็กก่อนส่งร่าง ยิ่งชัดยิ่งแก้น้อยรอบ")
+                TextInput("คำหรือคำอ้างที่ห้ามพูด (ไม่บังคับ)", text: $d.f.bannedClaims, prompt: "ห้ามบอกว่ารักษาสิว\nห้ามเทียบกับแบรนด์อื่น", help: "บรรทัดละ 1 ข้อ", lines: 3...8)
+                TextInput("สิ่งที่ต้องเห็นในคลิป (ไม่บังคับ)", text: $d.f.mustShow, prompt: "เช่น ฉลากหน้าขวด และตอนทาจริง", lines: 1...3, limit: 300)
+                Field("ความยาวคลิป") { ChipWrap { ForEach(lengths, id: \.0) { l in Chip(l.1, on: d.f.lengthSec == l.0) { d.f.lengthSec = l.0 } } } }
+                VStack(spacing: 4) { SwitchRow(Wish.threeHooks, sub: Wish.threeHooksSub, on: $d.f.threeHooks); SwitchRow(Wish.evergreen, sub: Wish.evergreenSub, on: $d.f.evergreen) }
+
+                subject("สิทธิ์ใช้คลิป")
+                AdRightsPicker(days: $d.f.adDays, help: d.f.goal == .ugcAds && d.f.adDays == 0 ? "งานนี้เป็นคลิปไว้ยิงแอด เลือกระยะเวลาไว้ด้วย" : "ครีเอเตอร์จะคิดราคารวมสิทธิ์นี้")
+                TextInput("ใช้ที่อื่นด้วยไหม (ไม่บังคับ)", text: $d.f.usageRights, prompt: "เช่น ลงเพจร้านและหน้าสินค้า", limit: 120)
+                SwitchRow("ขอไฟล์โปรเจกต์ด้วย +\(Fmt.baht(fees.now.editableHandoffThb)) ต่อคน", sub: "เปิดใน Edity แล้วแก้ข้อความ ราคา หรือช่วงเปิดคลิปเองได้ โดยไม่ต้องถ่ายใหม่", on: $d.f.editableHandoff)
+
+                subject("ข้อตกลง")
+                TextInput("ข้อตกลงเพิ่มเติม (ไม่บังคับ)", text: $d.f.agreement, prompt: "เช่น ห้ามรับงานแบรนด์คู่แข่งใน 30 วัน", help: "Edity ใส่ข้อตกลงมาตรฐาน 5 ข้อให้แล้ว: สิ่งที่ส่ง กำหนดส่ง รอบแก้ สิทธิ์ยิงแอด และการจ่ายเงิน", lines: 3...10, limit: 3000)
+                if let t = d.ai?.agreementText, !t.isEmpty, d.f.agreement.isEmpty { AIAgreement(text: t) { d.f.agreement = t.cut(3000) } }
+            }
         }
     }
-}
 
-struct JobRightsPart: View {
-    @Bindable var d: JobDraft
-    @State private var fees = Fees.shared
-    var body: some View {
-        FormCard("สิทธิ์ใช้คลิป") {
-            AdRightsPicker(days: $d.f.adDays, help: d.f.goal == .ugcAds && d.f.adDays == 0 ? "งานนี้เป็นคลิปไว้ยิงแอด เลือกระยะเวลาไว้ด้วย" : "ครีเอเตอร์จะคิดราคารวมสิทธิ์นี้")
-            TextInput("ใช้ที่อื่นด้วยไหม (ไม่บังคับ)", text: $d.f.usageRights, prompt: "เช่น ลงเพจร้านและหน้าสินค้า", limit: 120)
-            SwitchRow("ขอไฟล์โปรเจกต์ด้วย +\(Fmt.baht(fees.now.editableHandoffThb)) ต่อคน", sub: "เปิดใน Edity แล้วแก้ข้อความ ราคา หรือช่วงเปิดคลิปเองได้ โดยไม่ต้องถ่ายใหม่", on: $d.f.editableHandoff)
+    @ViewBuilder private func subject(_ title: String, _ sub: String? = nil) -> some View {
+        Hairline()
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.app(.lead, .semibold)).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
+            if let sub { Text(sub).font(.app(.small)).foregroundStyle(.ink2) }
         }
     }
 }
@@ -36,7 +54,7 @@ struct AdRightsPicker: View {
     }
 }
 
-struct JobBudgetPart: View {
+struct JobBudgetFields: View {
     @Bindable var d: JobDraft
     @State private var leftBudget = false
 
@@ -48,35 +66,17 @@ struct JobBudgetPart: View {
         default: "ค่าจ้างต่อครีเอเตอร์ 1 คน ครีเอเตอร์จะเสนอราคาในช่วงนี้"
         }
     }
-    private var rush: Binding<Bool> { Binding { d.f.due.map { $0 <= JobDraft.day(2) } ?? false } set: { d.f.due = JobDraft.day($0 ? 2 : 14) } }
 
     var body: some View {
-        FormCard("งบและกำหนดส่ง") {
-            if d.f.goal == .organic || d.f.goal == .ugcAds { Segmented([(false, "จ่ายต่อคลิป"), (true, Labels.dealTypes["retainer"])], value: $d.f.monthly) }
-            VStack(alignment: .leading, spacing: 7) {
-                HStack(alignment: .top, spacing: 12) { NumberInput("งบต่ำสุด", value: $d.f.budgetMin, unit: "บาท"); NumberInput("งบสูงสุด", value: $d.f.budgetMax, unit: "บาท") }
-                    .leaves($leftBudget, after: [d.f.budgetMin, d.f.budgetMax])
-                let wrong = d.bad[.budget] ?? (leftBudget ? d.problems[.budget] : nil)
-                Text(wrong ?? help).font(.app(.small)).foregroundStyle(wrong == nil ? .ink2 : .bad)
-            }
-            .id(JobDraft.Spot.budget)
-            coach
-            HStack(alignment: .top, spacing: 12) {
-                StepInput("รับกี่คน", value: $d.f.creatorsWanted, in: 1...50, unit: "คน")
-                NumberInput("ผู้ติดตามขั้นต่ำ", value: $d.f.followerMin, help: d.f.followerMin == 0 ? "ไม่กำหนด" : nil)
-            }
-            VStack(alignment: .leading, spacing: 7) {
-                DayInput("ส่งงานภายใน", day: $d.f.due, from: Fmt.calendar.startOfDay(for: .now), clears: false)
-                if let e = d.bad[.due] { Text(e).font(.app(.small)).foregroundStyle(.bad) }
-            }
-            .id(JobDraft.Spot.due)
-            VStack(spacing: 4) {
-                SwitchRow("งานด่วน ส่งภายใน 48 ชั่วโมง", sub: "ประกาศจะติดป้ายงานด่วน ครีเอเตอร์อาจเสนอราคาสูงกว่าปกติ", on: rush)
-                SwitchRow("ส่งสินค้าให้ครีเอเตอร์", sub: d.f.dealType == .barter ? "งานแลกสินค้าต้องส่งสินค้าให้เสมอ" : "เปิดแล้วกำหนดส่งจะเริ่มนับตอนครีเอเตอร์ได้รับของ", on: $d.f.sendsProduct).disabled(d.f.dealType == .barter)
-            }
-            TextInput("ข้อตกลงเพิ่มเติม (ไม่บังคับ)", text: $d.f.agreement, prompt: "เช่น ห้ามรับงานแบรนด์คู่แข่งใน 30 วัน", help: "Edity ใส่ข้อตกลงมาตรฐาน 5 ข้อให้แล้ว: สิ่งที่ส่ง กำหนดส่ง รอบแก้ สิทธิ์ยิงแอด และการจ่ายเงิน", lines: 3...10, limit: 3000)
-            if let t = d.ai?.agreementText, !t.isEmpty, d.f.agreement.isEmpty { AIAgreement(text: t) { d.f.agreement = String(t.prefix(3000)) } }
+        if d.f.goal == .organic || d.f.goal == .ugcAds { Segmented([(false, "จ่ายต่อคลิป"), (true, Labels.dealTypes["retainer"])], value: $d.f.monthly) }
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(alignment: .top, spacing: 12) { NumberInput("งบต่ำสุด", value: $d.f.budgetMin, unit: "บาท"); NumberInput("งบสูงสุด", value: $d.f.budgetMax, unit: "บาท") }
+                .leaves($leftBudget, after: [d.f.budgetMin, d.f.budgetMax])
+            let wrong = d.bad[.budget] ?? (leftBudget ? d.problems[.budget] : nil)
+            Text(wrong ?? help).font(.app(.small)).foregroundStyle(wrong == nil ? .ink2 : .bad)
         }
+        .id(JobDraft.Spot.budget)
+        coach
     }
 
     /// what the numbers add up to, and the range the AI suggested for this brief

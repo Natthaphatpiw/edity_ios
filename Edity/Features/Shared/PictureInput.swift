@@ -47,8 +47,14 @@ extension Upload {
     /// a JPEG no larger than `side` on its long edge, in the account's picture folder
     static func picture(_ file: MediaFile, side: CGFloat = 1600) async throws -> String {
         defer { try? FileManager.default.removeItem(at: file.url) }
-        guard let image = await file.frame(at: 0, side: side), let small = onWhite(image).jpegData(compressionQuality: 0.86) else { throw APIError(status: 400, message: "เปิดรูปนี้ไม่ได้ ลองไฟล์อื่น") }
-        return try await data(small, as: .image, name: (file.name as NSString).deletingPathExtension + ".jpg", type: "image/jpeg").url
+        guard let image = await file.frame(at: 0, side: side) else { throw unreadable }
+        return try await picture(image, name: file.name)
+    }
+    static let unreadable = APIError(status: 400, message: "เปิดรูปนี้ไม่ได้ ลองไฟล์อื่น")
+
+    static func picture(_ image: UIImage, name: String) async throws -> String {
+        guard let small = onWhite(image).jpegData(compressionQuality: 0.86) else { throw unreadable }
+        return try await data(small, as: .image, name: (name as NSString).deletingPathExtension + ".jpg", type: "image/jpeg").url
     }
 
     /// a logo with a see-through ground must not turn black in a JPEG
