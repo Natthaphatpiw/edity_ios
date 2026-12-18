@@ -65,6 +65,8 @@ final class CutWork {
         var parts: [String: JSONValue], style: JSONValue?, understanding: JSONValue?, products: [ConfirmProduct], pictureNotes: JSONObject, extraNotes: JSONObject
         var brief: JSONValue?, preferences: JSONValue?, made: Made?
         var files: [MediaFile] { order.files + clips.filter { !order.clips.contains($0) } }
+        /// what it puts on the timeline
+        var footage: [MediaFile] { clips + (preview ? [] : (order.pictures + order.extras).map(\.file)) }
     }
     var kept: Kept {
         Kept(order: order, clips: clips, preview: preview, project: project, now: now, known: known, holdCards: holdCards, parts: parts, style: style, understanding: understanding, products: products, pictureNotes: pictureNotes, extraNotes: extraNotes, brief: brief, preferences: preferences, made: made)

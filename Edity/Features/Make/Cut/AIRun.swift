@@ -51,6 +51,8 @@ struct HeldCut: Codable {
     var stopped: Stop?
     // the studio's clip
     var job = Job.cut
+    /// the stored project it was made from or written to, see `Project.mark`
+    var from: String?
     // a request in the editor's chat
     var whole = false
     var tier = CutOrder.Tier.pro

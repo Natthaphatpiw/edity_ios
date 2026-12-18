@@ -31,6 +31,8 @@ struct EditorScreen: View {
         trouble = nil
         do {
             let shelf = Projects.shared
+            // what another editor still has to write down comes first
+            shelf.sync.screen?.saveNow()
             let p = try await EditorOpening.project(start) { part = $0 }
             try Task.checkCancellation()
             guard shelf === Projects.shared else { return }
@@ -67,9 +69,8 @@ enum EditorOpening {
             }
             // opened again, it is the same project again
             if p.id == Project.fresh { p.id = "prj_\(v.id)" }
-            let shelf = Projects.shared
-            if shelf.card(p.id) != nil || shelf.sync.kept(p.id) { return try await shelf.sync.project(p.id) }
-            if p.assets.allSatisfy({ AssetFiles.has($0) || AssetFiles.address($0) != nil }) { return p }
+            p = try await Projects.shared.sync.snapshot(p)
+            if Projects.shared.card(p.id) != nil || p.assets.allSatisfy({ AssetFiles.has($0) || AssetFiles.address($0) != nil }) { return p }
         }
         let file = try await ClipLibrary.file(v, progress: progress)
         if v.hasProject == true { Toast.show("เครื่องนี้ไม่มีสื่อต้นฉบับ เปิดวิดีโอเป็นคลิปเดียว", .plain) }

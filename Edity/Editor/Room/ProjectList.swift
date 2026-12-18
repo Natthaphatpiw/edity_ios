@@ -41,6 +41,7 @@ struct ProjectList: View {
             }
             .buttonStyle(.inkLarge)
         }
+        .overlay(alignment: .top) { ToastView() }
         .onAppear { model.picture(); sync.look() }
         .task { await sync.round() }
         .task { await projects.held.look() }

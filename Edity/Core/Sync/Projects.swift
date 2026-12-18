@@ -9,7 +9,7 @@ import Observation
 final class Projects {
     // Never associate pre-upgrade unscoped files with an arbitrary next login.
     // Old editor instances keep their own store for delayed saves and covers.
-    static private(set) var shared = Projects(key: "guest")
+    static private(set) var shared = Projects(nil)
 
     static func key(for owner: String?) -> String {
         guard let owner else { return "guest" }
@@ -21,7 +21,7 @@ final class Projects {
         guard next != shared.key else { return }
         shared.sync.stop()
         MediaFile.select(next)
-        shared = Projects(key: next)
+        shared = Projects(owner)
     }
 
     /// why a project only lives on this phone: the plan holds no more of them, no room for its files, or it is too large
@@ -47,10 +47,22 @@ final class Projects {
         var dirty: Bool { changed != synced }
     }
 
+    /// A deletion the account has not answered yet. The project's files wait with it: clips of the video library may be cut from them.
+    struct Wish: Codable, Equatable {
+        let id: String
+        /// the account's version this phone had; 0 = the account never had it
+        var version: Int
+        /// a save of this phone that may have got there, see `Card.saveId`
+        var saveId: String?
+        /// asset ids; nil when the project was only in the account
+        var files: [String]?
+    }
+
+    /// whose projects these are; nil: a guest's
+    let owner: String?
     let key: String
     private(set) var cards: [Card] = []
-    /// deleted here, and the account has not heard about it
-    private(set) var gone: [String] = []
+    private(set) var gone: [Wish] = []
     private let home: URL
     private var folder: URL { home.appending(path: "projects") }
     private var index: URL { folder.appending(path: "index.json") }
@@ -63,14 +75,15 @@ final class Projects {
     /// what this app cannot read in them, see `Unread`
     @ObservationIgnored private var unread: [String: Unread?] = [:]
 
-    private init(key: String) {
-        self.key = key
+    private init(_ owner: String?) {
+        self.owner = owner
+        key = Self.key(for: owner)
         home = URL.applicationSupportDirectory.appending(path: "drafts/\(key)")
         held = HeldCuts(home.appending(path: "held"))
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let list = try? Data(contentsOf: index)
         cards = list.flatMap { try? JSONDecoder().decode([Card].self, from: $0) } ?? []
-        gone = (try? JSONDecoder().decode([String].self, from: Data(contentsOf: home.appending(path: "gone.json")))) ?? []
+        gone = (try? JSONDecoder().decode([Wish].self, from: Data(contentsOf: home.appending(path: "gone.json")))) ?? []
         // a list from before projects were synced: it gets the facts that needs, and every project an id of its own
         if let list, !cards.isEmpty, list.range(of: Data("\"files\"".utf8)) == nil {
             for i in cards.indices { cards[i].files = open(cards[i].id)?.ownFiles ?? [] }
@@ -110,16 +123,57 @@ final class Projects {
         sync.soon()
     }
 
-    /// removes the project from this phone, and every file no other project uses
-    func delete(_ id: String) {
+    /// What was made from a stored project takes its place, when that one is still as it was then (`from`, see `Project.mark`). Else it is kept beside it.
+    /// Answers the project as it is called now.
+    func keep(_ p: Project, from: String?, cover: Data? = nil) -> Project {
+        sync.screen?.saveNow()
+        let now = open(p.id), mine = now == nil || now?.timeline == p.timeline || now?.mark == from ? p : p.aside
+        save(mine, cover: cover)
+        // the editor shows it: what is on screen is never older than what is kept
+        if let m = sync.screen, m.project.id == mine.id, let p = open(mine.id), m.project.timeline != p.timeline { m.refresh(p) }
+        return mine
+    }
+
+    /// Removes the project from this phone, and every file no other project uses. `kept`: files clips of the video library are cut from.
+    func delete(_ id: String, sparing kept: Set<String> = []) {
         guard self === Self.shared, valid(id) else { return }
-        let mine = Set(open(id)?.assets.map(\.id) ?? [])
+        let mine = open(id)?.assets.map(\.id) ?? []
+        remove(id)
+        sweep(mine, sparing: kept)
+    }
+
+    /// Removes the project and remembers to tell the account. Its files stay until `told`.
+    func wish(_ id: String, version: Int) {
+        guard self === Self.shared, valid(id), !isGone(id) else { return }
+        let c = card(id)
+        gone.append(Wish(id: id, version: c?.base ?? version, saveId: c?.saveId, files: c == nil ? nil : open(id)?.assets.map(\.id) ?? []))
+        writeGone()
+        remove(id)
+    }
+    func isGone(_ id: String) -> Bool { gone.contains { $0.id == id } }
+    /// the account deleted it, and said which files clips of the video library are cut from
+    func told(gone id: String, sparing kept: Set<String>) {
+        guard let w = forget(gone: id) else { return }
+        sweep(w.files ?? [], sparing: kept)
+    }
+    /// the wish is taken back, and nothing is removed
+    @discardableResult func forget(gone id: String) -> Wish? {
+        guard let w = gone.first(where: { $0.id == id }) else { return nil }
+        gone.removeAll { $0.id == id }
+        writeGone()
+        return w
+    }
+
+    private func remove(_ id: String) {
         held.discard(id)
         ToolShelf.discard(PictureMaker.slot(id))
         drop(id)
         writeIndex()
-        let others = Set(cards.flatMap { open($0.id)?.assets.map(\.id) ?? [] })
-        for a in mine.subtracting(others) where !held.holds(a) { if let f = Self.file(a) { try? FileManager.default.removeItem(at: f) } }
+    }
+    private func sweep(_ files: [String], sparing kept: Set<String>) {
+        guard self === Self.shared, !files.isEmpty else { return }
+        let others = Set(cards.flatMap { open($0.id)?.assets.map(\.id) ?? [] } + gone.flatMap { $0.files ?? [] }).union(kept)
+        for a in Set(files).subtracting(others) where !held.holds(a) { if let f = Self.file(a) { try? FileManager.default.removeItem(at: f) } }
     }
 
     // MARK: in step with the account
@@ -163,10 +217,6 @@ final class Projects {
         writeIndex()
         return true
     }
-
-    /// the account still has to hear that this one was deleted
-    func note(gone id: String) { if !gone.contains(id) { gone.append(id); writeGone() } }
-    func told(gone id: String) { gone.removeAll { $0 == id }; writeGone() }
 
     /// the timeline as the account keeps it, with what this app could not read in it
     func sendable(_ id: String) -> Data? { open(id).flatMap { json($0.timeline) } }
@@ -261,6 +311,22 @@ extension Project {
         }
         return p
     }
+
+    /// Tells one timeline from another by a few letters, so that a copy can remember which one it was made from.
+    var mark: String {
+        let e = JSONEncoder()
+        e.outputFormatting = .sortedKeys
+        return SHA256.hash(data: (try? e.encode(timeline)) ?? Data()).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// the footage a piece of work needs is still in it
+    func holds(_ files: [MediaFile]) -> Bool { files.allSatisfy { f in assets.contains { $0.id == f.id } } }
+
+    nonisolated static let kept = " (รุ่นที่บันทึกไว้)"
+    /// A copy of a project from somewhere else, as a project of its own beside the stored one.
+    var aside: Project { var p = self; (p.id, p.name) = (TimelineOps.id("prj"), name.replacingOccurrences(of: Self.kept, with: "").cut(90) + Self.kept); return p }
+    /// the same work, whatever the project is called
+    func isSameWork(as o: Project) -> Bool { var (a, b) = (timeline, o.timeline); (a.id, a.name) = ("", ""); (b.id, b.name) = ("", ""); return a == b }
 
     /// asset ids of the person's own files, each once
     var ownFiles: [String] { var seen = Set<String>(); return assets.filter { $0.source == "upload" && seen.insert($0.id).inserted }.map(\.id) }

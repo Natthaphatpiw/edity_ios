@@ -26,7 +26,7 @@ final class ProjectSync {
     /// asset ids whose file is on this phone
     private(set) var here: Set<String> = []
 
-    @ObservationIgnored var account = ProjectAccount.live
+    @ObservationIgnored var account: ProjectAccount
     /// the open editor
     @ObservationIgnored private(set) weak var screen: EditorModel?
     @ObservationIgnored private weak var shelf: Projects?
@@ -41,7 +41,7 @@ final class ProjectSync {
     nonisolated static let limit = 3_500_000
     private static var device: String { UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone" }
 
-    init(_ s: Projects) { shelf = s }
+    init(_ s: Projects) { (shelf, account) = (s, .live(for: s.owner)) }
 
     /// another account is signed in: what is under way for this one ends
     private struct Over: Error {}
@@ -73,6 +73,7 @@ final class ProjectSync {
         } catch {
             // no line, or a server that is busy: everything is safe here, and the next round tries again
             state = live == nil ? .off : .offline
+            if Self.isAnother(error) { await account.whoIsIt() }
             if state == .offline { soon(30) }
         }
         going = nil
@@ -125,13 +126,12 @@ final class ProjectSync {
     /// the editor, when it shows this project
     private func open(_ id: String) -> EditorModel? { screen?.project.id == id ? screen : nil }
     /// about this one project, so the others go on: not the line, not the sign-in, not a busy server
-    private static func mild(_ e: Error) -> Bool { e.api.map { (400..<500).contains($0.status) && ![401, 408, 429].contains($0.status) } ?? false }
+    private static func mild(_ e: Error) -> Bool { e.api.map { (400..<500).contains($0.status) && ![401, 408, 429].contains($0.status) } ?? false && !isAnother(e) }
+    /// somebody else is signed in than the one these projects belong to
+    private static func isAnother(_ e: Error) -> Bool { e.api?.code == "account" }
 
     private func everything() async throws {
-        for id in try now().gone {
-            do { try await account.delete(id) } catch where Self.mild(error) {}
-            try now().told(gone: id)
-        }
+        for w in try now().gone { do { try await settle(w) } catch where Self.mild(error) {} }
         var items: [CloudProject] = [], cursor: String?, most = 0
         repeat {
             let p = try await account.list(cursor)
@@ -141,9 +141,27 @@ final class ProjectSync {
         screen?.saveNow()
         let shelf = try now()
         // deleted here while the list was on its way
-        (cloud, max) = (items.filter { !shelf.gone.contains($0.id) }, most)
+        (cloud, max) = (items.filter { !shelf.isGone($0.id) }, most)
         for id in shelf.cards.sorted(by: { $0.changed > $1.changed }).map(\.id) {
             do { try await one(id) } catch where Self.mild(error) {}
+        }
+    }
+
+    /// Tells the account about a deletion. Its files go only now, without those that clips of the video library are cut from.
+    private func settle(_ w: Projects.Wish) async throws {
+        do {
+            let r = try await account.delete(w.id, w.version)
+            try now().told(gone: w.id, sparing: Set(r.inClips))
+            look()
+        } catch {
+            guard let e = error.api, e.code == "conflict" else { throw error }
+            if let newer = e.newer, let mine = w.saveId, mine == newer.saveId {
+                // not another device: the answer to our last save got lost
+                return try await settle(Projects.Wish(id: w.id, version: Int(newer.version), files: w.files))
+            }
+            try now().forget(gone: w.id)
+            Toast.show("อีกเครื่องหนึ่งทำงานต่อในโปรเจกต์นี้แล้ว จึงยังไม่ลบ", .plain)
+            if w.files != nil { try await pull(w.id) }
         }
     }
 
@@ -155,9 +173,11 @@ final class ProjectSync {
             // the answer to our last save got lost: the account has it all the same
             if let mine = c.saveId, mine == theirs.saveId { shelf.patch(id) { $0.base = Int(theirs.version) } } else if atWork(id) { return } else if c.dirty { try await split(id, theirs) } else { try await pull(id) }
         } else if theirs == nil, c.base > 0, try await gone(id, c.base) {
+            func free(_ s: Projects) -> Bool { s.card(id)?.dirty == false && open(id) == nil && !atWork(id) && s.held.states[id] == nil }
+            // it is gone there; asked again for the files that clips of the video library are cut from
+            let kept = free(try now()) ? Set(try await account.delete(id, c.base).inClips) : []
             let shelf = try now()
-            guard let c = shelf.card(id) else { return }
-            if !c.dirty, open(id) == nil, !atWork(id), shelf.held.states[id] == nil { shelf.delete(id) } else { shelf.patch(id) { $0.base = 0; if $0.dirty { $0.synced = nil } } }
+            if free(shelf) { shelf.delete(id, sparing: kept) } else { shelf.patch(id) { $0.base = 0; if $0.dirty { $0.synced = nil } } }
         }
         guard let c = try now().card(id), c.dirty, c.stay != .big, c.stay != .plan || cloud.count < max else { return }
         try await push(id)
@@ -204,7 +224,7 @@ final class ProjectSync {
                 return try await push(id)
             }
             if e.code == "plan" { return shelf.patch(id) { ($0.stay, $0.saveId) = (.plan, nil) } }
-            if e.status == 413 { return shelf.patch(id) { ($0.stay, $0.saveId) = (.big, nil) } }
+            if e.status == 413 { return shelf.patch(id) { ($0.stay, $0.saveId) = (e.code == "storage" ? .storage : .big, nil) } }
             throw error
         }
     }
@@ -216,7 +236,7 @@ final class ProjectSync {
         let shelf = try now()
         // what is on screen may be newer than what was saved
         open(id)?.saveNow()
-        guard !atWork(id), !shelf.gone.contains(id), let raw = d.timeline, shelf.take(raw, d.project, seen: seen) else { return }
+        guard !atWork(id), !shelf.isGone(id), let raw = d.timeline, shelf.take(raw, d.project, seen: seen) else { return }
         note(d.project)
         look()
         guard let m = open(id), let p = shelf.open(id) else { return }
@@ -240,15 +260,26 @@ final class ProjectSync {
         try await push(new)
     }
 
-    private func note(_ p: CloudProject) { if shelf?.gone.contains(p.id) != true { cloud = [p] + cloud.filter { $0.id != p.id } } }
+    private func note(_ p: CloudProject) { if shelf?.isGone(p.id) != true { cloud = [p] + cloud.filter { $0.id != p.id } } }
 
     // MARK: what the person asks for
 
     /// A project of this phone, or one that is only in the account, which comes here first.
     func project(_ id: String) async throws -> Project {
-        if shelf?.card(id) == nil { try await pull(id) }
-        guard let p = try now().open(id) else { throw APIError(status: 404, message: "เปิดโปรเจกต์นี้ไม่ได้ ลองอีกครั้ง") }
+        guard let shelf else { throw Over() }
+        if shelf.card(id) == nil, live != nil { try await pull(id) }
+        guard shelf === Projects.shared, let p = shelf.open(id) else { throw APIError(status: 404, message: "เปิดโปรเจกต์นี้ไม่ได้ ลองอีกครั้ง") }
         return p
+    }
+
+    /// A project as it was when a clip was made of it, or when it was handed over with an order. It never takes the place of the stored one:
+    /// where that is the same work it opens, and where it is not, this one goes on as a project of its own.
+    func snapshot(_ p: Project) async throws -> Project {
+        guard let shelf, shelf.card(p.id) != nil || kept(p.id) else { return p }
+        let stored = try await project(p.id)
+        if stored.isSameWork(as: p) { return stored }
+        // opened before, and not changed since: the same one again
+        return shelf.cards.lazy.filter { $0.name.hasSuffix(Project.kept) }.compactMap { shelf.open($0.id) }.first { $0.isSameWork(as: p) } ?? p.aside
     }
 
     /// the account has it, or a save of it may have got there
@@ -257,14 +288,13 @@ final class ProjectSync {
     /// from this phone and from the account, so from every other device too
     func delete(_ id: String) {
         guard let shelf else { return }
-        // written down first: without a line the account hears about it later
-        let kept = kept(id)
-        if kept { shelf.note(gone: id) }
         if down?.id == id { down?.task.cancel() }
-        shelf.delete(id)
+        // a guest has no account, and no library with clips that are cut from the files
+        guard shelf.owner != nil else { shelf.delete(id); return look() }
+        // written down first: without a line the account hears about it later
+        shelf.wish(id, version: cloud.first { $0.id == id }.map { Int($0.version) } ?? 0)
         cloud.removeAll { $0.id == id }
-        look()
-        if kept { Task { await round() } }
+        Task { await round() }
     }
 
     /// the person put a missing file back; the account may be waiting for it too
@@ -289,8 +319,8 @@ final class ProjectSync {
             repeat {
                 upAgain = false
                 for c in live?.cards.sorted(by: { $0.changed > $1.changed }) ?? [] where !Task.isCancelled {
-                    // one that does not get through is tried again with the next round
-                    try? await send(c.id)
+                    // what does not get through is tried again with the next round
+                    do { try await send(c.id) } catch { if error.api != nil, !Self.mild(error) { break } }
                 }
             } while upAgain && !Task.isCancelled
             up = nil
@@ -336,7 +366,7 @@ final class ProjectSync {
         if let down { if down.id == id { return }; down.task.cancel() }
         let t = Task {
             do { try await bring(id) } catch {
-                if !Task.isCancelled, asked || error.api?.offline != true, let text = error.thai { open(id)?.say(text, .bad) }
+                if !Task.isCancelled, !Self.isAnother(error), asked || error.api?.offline != true, let text = error.thai { open(id)?.say(text, .bad) }
             }
             if !Task.isCancelled, down?.id == id { down = nil }
         }

@@ -17,11 +17,19 @@ struct ProjectSyncTests {
         var losesAnswer = false
         /// ids the server has something against
         var refuses: Set<String> = []
+        var refusal = APIError(status: 400, message: "รูปแบบโปรเจกต์ไม่ถูกต้อง")
+        /// files that clips of the video library are cut from
+        var inClips: [String] = []
+        /// somebody else signed in on this phone
+        var another = false
         var calls: [String] = []
         /// runs while a timeline is being read
         var meanwhile: (() -> Void)?
 
-        private func line() throws { if offline { throw APIError(status: 0, message: "ไม่มีเน็ต") } }
+        private func line() throws {
+            if offline { throw APIError(status: 0, message: "ไม่มีเน็ต") }
+            if another { calls.append("another"); throw APIError(status: 409, message: "มีอีกบัญชีเข้าสู่ระบบ", code: "account") }
+        }
         private func view(_ k: Kept) -> CloudProject {
             var v = k.view
             let ids = ((try? JSONDecoder().decode(Project.self, from: k.data))?.ownFiles) ?? []
@@ -55,7 +63,7 @@ struct ProjectSyncTests {
                 },
                 save: { id, body in
                     try self.line(); self.calls.append("save \(id)")
-                    if self.refuses.contains(id) { throw APIError(status: 400, message: "รูปแบบโปรเจกต์ไม่ถูกต้อง") }
+                    if self.refuses.contains(id) { throw self.refusal }
                     let o = try JSONSerialization.jsonObject(with: body) as! [String: Any], base = o["baseVersion"] as! Int, saveId = o["saveId"] as! String
                     let data = try JSONSerialization.data(withJSONObject: o["data"]!)
                     if let k = self.kept[id] {
@@ -68,7 +76,12 @@ struct ProjectSyncTests {
                     if self.losesAnswer { self.losesAnswer = false; throw APIError(status: 0, message: "เน็ตหลุด") }
                     return SavedProject(project: self.view(self.kept[id]!), missing: [])
                 },
-                delete: { id in try self.line(); self.calls.append("delete \(id)"); self.kept[id] = nil },
+                delete: { id, version in
+                    try self.line(); self.calls.append("delete \(id) \(version)")
+                    if let k = self.kept[id], Int(k.view.version) != version { throw APIError(status: 409, message: "ทำงานต่อแล้ว", code: "conflict", newer: self.view(k)) }
+                    self.kept[id] = nil
+                    return DeletedProject(ok: true, inClips: self.inClips)
+                },
                 room: { try self.line(); return (self.room, self.largest) },
                 send: { _, a, _, say in
                     try self.line(); self.calls.append("send \(a.id)")
@@ -79,7 +92,8 @@ struct ProjectSyncTests {
                     let to = parts.appending(path: "\(f.assetId).part")
                     try Data("file".utf8).write(to: to); say(1)
                     return to
-                }
+                },
+                whoIsIt: { self.calls.append("who is it") }
             )
         }
     }
@@ -358,10 +372,204 @@ struct ProjectSyncTests {
             a.offline = true
             shelf.sync.delete("prj_one")
             await shelf.sync.round()
-            #expect(shelf.cards.isEmpty && shelf.gone == ["prj_one"] && a.kept.count == 1 && shelf.sync.lines(shelf).isEmpty)
+            #expect(shelf.cards.isEmpty && shelf.gone == [.init(id: "prj_one", version: 1, files: [])] && a.kept.count == 1 && shelf.sync.lines(shelf).isEmpty)
             a.offline = false
             await shelf.sync.round()
             #expect(a.kept.isEmpty && shelf.gone.isEmpty && shelf.cards.isEmpty && shelf.sync.lines(shelf).isEmpty)
+        }
+    }
+
+    @Test func whatAnotherDeviceWorkedOnSinceIsNotDeleted() async throws {
+        try await signedIn { a, shelf in
+            shelf.save(project(files: ["ast_a"]))
+            try lay("ast_a")
+            await shelf.sync.round()
+            a.put(longer(project(files: ["ast_a"]), 9), by: "เว็บบน Mac")
+            // this phone has not heard of version 2
+            shelf.sync.delete("prj_one")
+            #expect(shelf.cards.isEmpty && shelf.gone.first?.version == 1)
+            await shelf.sync.round()
+            #expect(a.calls.contains("delete prj_one 1") && a.timeline("prj_one")?.clips.last?.duration == 9)
+            #expect(shelf.gone.isEmpty && shelf.card("prj_one")?.base == 2 && shelf.open("prj_one")?.clips.last?.duration == 9 && Projects.file("ast_a") != nil)
+            #expect(Toast.shared.line?.text == "อีกเครื่องหนึ่งทำงานต่อในโปรเจกต์นี้แล้ว จึงยังไม่ลบ")
+        }
+    }
+
+    @Test func aDeletionKeepsTheVersionItWasMadeWith() async throws {
+        try await signedIn { a, shelf in
+            shelf.save(project())
+            await shelf.sync.round()
+            a.offline = true
+            shelf.sync.delete("prj_one")
+            await shelf.sync.round()
+            // the app is closed and opened again, and the other device works on it meanwhile
+            let who = shelf.owner
+            Projects.select(nil)
+            Projects.select(who)
+            let later = Projects.shared
+            #expect(later !== shelf && later.gone.map(\.version) == [1])
+            later.sync.account = a.side
+            a.put(longer(project(), 9), by: "เว็บบน Mac")
+            a.offline = false
+            await later.sync.round()
+            #expect(a.kept["prj_one"]?.view.version == 2 && later.card("prj_one")?.base == 2 && later.gone.isEmpty)
+        }
+    }
+
+    @Test func aSaveWhoseAnswerGotLostDoesNotStopTheDeletion() async throws {
+        try await signedIn { a, shelf in
+            shelf.save(project())
+            a.losesAnswer = true
+            await shelf.sync.round()
+            #expect(shelf.card("prj_one")?.base == 0 && a.kept.count == 1)
+            shelf.sync.delete("prj_one")
+            await shelf.sync.round()
+            #expect(a.calls.filter { $0.hasPrefix("delete") } == ["delete prj_one 0", "delete prj_one 1"] && a.kept.isEmpty && shelf.cards.isEmpty && shelf.gone.isEmpty)
+        }
+    }
+
+    @Test func filesOfClipsInTheLibraryStay() async throws {
+        try await signedIn { a, shelf in
+            shelf.save(project(files: ["ast_a", "ast_b", "ast_c"]))
+            shelf.save(project("prj_two", files: ["ast_c"]))
+            try lay("ast_a"); try lay("ast_b"); try lay("ast_c")
+            await shelf.sync.round()
+            a.inClips = ["ast_a", "ast_else"]
+            a.offline = true
+            shelf.sync.delete("prj_one")
+            await shelf.sync.round()
+            // nobody has said yet which of them clips are cut from
+            #expect(shelf.card("prj_one") == nil && Projects.file("ast_a") != nil && Projects.file("ast_b") != nil)
+            a.offline = false
+            await shelf.sync.round()
+            #expect(Projects.file("ast_a") != nil && Projects.file("ast_b") == nil && Projects.file("ast_c") != nil)
+        }
+    }
+
+    @Test func aProjectTheAccountNeverHadAsksForTheLibraryToo() async throws {
+        try await signedIn { a, shelf in
+            a.max = 0
+            shelf.save(project(files: ["ast_a", "ast_b"]))
+            try lay("ast_a"); try lay("ast_b")
+            await shelf.sync.round()
+            a.inClips = ["ast_a"]
+            shelf.sync.delete("prj_one")
+            await shelf.sync.round()
+            #expect(a.calls.contains("delete prj_one 0") && Projects.file("ast_a") != nil && Projects.file("ast_b") == nil && shelf.gone.isEmpty)
+        }
+    }
+
+    @Test func deletedElsewhereItsClipsKeepTheirFiles() async throws {
+        try await signedIn { a, shelf in
+            shelf.save(project(files: ["ast_a", "ast_b"]))
+            try lay("ast_a"); try lay("ast_b")
+            await shelf.sync.round()
+            (a.kept["prj_one"], a.inClips) = (nil, ["ast_b"])
+            await shelf.sync.round()
+            #expect(a.calls.contains("delete prj_one 1") && shelf.cards.isEmpty && Projects.file("ast_a") == nil && Projects.file("ast_b") != nil)
+        }
+    }
+
+    @Test func aGuestsFilesGoAtOnce() async throws {
+        let prior = Session.shared.user?.id
+        Projects.select(nil)
+        defer { Projects.select(prior) }
+        let guest = Projects.shared, id = "prj_guest_\(UUID().uuidString.prefix(6))", file = "ast_\(UUID().uuidString.prefix(6))"
+        guest.save(project(id, files: [file]))
+        try lay(file)
+        #expect(try await guest.sync.project(id).id == id)
+        guest.sync.delete(id)
+        #expect(guest.card(id) == nil && guest.gone.isEmpty && Projects.file(file) == nil)
+    }
+
+    @Test func anotherAccountEndsTheRoundAndChangesNothing() async throws {
+        try await signedIn { a, shelf in
+            shelf.save(project(files: ["ast_a"]))
+            shelf.save(project("prj_two"))
+            try lay("ast_a")
+            await shelf.sync.round()
+            shelf.save(longer(project("prj_two"), 7))
+            shelf.sync.delete("prj_one")
+            a.another = true
+            (a.calls, a.kept) = ([], [:])
+            let before = shelf.cards
+            await shelf.sync.round()
+            #expect(a.calls.count { $0 == "another" } == a.calls.count { $0 == "who is it" } && a.calls.contains("who is it"))
+            #expect(shelf.cards == before && shelf.gone.map(\.id) == ["prj_one"] && Projects.file("ast_a") != nil)
+        }
+    }
+
+    @Test func everyCallNamesTheAccountOfTheProjects() async throws {
+        var asked: [URLRequest] = []
+        API.stand = { r in
+            asked.append(r)
+            return (200, r.httpMethod == "DELETE" ? #"{"ok":true,"inClips":["ast_a"]}"# : r.url!.path().hasSuffix("projects") ? #"{"items":[],"max":10}"# : #"{"project":{"id":"prj_one","version":3},"files":[],"missing":[]}"#)
+        }
+        defer { API.stand = nil }
+        let side = ProjectAccount.live(for: "usr_1")
+        #expect(try await side.delete("prj_one", 3).inClips == ["ast_a"])
+        _ = try await side.list(nil)
+        _ = try await side.read("prj_one", 2)
+        _ = try await side.save("prj_one", Data("{}".utf8))
+        let mine = asked.filter { $0.url!.path().hasPrefix("/v1/projects") }
+        #expect(mine.count == 4 && mine.allSatisfy { $0.value(forHTTPHeaderField: "X-Edity-Account") == "usr_1" } && mine[0].url?.query() == "version=3")
+    }
+
+    // MARK: copies from somewhere else
+
+    @Test func aSnapshotNeverTakesThePlaceOfTheStoredOne() async throws {
+        try await signedIn { a, shelf in
+            // nothing is stored under its id
+            #expect(try await shelf.sync.snapshot(project()) == project())
+            var p = project(files: ["ast_a"])
+            p.assets[0].url = "blob:here"
+            shelf.save(p)
+            await shelf.sync.round()
+            // the same work, with an address, a small picture and a name of its own
+            var same = named(p, "ชื่อเดิม")
+            (same.assets[0].url, same.assets[0].thumbnail) = ("https://files.test/a", "data:image/jpeg;base64,AA==")
+            #expect(try await shelf.sync.snapshot(same).name == "รีวิวลิป")
+            // worked on since
+            shelf.save(longer(p, 9))
+            let copy = try await shelf.sync.snapshot(p)
+            #expect(copy.id != "prj_one" && copy.name == "รีวิวลิป (รุ่นที่บันทึกไว้)" && copy.clips == p.clips)
+            #expect(shelf.open("prj_one")?.clips.last?.duration == 9 && shelf.cards.count == 1)
+            // opened once more it is the same copy, until that one is worked on
+            shelf.save(copy)
+            #expect(try await shelf.sync.snapshot(p).id == copy.id)
+            shelf.save(longer(copy, 5))
+            let third = try await shelf.sync.snapshot(p)
+            #expect(third.id != copy.id && third.id != "prj_one" && third.name == copy.name)
+        }
+    }
+
+    @Test func aSnapshotOfAProjectThatIsOnlyInTheAccount() async throws {
+        try await signedIn { a, shelf in
+            a.put(project(), by: "เว็บบน Mac")
+            a.put(project("prj_two"), by: "เว็บบน Mac")
+            await shelf.sync.round()
+            let same = try await shelf.sync.snapshot(project()), other = try await shelf.sync.snapshot(longer(project("prj_two"), 9))
+            #expect(same.id == "prj_one" && shelf.card("prj_one")?.base == 1)
+            #expect(other.id != "prj_two" && shelf.open("prj_two")?.clips.last?.duration == 4)
+        }
+    }
+
+    @Test func whatTheAIMadeIsNotWrittenOverWorkDoneSince() async throws {
+        try await signedIn { a, shelf in
+            // the first time there is nothing to write over
+            #expect(shelf.keep(project(), from: nil).id == "prj_one")
+            let from = shelf.open("prj_one")?.mark
+            #expect(from == shelf.open("prj_one")?.mark && from != longer(project(), 5).mark)
+            #expect(shelf.keep(longer(project(), 6), from: from).id == "prj_one" && shelf.cards.count == 1)
+            // it is open, and nobody touched it: the new one is on screen too
+            let m = EditorModel(try #require(shelf.open("prj_one")))
+            shelf.sync.enter(m)
+            #expect(shelf.keep(longer(project(), 7), from: shelf.open("prj_one")?.mark).id == "prj_one" && m.length == 7 && !m.canUndo)
+            // changed on screen while the AI was at work, and not written down yet
+            let then = shelf.open("prj_one")?.mark
+            m.commit { self.longer($0, 8) }
+            let made = shelf.keep(longer(project(), 3), from: then)
+            #expect(made.id != "prj_one" && made.name == "รีวิวลิป (รุ่นที่บันทึกไว้)" && shelf.open(made.id)?.length == 3 && shelf.open("prj_one")?.length == 8 && m.length == 8)
         }
     }
 
@@ -403,6 +611,25 @@ struct ProjectSyncTests {
             a.refuses = ["prj_one"]
             await shelf.sync.round()
             #expect(a.kept["prj_two"] != nil && shelf.card("prj_one")?.dirty == true && shelf.sync.state == .done)
+            // a deletion that is refused holds nothing up either, and one that meets newer work does not
+            a.put(longer(project("prj_two"), 9), by: "เว็บบน Mac")
+            shelf.sync.delete("prj_two")
+            shelf.save(project("prj_three"))
+            await shelf.sync.round()
+            #expect(a.kept["prj_three"] != nil && shelf.card("prj_two")?.base == 2 && shelf.sync.state == .done)
+        }
+    }
+
+    @Test func tooLargeAndNoRoomAreNotTheSame() async throws {
+        try await signedIn { a, shelf in
+            shelf.save(project())
+            a.refuses = ["prj_one"]
+            a.refusal = APIError(status: 413, message: "พื้นที่ไม่พอ", code: "storage")
+            await shelf.sync.round()
+            #expect(shelf.card("prj_one")?.stay == .storage && shelf.sync.state == .done)
+            a.refusal = APIError(status: 413, message: "ใหญ่เกินไป")
+            await shelf.sync.round()
+            #expect(shelf.card("prj_one")?.stay == .big && shelf.sync.state == .done)
         }
     }
 

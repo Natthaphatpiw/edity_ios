@@ -38,6 +38,8 @@ final class Cut {
 
     @ObservationIgnored private var work: CutWork?
     @ObservationIgnored private var job = HeldCut.Job.cut
+    /// the stored project `project` was made from or written to: one that was changed since is not overwritten
+    @ObservationIgnored private var from: String?
 
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var waiting: CheckedContinuation<CutQuestions.Reply, Error>?
@@ -112,7 +114,7 @@ final class Cut {
         guard phase == .idle, Session.shared.signedIn, let h = held.open(HeldCuts.studio), let k = h.work else { return }
         guard asked || h.state == .going || h.state == .ready else { return }
         guard k.files.allSatisfy({ FileManager.default.fileExists(atPath: $0.url.path) }) else { held.mark(HeldCuts.studio, .lost); return }
-        (order, preview, project, made, job, resumed) = (k.order, k.preview, h.job == .cut ? nil : k.project, k.made, h.job, true)
+        (order, preview, project, made, job, resumed, from) = (k.order, k.preview, h.job == .cut ? nil : k.project, k.made, h.job, true, h.from)
         style = k.style?.decoded()
         keeping = true
         work = CutWork(k, run: AIRun(h.run))
@@ -127,7 +129,7 @@ final class Cut {
 
     private func keep(_ stop: HeldCut.Stop? = nil) {
         guard keeping, let work else { return }
-        Projects.shared.held.save(HeldCut(run: work.run.kept, work: work.kept, stopped: stop, job: job), HeldCuts.studio)
+        Projects.shared.held.save(HeldCut(run: work.run.kept, work: work.kept, stopped: stop, job: job, from: from), HeldCuts.studio)
     }
     private func drop() { if keeping { keeping = false; Projects.shared.held.drop(HeldCuts.studio) } }
 
@@ -139,7 +141,7 @@ final class Cut {
     }
     private func forgetClip() {
         resumed = false; paused = false; keeping = false
-        work = nil; order = nil; file = nil; made = nil; project = nil; style = nil; credits = []; reply = nil; preview = false; revising = false; refused = nil; steps = []; phase = .idle
+        work = nil; order = nil; file = nil; made = nil; project = nil; from = nil; style = nil; credits = []; reply = nil; preview = false; revising = false; refused = nil; steps = []; phase = .idle
     }
 
     // MARK: the work itself
@@ -199,7 +201,8 @@ final class Cut {
         }
         if case .revise(let text) = job {
             steps = [CutStep(name: .revise), CutStep(name: .apply)]
-            if let p = project.flatMap({ Projects.shared.open($0.id) }) { work.use(p) }
+            // it goes on with the stored project, unless footage it needs was taken out of that one
+            if let p = project.flatMap({ Projects.shared.open($0.id) }), p.holds(work.kept.footage) { work.use(p); from = p.mark }
             if let said = work.made?.plain == true ? nil : try await work.revise(text) { reply = said; made = work.made; project = work.project; job = .render } else { work.next(text); job = .cut }
             keep()
         }
@@ -216,12 +219,22 @@ final class Cut {
         phase = .rendering
         keep()
         // a free look is only for watching: it never becomes a project
-        if !preview { Projects.shared.save(work.project, cover: await VideoExport.cover(of: work.project)) }
+        if !preview { store(work, cover: await VideoExport.cover(of: work.project)) }
         let wide = work.project.aspectRatio.frame
         let url = try await VideoExport.run(project: work.project, size: preview ? CGSize(width: wide.width * 2 / 3, height: wide.height * 2 / 3) : nil, quality: preview ? .small : .high, limit: preview ? 15 : nil, watermark: preview ? "ตัวอย่างจาก Edity" : nil) { [weak self] p in self?.rendered = p }
         try Task.checkCancellation()
         file = try await MediaFile.measure(url, id: MediaFile.newId("cut"), name: "edity-\(String(Int(Date.now.timeIntervalSince1970), radix: 36)).\(url.pathExtension)")
         if !preview, let t = work.project.templateId { API.quietly("POST", "/v1/templates/\(t)/export") }
+    }
+
+    /// The cut joins the projects of this phone. The stored one it was made from may have been changed since: then that one stays, and the cut is a project of its own.
+    private func store(_ work: CutWork, cover: Data?) {
+        let shelf = Projects.shared, p = shelf.keep(work.project, from: from, cover: cover)
+        if p.id != work.project.id { Toast.show("โปรเจกต์นี้ถูกแก้ไว้ระหว่างที่ AI ทำงาน คลิปใหม่จึงเก็บเป็นอีกโปรเจกต์", .plain) }
+        work.use(p)
+        project = p
+        from = shelf.open(p.id)?.mark
+        keep()
     }
 
     private func fail(_ e: Error) {

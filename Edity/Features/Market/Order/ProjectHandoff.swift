@@ -49,7 +49,9 @@ enum ProjectHandoff {
             progress(Double(n + 1) / Double(mine.count))
         }
         guard shelf === Projects.shared else { throw CancellationError() }
-        shelf.save(p)
+        p = try await shelf.sync.snapshot(p)
+        if shelf.card(p.id) == nil { shelf.save(p) }
+        shelf.sync.look()
         return p.id
     }
 
@@ -78,21 +80,25 @@ struct OpenProject: View {
     @State private var part: Double?
     @State private var work: Task<Void, Never>?
     @State private var asking = false
-    /// opened before: what was changed since stays, unless the person wants the creator's version again
-    private var here: String? { raw["id"]?.string.flatMap { id in Projects.shared.card(id) != nil || Projects.shared.sync.kept(id) ? id : nil } }
+    /// opened before, and worked on since: the person chooses which of the two to open, and both stay
+    private var changed: String? {
+        guard let id = raw["id"]?.string else { return nil }
+        if let p = Projects.shared.open(id) { return JSONValue.object(raw).decoded(Project.self)?.isSameWork(as: p) == true ? nil : id }
+        return Projects.shared.sync.kept(id) ? id : nil
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let part {
                 ProgressLine("กำลังโหลดฟุตเทจ", part)
                 TextLink("ยกเลิก") { work?.cancel(); self.part = nil }
-            } else { Button("เปิดโปรเจกต์ใน Edity") { if here == nil { open() } else { asking = true } }.buttonStyle(.ink) }
+            } else { Button("เปิดโปรเจกต์ใน Edity") { if changed == nil { open() } else { asking = true } }.buttonStyle(.ink) }
         }
-        .confirmationDialog("โปรเจกต์นี้อยู่ในเครื่องแล้ว", isPresented: $asking, titleVisibility: .visible) {
-            Button("เปิดอันที่อยู่ในเครื่อง") { if let id = here { Router.shared.cover = .editor(.project(id: id)) } }
-            Button("เอาฉบับที่ครีเอเตอร์ส่งมาแทน", role: .destructive, action: open)
+        .confirmationDialog("คุณแก้โปรเจกต์นี้ไว้แล้ว", isPresented: $asking, titleVisibility: .visible) {
+            Button("เปิดอันที่แก้ไว้") { if let id = changed { Router.shared.cover = .editor(.project(id: id)) } }
+            Button("เปิดฉบับที่ครีเอเตอร์ส่งมา", action: open)
             Button("ยังก่อน", role: .cancel) {}
-        } message: { Text("ถ้าเอามาแทน สิ่งที่คุณแก้ไว้ในเครื่องนี้จะหายไป") }
+        } message: { Text("ฉบับที่ส่งมาจะเปิดเป็นอีกโปรเจกต์ ที่แก้ไว้ยังอยู่เหมือนเดิม") }
         .onDisappear { work?.cancel() }
     }
 

@@ -50,8 +50,8 @@ enum API {
     static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0"
     static let userAgent = "Edity/\(version) (iOS)"
 
-    static func get<T: Decodable>(_ path: String, _ query: [String: String?] = [:]) async throws -> T {
-        try await call("GET", path, query: query)
+    static func get<T: Decodable>(_ path: String, _ query: [String: String?] = [:], headers: [String: String] = [:]) async throws -> T {
+        try await call("GET", path, query: query, headers: headers)
     }
 
     @discardableResult
@@ -60,12 +60,12 @@ enum API {
     }
 
     /// for calls whose answer does not matter
-    static func tell(_ method: String, _ path: String, _ body: (any Encodable)? = nil) async throws {
-        let _: JSONValue = try await call(method, path, body: body)
+    static func tell(_ method: String, _ path: String, _ body: (any Encodable)? = nil, headers: [String: String] = [:]) async throws {
+        let _: JSONValue = try await call(method, path, body: body, headers: headers)
     }
 
     /// the answer as it came, for a project: what this app cannot read in it must not get lost
-    static func bytes(_ path: String) async throws -> Data { try await answer("GET", path) }
+    static func bytes(_ path: String, headers: [String: String] = [:]) async throws -> Data { try await answer("GET", path, headers: headers) }
 
     /// logging and the like: never blocks, never shows an error
     static func quietly(_ method: String, _ path: String, _ body: (any Encodable & Sendable)? = nil) {

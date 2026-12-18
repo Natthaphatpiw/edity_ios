@@ -147,10 +147,19 @@ final class EditorChat {
     func goOn() {
         guard !busy, Session.shared.signedIn, !messages.contains(where: { $0.answer?.held != nil }), let h = shelf.open(model.project.id) else { return }
         let state = lost(h) ? .lost : h.state
+        if state != .lost, let k = h.work, !model.project.holds(k.footage) { return goOnBeside(k.project) }
         model.panel = .chat
         if state == .going || state == .ready { return perform(h, resumed: true) }
         let why = if case .failed(let w) = state { w } else { state.title }
         show(h, Answer(done: true, trouble: why, held: state))
+    }
+    /// Footage the request needs was taken out of the project since. That one stays as it is, and the request goes on with the project as it was then.
+    private func goOnBeside(_ then: Project) {
+        let old = model.project.id, p = then.aside
+        Projects.shared.save(p)
+        shelf.move(old, to: p.id)
+        model.open(p)
+        model.say("ฟุตเทจของงานที่ AI ทำค้างไว้ถูกเอาออกจากโปรเจกต์แล้ว จึงทำต่อในโปรเจกต์แยก")
     }
     private func lost(_ h: HeldCut) -> Bool { !(h.work?.files ?? []).allSatisfy { FileManager.default.fileExists(atPath: $0.url.path) } }
 

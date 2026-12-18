@@ -3248,6 +3248,22 @@ extension DealInvite {
     }
 }
 
+struct DeletedProject: Codable, Hashable, Sendable {
+    var ok: Bool = false
+    /// asset ids the clips in the video library were cut from: these files stay on the device, so a clip still opens as a project
+    var inClips: [String] = []
+
+    enum CodingKeys: String, CodingKey { case ok, inClips }
+}
+
+extension DeletedProject {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        ok = c.loose(.ok) ?? false
+        inClips = c.loose(.inClips) ?? []
+    }
+}
+
 struct EditApplyAnswer: Codable, Hashable, Sendable {
     var project: Project = Project()
     /// 0 = nothing matched
