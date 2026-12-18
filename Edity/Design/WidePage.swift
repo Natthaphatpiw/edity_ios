@@ -15,7 +15,12 @@ extension View {
     func reading() -> some View { frame(maxWidth: Metrics.column, alignment: .leading).frame(maxWidth: .infinity) }
     /// The part of a card that takes what its row is higher than the card itself. Its words keep their own height first: offered less,
     /// a price on one line would shrink.
-    func fillsRow() -> some View { fixedSize(horizontal: false, vertical: true).frame(maxHeight: .infinity, alignment: .top) }
+    func fillsRow() -> some View { modifier(FillsRow()) }
+}
+
+private struct FillsRow: ViewModifier {
+    @Environment(\.widePage) private var wide
+    func body(content: Content) -> some View { content.fixedSize(horizontal: false, vertical: wide).frame(maxHeight: wide ? .infinity : nil, alignment: .top) }
 }
 
 /// The cards of a list: under each other on a phone, side by side on a wide page, as many as fit at the reader's text size.
