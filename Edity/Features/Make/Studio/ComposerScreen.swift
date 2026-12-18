@@ -40,7 +40,7 @@ struct Composer: View {
                 .frame(maxWidth: Metrics.column).padding(.horizontal, Metrics.gutter).padding(.vertical, 6).frame(maxWidth: .infinity)
                 .background { TopFade(on: scrolled, tall: true) }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { if short { if !inCover, !keyboard { Color.clear.frame(height: Metrics.tabBar) } } else { bar } }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if short { if !inCover, !keyboard { TabBarRoom() } } else { bar } }
         .onGeometryChange(for: Bool.self) { $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom < 500 } action: { short = $0 }
         .followsKeyboard($keyboard)
         .background { SkyTop(tall: true) }
@@ -104,7 +104,7 @@ struct Composer: View {
         VStack(spacing: 0) {
             go
                 .frame(maxWidth: Metrics.column).padding(.horizontal, Metrics.gutter).padding(.top, 16).padding(.bottom, 8)
-            if !inCover, !keyboard { Color.clear.frame(height: Metrics.tabBar) }
+            if !inCover, !keyboard { TabBarRoom() }
         }
         .frame(maxWidth: .infinity)
         .background { LinearGradient(stops: [.init(color: .white.opacity(0), location: 0), .init(color: .white, location: 0.18), .init(color: .white, location: 1)], startPoint: .top, endPoint: .bottom).ignoresSafeArea() }

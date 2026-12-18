@@ -32,7 +32,7 @@ struct HomeScreen: View {
                 .frame(minHeight: 48).frame(maxWidth: Metrics.column).padding(.horizontal, Metrics.gutter + 4).padding(.vertical, 6).frame(maxWidth: .infinity)
                 .background { TopFade(on: scrolled, tall: true) }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: Metrics.tabBar) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { TabBarRoom() }
         .background { SkyTop(tall: true) }
         .toolbarVisibility(.hidden, for: .navigationBar)
         .navigationTitle("หน้าแรก")

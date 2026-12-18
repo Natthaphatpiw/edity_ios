@@ -96,7 +96,7 @@ struct Screen<Content: View, Trailing: View, Bottom: View>: View {
     }
 }
 
-/// The root of a tab: its name large at the left, buttons at the right, room for the floating tab bar.
+/// The root of a tab: its name large at the left, buttons at the right, room for the tabs.
 struct TabScreen<Content: View, Trailing: View>: View {
     let title: String
     var spacing: CGFloat = Metrics.gap
@@ -129,12 +129,15 @@ struct TabScreen<Content: View, Trailing: View>: View {
             .padding(.horizontal, Metrics.gutter + 2).padding(.vertical, 6).frame(maxWidth: .infinity)
             .background { TopFade(on: scrolled) }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: Metrics.tabBar) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { TabBarRoom() }
         .background { SkyTop() }
         .toolbarVisibility(.hidden, for: .navigationBar)
         .navigationTitle(title)
     }
 }
+
+/// what a root screen leaves free for the floating tab bar; in a wide window the tabs stand at the left and the page ends at the edge
+struct TabBarRoom: View { var body: some View { Color.clear.frame(height: Router.shared.wide ? 0 : Metrics.tabBar) } }
 
 /// what stands behind a top bar once content passes under it: the sky itself, fading out at its lower edge
 struct TopFade: View {

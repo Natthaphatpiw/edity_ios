@@ -103,12 +103,15 @@ enum Metrics {
     static let touch: CGFloat = 44
     /// reading width on an iPad or an opened foldable
     static let column: CGFloat = 640
-    /// A window this wide (an iPad on its side, a large open fold) shows both parts of a room at once, as the web does,
+    /// The one width where the app turns from a phone's layout to a big screen's. A window this wide has its tabs on the left, its
+    /// lists in columns and the chats beside the room; a room this wide shows both its parts at once, as the web does,
     static let twoColumns: CGFloat = 840
     /// together no wider than this
     static let pair: CGFloat = 1040
     /// room the floating tab bar takes at the bottom of a root screen
     static let tabBar: CGFloat = 84
+    /// room the tabs take at the left of a root screen in a wide window
+    static let rail: CGFloat = 86
     /// how far the text in a bar that stands still grows
     static let barType = DynamicTypeSize.accessibility1
 }

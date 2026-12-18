@@ -30,13 +30,20 @@ struct RootView: View {
             TabView(selection: $router.place) {
                 ForEach(Place.allCases) { p in
                     Tab(value: p) {
-                        NavigationStack(path: router.path(p)) { Root(place: p).navigationDestination(for: Route.self) { Destination(route: $0).id($0) } }
+                        NavigationStack(path: router.path(p)) {
+                            Root(place: p).safeAreaPadding(.leading, router.wide ? Metrics.rail : 0)
+                                .navigationDestination(for: Route.self) { Destination(route: $0).id($0) }
+                        }
                             .toolbarVisibility(.hidden, for: .tabBar)
                     }
                 }
             }
-            if router.atRoot { TabBar(place: router.place).padding(.bottom, 2).transition(.slides(from: .bottom)) }
+            if router.atRoot {
+                if router.wide { TabBar(place: router.place, upright: true).padding(.leading, 10).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).accessibilitySortPriority(1).transition(.slides(from: .leading)) }
+                else { TabBar(place: router.place).padding(.bottom, 2).transition(.slides(from: .bottom)) }
+            }
         }
+        .onGeometryChange(for: Bool.self) { $0.size.width + $0.safeAreaInsets.leading + $0.safeAreaInsets.trailing >= Metrics.twoColumns } action: { router.wide = $0 }
         .animation(.move, value: router.atRoot)
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .environment(router)

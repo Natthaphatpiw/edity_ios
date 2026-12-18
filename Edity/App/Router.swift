@@ -6,6 +6,9 @@ import SwiftUI
 final class Router {
     static let shared = Router()
 
+    /// The window is as wide as `Metrics.twoColumns` or wider, measured by `RootView`: split screen, a resized window and an opened
+    /// phone all go through this one answer.
+    var wide = false
     var place = Place.home
     var paths: [Place: [Route]] = [:]
     var cover: Cover?

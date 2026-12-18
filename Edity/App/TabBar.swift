@@ -1,23 +1,25 @@
 import SwiftUI
 
-/// The floating white capsule with five places: the current one a black capsule with its name.
+/// The floating white capsule with five places: the current one a black capsule with its name. At the foot of a phone's screen;
+/// `upright` at the left of a wide window.
 struct TabBar: View {
     /// handed in, so the bar is drawn again even while it is sliding in
     let place: Place
+    var upright = false
     @State private var router = Router.shared
     @State private var waiting = Waiting.shared
     @Namespace private var pill
 
     var body: some View {
-        HStack(spacing: 6) {
+        (upright ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))) {
             ForEach(Place.allCases) { p in
                 let on = p == place
                 Button { Haptic.pick(); router.pick(p) } label: {
-                    HStack(spacing: 8) {
+                    (upright ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 8))) {
                         if p == .edity { Image(.starSmall).resizable().scaledToFit().frame(width: on ? 30 : 40, height: on ? 30 : 40) } else { Duo(p.icon, 22, onInk: on) }
-                        if on { Text(p.title).font(.fixed(15, .semibold)).foregroundStyle(.white).fixedSize() }
+                        if on { Text(p.title).font(.fixed(upright ? 12 : 15, .semibold)).foregroundStyle(.white).fixedSize() }
                     }
-                    .padding(.horizontal, on ? 18 : 0).frame(minWidth: 52).frame(height: 52)
+                    .padding(.horizontal, on && !upright ? 18 : 0).frame(minWidth: upright ? 58 : 52).frame(height: on && upright ? 72 : 52)
                     .background { if on { Capsule().fill(.ink).matchedGeometryEffect(id: "pill", in: pill) } else { Circle().fill(.white).shadow(color: Color(hex: 0x1e2a3c, 0.08), radius: 2.5, y: 1) } }
                     .overlay(alignment: .topTrailing) { if p == .chats { Count(waiting.orders, onIcon: true, known: waiting.known).offset(x: 4, y: -4) } }
                     .contentShape(.capsule)
