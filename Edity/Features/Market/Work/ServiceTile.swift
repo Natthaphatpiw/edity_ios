@@ -18,13 +18,13 @@ struct ServiceTile: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Text(service.title).font(.app(.body)).foregroundStyle(.ink).lineLimit(2).frame(maxHeight: .infinity, alignment: .top)
+                Text(service.title).font(.app(.body)).foregroundStyle(.ink).lineLimit(2).fillsRow()
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .firstTextBaseline) { Rating(service.rating, service.reviewCount); answers; Spacer(minLength: 8); price }
                     HStack(alignment: .firstTextBaseline) { VStack(alignment: .leading, spacing: 2) { Rating(service.rating, service.reviewCount); answers }; Spacer(minLength: 8); price }
                     VStack(alignment: .leading, spacing: 2) { Rating(service.rating, service.reviewCount); answers; price }.frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .monospacedDigit().plate()
+                .fixedSize(horizontal: false, vertical: true).monospacedDigit().plate()
             }
             .multilineTextAlignment(.leading)
         }

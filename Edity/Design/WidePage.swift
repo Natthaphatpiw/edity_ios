@@ -11,10 +11,13 @@ extension EnvironmentValues {
 extension View {
     /// a part of a wide page that keeps the reading column, in the middle of it: the switch at the top, a form, a feed of posts
     func reading() -> some View { frame(maxWidth: Metrics.column, alignment: .leading).frame(maxWidth: .infinity) }
+    /// The part of a card that takes what its row is higher than the card itself. Its words keep their own height first: offered less,
+    /// a price on one line would shrink.
+    func fillsRow() -> some View { fixedSize(horizontal: false, vertical: true).frame(maxHeight: .infinity, alignment: .top) }
 }
 
 /// The cards of a list: under each other on a phone, side by side on a wide page, as many as fit at the reader's text size.
-/// A card with a part that may grow (`.frame(maxHeight: .infinity)`) fills its row, so the edges of a row line up.
+/// A card with a part that `fillsRow()` is as high as its row, so the edges of a row line up.
 struct CardGrid<Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(\.widePage) private var wide

@@ -99,7 +99,7 @@ private struct OwnServiceCard: View {
                 }
                 .contentShape(.rect)
             }
-            .buttonStyle(RowPress()).frame(maxHeight: .infinity, alignment: .top)
+            .buttonStyle(RowPress()).fillsRow()
             if service.removed { RemovedNote(.service) }
             HStack(spacing: 8) {
                 Flow(spacing: 8) {

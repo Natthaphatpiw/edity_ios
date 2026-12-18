@@ -53,7 +53,7 @@ struct CreatorListCard: View {
     let creators: [CreatorCard]
     @Environment(\.widePage) private var wide
     var body: some View {
-        if wide { CardGrid { ForEach(creators) { c in Card(padding: 0) { CreatorListRow(creator: c).frame(maxHeight: .infinity, alignment: .top).padding(.horizontal, Metrics.cardPadding).padding(.vertical, 4) } } } }
+        if wide { CardGrid { ForEach(creators) { c in Card(padding: 0) { CreatorListRow(creator: c).fillsRow().padding(.horizontal, Metrics.cardPadding).padding(.vertical, 4) } } } }
         else { Card(padding: 0) { Rows(creators) { CreatorListRow(creator: $0) }.scrollTargetLayout().padding(.horizontal, Metrics.cardPadding).padding(.vertical, 4) } }
     }
 }
