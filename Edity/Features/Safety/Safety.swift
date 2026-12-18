@@ -17,6 +17,8 @@ struct Reportable: Hashable {
         case .job: "รายงานประกาศงาน"
         case .service: "รายงานบริการ"
         case .review: "รายงานรีวิว"
+        case .template: "รายงานเทมเพลต"
+        case .stylePack: "รายงาน Style Pack"
         default: "รายงานผู้ใช้"
         }
     }

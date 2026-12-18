@@ -22,10 +22,10 @@ struct SafetyTests {
     }
 
     @Test func everyKindAndReasonHasItsWords() {
-        #expect(Labels.reportTargets.items.map(\.id) == ["user", "message", "job", "service", "review"])
+        #expect(Labels.reportTargets.items.map(\.id) == ["user", "message", "job", "service", "review", "template", "style_pack"])
         #expect(Labels.reportReasons.items.map(\.id) == ["scam", "harassment", "sexual", "danger", "fake", "copyright", "spam", "other"])
         let titles = Labels.reportTargets.items.map { Reportable(target: .init(rawValue: $0.id), id: "x", name: "x").title }
-        #expect(titles == ["รายงานผู้ใช้", "รายงานข้อความ", "รายงานประกาศงาน", "รายงานบริการ", "รายงานรีวิว"])
+        #expect(titles == ["รายงานผู้ใช้", "รายงานข้อความ", "รายงานประกาศงาน", "รายงานบริการ", "รายงานรีวิว", "รายงานเทมเพลต", "รายงาน Style Pack"])
     }
 
     @Test func theOtherSideIsTheOneToBlock() throws {
