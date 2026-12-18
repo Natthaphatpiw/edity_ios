@@ -54,7 +54,7 @@ extension Upload {
 
     static func picture(_ image: UIImage, name: String) async throws -> String {
         guard let small = onWhite(image).jpegData(compressionQuality: 0.86) else { throw unreadable }
-        return try await data(small, as: .image, name: (name as NSString).deletingPathExtension + ".jpg", type: "image/jpeg").url
+        return try await data(small, as: .image, name: (name as NSString).deletingPathExtension + ".jpg", type: "image/jpeg")
     }
 
     /// a logo with a see-through ground must not turn black in a JPEG

@@ -69,7 +69,7 @@ struct DraftSheet: View {
         Task {
             defer { part = nil; MediaFile.discard(f) }
             do {
-                link = try await Upload.file(f.url, as: .order(d.order.id), name: f.name) { if part != nil { part = $0 } }.url
+                link = try await Upload.file(f.url, as: .order(d.order.id), name: f.name) { if part != nil { part = $0 } }
                 attached = f.name
                 Haptic.done()
             } catch { if error.thai != nil { Toast.show("อัปโหลดไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่ หรือส่งเป็นลิงก์แทน", .bad) } }

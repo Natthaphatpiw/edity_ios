@@ -14,11 +14,11 @@ enum ClipLibrary {
         let archive = project.flatMap(snapshot)
         if project != nil && archive == nil { throw APIError(status: 413, message: "โปรเจกต์ใหญ่เกิน 3.5 MB ลดจำนวนคลิปหรือแยกเป็นสองโปรเจกต์ก่อนบันทึก") }
         let sent = try await Upload.file(file.url, as: .video, name: file.name, progress: progress)
-        var body: [String: JSONValue] = ["url": .string(sent.url), "duration": .number(file.duration), "width": .number(file.width), "height": .number(file.height), "source": .string(source)]
+        var body: [String: JSONValue] = ["url": .string(sent), "duration": .number(file.duration), "width": .number(file.width), "height": .number(file.height), "source": .string(source)]
         let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
         body["title"] = .string(name.isEmpty ? "คลิปจาก Edity" : name.cut(100))
         // a clip without a poster still plays
-        if let poster = await file.poster(), let t = try? await Upload.data(poster, as: .image, name: "poster.jpg", type: "image/jpeg") { body["thumb"] = .string(t.url) }
+        if let poster = await file.poster(), let t = try? await Upload.data(poster, as: .image, name: "poster.jpg", type: "image/jpeg") { body["thumb"] = .string(t) }
         body["aspectRatio"] = (aspect ?? project?.aspectRatio.rawValue).map { .string($0) }
         body["projectJson"] = archive
         body["parentVideoId"] = parent.map { .string($0) }

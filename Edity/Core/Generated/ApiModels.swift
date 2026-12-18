@@ -7570,39 +7570,102 @@ extension UgcPackOrder {
     }
 }
 
+struct UploadFinish: Codable, Hashable, Sendable {
+    var url: String = ""
+    var left: [UploadPart] = []
+
+    enum CodingKeys: String, CodingKey { case url, left }
+}
+
+extension UploadFinish {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        url = c.loose(.url) ?? ""
+        left = c.loose(.left) ?? []
+    }
+}
+
+struct UploadPart: Codable, Hashable, Sendable {
+    var n: Double = 0
+    var url: String = ""
+
+    enum CodingKeys: String, CodingKey { case n, url }
+}
+
+extension UploadPart {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        n = c.loose(.n) ?? 0
+        url = c.loose(.url) ?? ""
+    }
+}
+
+struct UploadParts: Codable, Hashable, Sendable {
+    /// names this upload to POST /v1/uploads/finish, for a day
+    var ticket: String = ""
+    /// bytes in every part but the last
+    var partSize: Double = 0
+    var left: [UploadPart] = []
+
+    enum CodingKeys: String, CodingKey { case ticket, partSize, left }
+}
+
+extension UploadParts {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        ticket = c.loose(.ticket) ?? ""
+        partSize = c.loose(.partSize) ?? 0
+        left = c.loose(.left) ?? []
+    }
+}
+
+struct UploadPut: Codable, Hashable, Sendable {
+    var url: String = ""
+    var headers: [String: String] = [:]
+
+    enum CodingKeys: String, CodingKey { case url, headers }
+}
+
+extension UploadPut {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        url = c.loose(.url) ?? ""
+        headers = c.loose(.headers) ?? [:]
+    }
+}
+
 struct UploadStatus: Codable, Hashable, Sendable {
     var ready: Bool = false
-    var access: String?
-    var prefix: String = ""
     var maxBytes: Double = 0
 
-    enum CodingKeys: String, CodingKey { case ready, access, prefix, maxBytes }
+    enum CodingKeys: String, CodingKey { case ready, maxBytes }
 }
 
 extension UploadStatus {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         ready = c.loose(.ready) ?? false
-        access = c.loose(.access)
-        prefix = c.loose(.prefix) ?? ""
         maxBytes = c.loose(.maxBytes) ?? 0
     }
 }
 
 struct UploadTarget: Codable, Hashable, Sendable {
-    var method: String = ""
+    /// the file's address once it is there: this goes into the profile, the order, the project
     var url: String = ""
-    var headers: [String: String] = [:]
+    /// one request for the whole file, sent as it is with the file as the body
+    var put: UploadPut?
+    /// a larger file: PUT each part of it to its own link, then ask POST /v1/uploads/finish
+    var parts: UploadParts?
 
-    enum CodingKeys: String, CodingKey { case method, url, headers }
+    enum CodingKeys: String, CodingKey { case url, put, parts }
 }
 
 extension UploadTarget {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        method = c.loose(.method) ?? ""
         url = c.loose(.url) ?? ""
-        headers = c.loose(.headers) ?? [:]
+        put = c.loose(.put)
+        parts = c.loose(.parts)
     }
 }
 

@@ -29,12 +29,6 @@ enum Hosts {
     }
     static var web: URL { targets.withLock { $0.0 } }
     static var auth: URL { targets.withLock { $0.1 } }
-    /// where file bytes go; only a debug build on this Mac has its own store
-    #if DEBUG
-    static let blob = (UserDefaults.standard.string(forKey: "EdityBlob") ?? (api.host() == "localhost" ? "http://localhost:8798" : nil)).flatMap { URL(string: $0) }
-    #else
-    static let blob: URL? = nil
-    #endif
     /// The address people see and share: the website this build belongs to, so a link made on a test server never leads to the live site.
     static var site: URL { web }
 

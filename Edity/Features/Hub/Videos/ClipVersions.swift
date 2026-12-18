@@ -52,7 +52,7 @@ enum ClipVersions {
         let p = Project(id: MediaFile.newId("prj"), name: v.title, aspectRatio: AspectRatio(rawValue: shape), fps: 30, background: "#000000", tracks: [TimelineTrack(id: track, kind: "video", name: "วิดีโอหลัก")], clips: [clip], assets: [asset(f)])
         let url = try await VideoExport.run(project: p, size: ClipShape.size(shape, scale: 2.0 / 3), quality: .small, watermark: mark) { progress($0, false) }
         defer { try? FileManager.default.removeItem(at: url) }
-        return try await Upload.file(url, as: .preview, name: v.title + "-preview." + url.pathExtension) { progress($0, true) }.url
+        return try await Upload.file(url, as: .preview, name: v.title + "-preview." + url.pathExtension) { progress($0, true) }
     }
 
     private struct Made: Decodable { var projects: [Project]?; var project: Project? }

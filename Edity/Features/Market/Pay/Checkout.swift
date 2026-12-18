@@ -30,7 +30,7 @@ final class Checkout {
         do {
             // the server reads JPEG, PNG and WebP up to 4 MB; a phone's HEIC is turned into a JPEG
             guard let d = await file.frame(at: 0, side: 2000)?.jpegData(compressionQuality: 0.85) else { throw APIError(status: 400, message: "เปิดรูปสลิปไม่ได้ ลองแนบใหม่") }
-            let url = try await Upload.data(d, as: .doc, name: "slip.jpg", type: "image/jpeg").url
+            let url = try await Upload.data(d, as: .doc, name: "slip.jpg", type: "image/jpeg")
             let r: Answer = try await API.send("POST", "/v1/payments/\(p.id)/slip", ["slipUrl": url], timeout: 60)
             take(r.payment)
         } catch { trouble = error.thai; Haptic.failed() }

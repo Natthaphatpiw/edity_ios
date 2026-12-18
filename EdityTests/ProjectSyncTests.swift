@@ -772,7 +772,7 @@ struct ProjectCalls {
         var asked: [URLRequest] = []
         API.stand = { r in
             asked.append(r)
-            return r.url!.path() == "/v1/uploads/status" ? (200, #"{"ready":true,"prefix":"edity","access":"public"}"#) : (409, #"{"error":"เข้าสู่ระบบด้วยบัญชีอื่นแล้ว","code":"account"}"#)
+            return (409, #"{"error":"เข้าสู่ระบบด้วยบัญชีอื่นแล้ว","code":"account"}"#)
         }
         defer { API.stand = nil }
         let file = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).mp4")
@@ -780,9 +780,9 @@ struct ProjectCalls {
         defer { try? FileManager.default.removeItem(at: file) }
         let a = MediaAsset(id: "ast_a", kind: .video, name: "รีวิว.mp4")
         await #expect { try await ProjectAccount.live(for: "usr_1").send(file, a, URL.temporaryDirectory) { _ in } } throws: { $0.api?.code == "account" }
-        // the folder and the header are those of the account the projects belong to; nothing went to the store or into the project
-        #expect(asked.map { $0.url!.path() } == ["/v1/uploads/status", "/v1/uploads"])
-        #expect(asked.last?.value(forHTTPHeaderField: "X-Edity-Account") == "usr_1" && String(decoding: asked.last?.httpBody ?? Data(), as: UTF8.self).replacing("\\/", with: "/").contains("edity/projects/usr_1/"))
+        // the header names the account the projects belong to; nothing went to the store or into the project
+        #expect(asked.map { $0.url!.path() } == ["/v1/uploads"])
+        #expect(asked.last?.value(forHTTPHeaderField: "X-Edity-Account") == "usr_1" && String(decoding: asked.last?.httpBody ?? Data(), as: UTF8.self).contains(#""kind":"project""#))
     }
 }
 }

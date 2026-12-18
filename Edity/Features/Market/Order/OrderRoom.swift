@@ -67,5 +67,5 @@ extension OrderDelivery {
         guard let u = Hosts.media(link), ["mp4", "mov", "webm", "m4v"].contains(u.pathExtension.lowercased()) else { return false }
         return isStored
     }
-    var isStored: Bool { link.hasPrefix("/v1/") || (Hosts.media(link)?.host() ?? "").hasSuffix(".blob.vercel-storage.com") || Hosts.media(link)?.host() == Hosts.api.host() }
+    var isStored: Bool { link.hasPrefix("/v1/") || Hosts.media(link)?.host() == Hosts.api.host() }
 }

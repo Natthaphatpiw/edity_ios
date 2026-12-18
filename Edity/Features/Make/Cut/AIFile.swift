@@ -28,7 +28,7 @@ struct AIFile: Codable, Sendable {
         let f: AIFile
         if bytes <= direct { f = try await post(small, name: name, type: type, run: run) } else {
             let stored = try await Upload.file(small, as: .ai, name: name, type: type)
-            let body: JSONObject = ["blobUrl": .string(stored.url), "name": .string(name), "mimeType": .string(type)]
+            let body: JSONObject = ["blobUrl": .string(stored), "name": .string(name), "mimeType": .string(type)]
             let answer = if let log { try await AIStage.run("upload", body, in: log, step: step) } else { try await AIStage.run("upload", body, run: run) }
             guard let got: AIFile = answer.decoded() else { throw APIError(status: 502, message: "อัปโหลดคลิปไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่") }
             f = got

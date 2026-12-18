@@ -104,7 +104,7 @@ struct JobMoneySheet: View {
         defer { try? FileManager.default.removeItem(at: f.url) }
         guard let d = await f.frame(at: 0, side: 2400)?.jpegData(compressionQuality: 0.86) else { throw APIError(status: 400, message: "เปิดรูปนี้ไม่ได้ ลองไฟล์อื่น") }
         guard d.count <= most else { throw tooBig }
-        return try await Upload.data(d, as: .doc, name: (f.name as NSString).deletingPathExtension + ".jpg", type: "image/jpeg").url
+        return try await Upload.data(d, as: .doc, name: (f.name as NSString).deletingPathExtension + ".jpg", type: "image/jpeg")
     }
 
     private static func document(_ u: URL) async throws -> String {
@@ -112,7 +112,7 @@ struct JobMoneySheet: View {
         defer { if open { u.stopAccessingSecurityScopedResource() } }
         let d = try Data(contentsOf: u)
         guard d.count <= most else { throw tooBig }
-        return try await Upload.data(d, as: .doc, name: u.lastPathComponent, type: Upload.mime(u)).url
+        return try await Upload.data(d, as: .doc, name: u.lastPathComponent, type: Upload.mime(u))
     }
 }
 

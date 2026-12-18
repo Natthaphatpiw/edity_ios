@@ -26,7 +26,7 @@ enum ProjectHandoff {
             a.thumbnail = nil; a.gemini = nil
             if let f = files[a.id] {
                 let before = sent
-                a.url = try await Upload.file(f.url, as: .order(id), name: name(a, f.url)) { progress((before + f.size * $0) / total) }.url
+                a.url = try await Upload.file(f.url, as: .order(id), name: name(a, f.url)) { progress((before + f.size * $0) / total) }
                 sent += f.size
             }
             out.append(a)
