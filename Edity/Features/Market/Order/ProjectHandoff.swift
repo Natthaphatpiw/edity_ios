@@ -40,7 +40,7 @@ enum ProjectHandoff {
 
     /// brings a handed-over project's files to this phone and keeps the project next to the others; answers its id
     @MainActor static func take(_ raw: [String: JSONValue], progress: @escaping @MainActor (Double) -> Void) async throws -> String {
-        guard var p: Project = JSONValue.object(raw).decoded(), !p.clips.isEmpty, plain(p.id) else { throw APIError(status: 400, message: "เปิดโปรเจกต์นี้ไม่ได้ ลองอัปเดตแอปแล้วเปิดใหม่") }
+        guard var p = JSONValue.object(raw).decoded(Project.self)?.own, !p.clips.isEmpty, plain(p.id) else { throw APIError(status: 400, message: "เปิดโปรเจกต์นี้ไม่ได้ ลองอัปเดตแอปแล้วเปิดใหม่") }
         let shelf = Projects.shared
         let mine = p.assets.indices.filter { p.assets[$0].source == "upload" }
         for (n, i) in mine.enumerated() {
@@ -79,7 +79,7 @@ struct OpenProject: View {
     @State private var work: Task<Void, Never>?
     @State private var asking = false
     /// opened before: what was changed since stays, unless the person wants the creator's version again
-    private var here: String? { raw["id"]?.string.flatMap { id in Projects.shared.cards.contains { $0.id == id } ? id : nil } }
+    private var here: String? { raw["id"]?.string.flatMap { id in Projects.shared.card(id) != nil || Projects.shared.sync.kept(id) ? id : nil } }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {

@@ -50,8 +50,7 @@ enum EditorOpening {
         case .blank: return TimelineOps.create()
         case .last: return Projects.shared.last.flatMap { Projects.shared.open($0.id) } ?? TimelineOps.create()
         case .project(let id):
-            guard let p = Projects.shared.open(id) else { throw APIError(status: 404, message: "ไม่พบโปรเจกต์นี้ในเครื่อง อาจถูกลบไปแล้ว") }
-            return p
+            return try await Projects.shared.sync.project(id)
         case .template(let t): return TemplateProject.make(t.spec, name: t.title, templateId: t.id)
         case .video(let v): return try await clip(v, progress)
         }
@@ -63,10 +62,13 @@ enum EditorOpening {
     private static func clip(_ v: CreatorVideo, _ progress: @escaping @MainActor (Double) -> Void) async throws -> Project {
         if v.hasProject == true || v.projectJson != nil {
             let full: Answer = try await API.get("/v1/hub/videos/\(v.id)")
-            guard let raw = full.video.projectJson, let p = JSONValue.object(raw).decoded(Project.self), !p.clips.isEmpty else {
+            guard let raw = full.video.projectJson, var p = JSONValue.object(raw).decoded(Project.self), !p.clips.isEmpty else {
                 throw APIError(status: 409, message: "เปิดไทม์ไลน์ไม่ได้ เก็บร่างต้นฉบับไว้แล้วลองอีกครั้ง")
             }
-            if let here = Projects.shared.open(p.id) { return here }
+            // opened again, it is the same project again
+            if p.id == Project.fresh { p.id = "prj_\(v.id)" }
+            let shelf = Projects.shared
+            if shelf.card(p.id) != nil || shelf.sync.kept(p.id) { return try await shelf.sync.project(p.id) }
             if p.assets.allSatisfy({ AssetFiles.has($0) || AssetFiles.address($0) != nil }) { return p }
         }
         let file = try await ClipLibrary.file(v, progress: progress)

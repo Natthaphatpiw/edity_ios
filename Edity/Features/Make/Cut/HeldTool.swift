@@ -52,6 +52,9 @@ enum ToolShelf {
     }
     static func drop(_ name: String, _ home: URL? = nil) { try? FileManager.default.removeItem(at: file(name, home)) }
 
+    /// what it was asked for goes on under another name
+    static func move(_ name: String, to new: String, _ home: URL) { try? FileManager.default.moveItem(at: file(name, home), to: file(new, home)) }
+
     private struct Request: Decodable { var run: AIRun.Kept }
     /// what a request was for is gone: it stops, and is not charged
     static func discard(_ name: String) {

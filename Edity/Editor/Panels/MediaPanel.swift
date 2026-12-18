@@ -8,14 +8,14 @@ struct MediaPanel: View {
     @State private var fromFiles = false
     @State private var asking: MediaAsset?
     @State private var told = false
-    @State private var lost: MediaAsset?
+    @State private var filling = false
 
     private var files: [MediaAsset] { model.project.assets.filter { $0.source == "upload" && !(layer && $0.isAudio) } }
     private var onMain: Set<String> { Set(model.project.clips(on: model.project.main.id).filter(\.isVideo).compactMap(\.assetId)) }
 
     var body: some View {
         ToolPanel(layer ? "ซ้อนคลิป" : "คลิปของฉัน", model) {
-            PanelHint(layer ? "เลือกรูปหรือวิดีโอมาวางทับคลิปหลักตรงหัวอ่าน" : "วิดีโอ เสียง หรือรูป แนะนำแนวตั้ง 9:16 ไฟล์อยู่ในเครื่องคุณ")
+            PanelHint(layer ? "เลือกรูปหรือวิดีโอมาวางทับคลิปหลักตรงหัวอ่าน" : "วิดีโอ เสียง หรือรูป แนะนำแนวตั้ง 9:16")
             HStack(spacing: 8) {
                 Button { fromPhotos = true } label: { Text("จากคลังรูป").frame(maxWidth: .infinity) }.buttonStyle(.ink)
                 Button { fromFiles = true } label: { Text("จากไฟล์").frame(maxWidth: .infinity) }.buttonStyle(.line)
@@ -38,20 +38,20 @@ struct MediaPanel: View {
                 told = !words.isEmpty
             }
         }
-        .background { Color.clear.modifier(FindAgain(model: model, asset: $lost)) }
+        .background { Color.clear.sheet(isPresented: $filling) { FillSheet(model: model) } }
     }
 
     private func file(_ a: MediaAsset, _ main: Set<String>) -> some View {
         let gone = model.missing.contains(a.id)
         return VStack(alignment: .leading, spacing: 4) {
             Button {
-                if gone { lost = a } else { layer ? model.addLayer(a) : model.add(a) }
+                if gone { filling = true } else { layer ? model.addLayer(a) : model.add(a) }
             } label: {
                 AssetPicture(asset: a).aspectRatio(6 / 5, contentMode: .fit).clipShape(.rect(cornerRadius: 16, style: .continuous))
                     .overlay(alignment: .topTrailing) { Image(systemName: gone ? "questionmark" : "plus").font(.fixed(14, .semibold)).foregroundStyle(.white).frame(width: 30, height: 30).background(.ink, in: .circle).padding(6) }
                     .overlay(alignment: .topLeading) { badge(a, gone).padding(6) }
             }
-            .buttonStyle(Press()).accessibilityLabel(gone ? "ไม่พบไฟล์ \(a.name) กดเพื่อเลือกไฟล์นี้อีกครั้ง" : "เพิ่ม \(a.name) ลงไทม์ไลน์")
+            .buttonStyle(Press()).accessibilityLabel(gone ? "ขาดไฟล์ \(a.name) กดเพื่อใส่ไฟล์" : "เพิ่ม \(a.name) ลงไทม์ไลน์")
             .overlay(alignment: .bottomLeading) {
                 if !gone, a.isImage || (a.isVideo && !main.contains(a.id)) {
                     Button { asking = a } label: { Image(systemName: "text.bubble").font(.fixed(14, .medium)).foregroundStyle(a.userPrompt == nil ? .ink : .white).frame(width: 32, height: 32).background(a.userPrompt == nil ? .white : .skyDeep, in: .circle).lift().frame(width: Metrics.touch, height: Metrics.touch).contentShape(.rect) }
@@ -64,7 +64,7 @@ struct MediaPanel: View {
     }
 
     @ViewBuilder private func badge(_ a: MediaAsset, _ gone: Bool) -> some View {
-        if gone { sign("ไม่พบไฟล์") } else if a.isVideo {
+        if gone { sign("ขาดไฟล์") } else if a.isVideo {
             if a.hasAudio == false || model.checks[a.id]?.level == SoundCheck.Level.none { sign("ไม่มีเสียง").accessibilityLabel("ไฟล์ต้นฉบับนี้ไม่มีเสียงหรือเสียงเงียบสนิท กรุณาตรวจสอบไฟล์") } else if model.checks[a.id]?.level == .low { sign("เสียงเบามาก").accessibilityLabel("เสียงต้นฉบับเบาผิดปกติ แนะนำให้ตรวจสอบไฟล์ต้นฉบับ") }
         }
     }
@@ -117,38 +117,6 @@ private struct PlacingNote: View {
                 .buttonStyle(.inkLarge)
                 Button(asset.userPrompt == nil ? "ข้าม ให้ AI เลือกช่วงเอง" : "ยกเลิก") { dismiss() }.buttonStyle(.lineLarge)
             }
-        }
-    }
-}
-
-/// The file of an asset is not on this phone: picking it again puts it back under the same id.
-struct FindAgain: ViewModifier {
-    let model: EditorModel
-    @Binding var asset: MediaAsset?
-    @State private var wanted: MediaAsset?
-    @State private var photos = false
-    @State private var files = false
-
-    func body(content: Content) -> some View {
-        content
-            .confirmationDialog("ไม่พบไฟล์ในเครื่องนี้", isPresented: Binding { asset != nil } set: { if !$0 { asset = nil } }, titleVisibility: .visible, presenting: asset) { a in
-                if !a.isAudio { Button("เลือกจากคลังรูป") { wanted = a; photos = true } }
-                Button("เลือกจากไฟล์") { wanted = a; files = true }
-            } message: { Text("เลือก “\($0.name)” อีกครั้ง แล้วงานที่ตัดไว้จะกลับมาเหมือนเดิม") }
-            .mediaPicker($photos, kinds: kinds) { back($0.first) }
-            .mediaPicker($files, kinds: kinds, fromFiles: true) { back($0.first) }
-    }
-
-    private var kinds: Set<MediaFile.Kind> { wanted?.isAudio == true ? [.audio] : wanted?.isImage == true ? [.image] : [.video] }
-
-    private func back(_ f: MediaFile?) {
-        guard let f, let a = wanted else { return }
-        wanted = nil
-        Task {
-            do {
-                _ = try await MediaFile.take(f.url, name: a.name, id: a.id, move: true)
-                model.found(a.id)
-            } catch { Problem.show(error) }
         }
     }
 }

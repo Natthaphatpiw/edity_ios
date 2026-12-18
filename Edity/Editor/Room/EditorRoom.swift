@@ -13,7 +13,6 @@ struct EditorRoom: View {
     @State private var maker: PictureMaker
     @State private var tips = EditorTips()
     @State private var full = false
-    @State private var exporting = false
     @State private var exported = false
     @State private var told = false
     @State private var listing = false
@@ -40,8 +39,8 @@ struct EditorRoom: View {
                 layout {
                     VStack(spacing: 0) {
                         Stage(model: model, stage: stage, full: full)
-                            .overlay(alignment: .bottomTrailing) { if !full, !tight, !exporting, model.panel != .chat { ChatCall(model: model, chat: chat, exported: exported, tips: tips, quiet: !stage.isFit).padding(.bottom, StageHandles.room(model, stage)) } }
-                            .overlay(alignment: .top) { if !full { LostFiles(model: model) } }
+                            .overlay(alignment: .bottomTrailing) { if !full, !tight, !model.exporting, model.panel != .chat { ChatCall(model: model, chat: chat, exported: exported, tips: tips, quiet: !stage.isFit).padding(.bottom, StageHandles.room(model, stage)) } }
+                            .overlay(alignment: .top) { if !full { GapNote(model: model) } }
                             .padding(.horizontal, full ? 0 : 12).padding(.vertical, full ? 0 : 4)
                         if !tight { PlayerBar(model: model, full: $full, ask: askTime) }
                     }
@@ -50,13 +49,13 @@ struct EditorRoom: View {
                 }
             }
         }
-        .background { if !exporting, !listing { EditorKeys(model: model, stage: stage, timeline: timeline, full: $full, export: export) } }
+        .background { if !model.exporting, !listing { EditorKeys(model: model, stage: stage, timeline: timeline, full: $full, export: export) } }
         .background { if full { Color.ink.ignoresSafeArea() } else { SkyTop() } }
         // a desk of small tools around a picture: past this size the words push the picture out, so names stay readable by the large content viewer
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .statusBarHidden(full)
         .persistentSystemOverlays(full ? .hidden : .automatic)
-        .overlay { if exporting { ExportScreen(model: model) { withAnimation(.move) { exporting = false } }.transition(Motion.less ? .opacity : .move(edge: .bottom)) } }
+        .overlay { if model.exporting { ExportScreen(model: model) { withAnimation(.move) { model.exporting = false } }.transition(Motion.less ? .opacity : .move(edge: .bottom)) } }
         .sheet(isPresented: $listing) { ProjectList(model: model) }
         .followsKeyboard($typing)
         .alert("ไปที่เวลา", isPresented: $asking) {
@@ -76,13 +75,21 @@ struct EditorRoom: View {
         .task { await AI.shared.load() }
         // what น้อง Edity was doing on this project goes on
         .onAppear { maker.goOn(); chat.goOn() }
-        .onChange(of: model.project.id) { maker.turn(); chat.turn() }
+        .onChange(of: model.project.id) { maker.turn() }
+        .onChange(of: model.opened) { chat.turn() }
+        .onAppear {
+            model.helping = Self.helping(chat, maker)
+            Projects.shared.sync.enter(model)
+        }
         .onDisappear {
             maker.tool.leave()
             chat.leave()
             model.leave()
+            Projects.shared.sync.leave(model)
         }
     }
+
+    private static func helping(_ chat: EditorChat, _ maker: PictureMaker) -> () -> Bool { { [weak chat, weak maker] in chat?.busy == true || maker?.tool.busy == true } }
 
     private func askTime() {
         model.pause()
@@ -116,7 +123,7 @@ struct EditorRoom: View {
         model.pause()
         model.endGesture()
         exported = true
-        withAnimation(.move) { exporting = true }
+        withAnimation(.move) { model.exporting = true }
     }
 
     /// what is open is saved when the room goes away, however it goes
@@ -161,23 +168,5 @@ private struct SoundBreaks: ViewModifier {
                 if n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue { model.pause() }
             }
             .onReceive(NotificationCenter.default.publisher(for: .AVAudioEngineConfigurationChange).receive(on: DispatchQueue.main)) { _ in model.pause() }
-    }
-}
-
-/// Files of the project that are not on this phone, with the way to bring them back.
-private struct LostFiles: View {
-    let model: EditorModel
-    var body: some View {
-        if !model.missing.isEmpty {
-            Button {
-                let lost = model.project.assets.filter { model.missing.contains($0.id) }
-                // what came from the shelves has an address and is fetched again
-                lost.filter { $0.source != "upload" }.forEach { model.found($0.id) }
-                if lost.contains(where: { $0.source == "upload" }) { model.panel = .media }
-            } label: {
-                Text("ไม่พบไฟล์ \(model.missing.count) ไฟล์ในเครื่องนี้ แตะเพื่อเลือกใหม่").font(.app(.small, .medium)).foregroundStyle(.warn).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 16).frame(minHeight: Metrics.touch).background(.warnTint, in: .capsule)
-            }
-            .buttonStyle(Press()).padding(8)
-        }
     }
 }

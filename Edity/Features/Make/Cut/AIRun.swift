@@ -144,6 +144,14 @@ final class HeldCuts {
     func mark(_ slot: String, _ s: HeldState) { states[slot] = s }
     func drop(_ slot: String) { states[slot] = nil; try? FileManager.default.removeItem(at: file(slot)) }
 
+    /// the project goes on under another id, and so does what was asked for on it
+    func move(_ slot: String, to new: String) {
+        guard var h = open(slot) else { return }
+        h.run.projectId = new
+        save(h, new)
+        drop(slot)
+    }
+
     /// the person does not want it any more: what still runs for it stops using credits
     func discard(_ slot: String) {
         guard let h = open(slot) else { return drop(slot) }

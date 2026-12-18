@@ -132,7 +132,7 @@ final class EditorChat {
 
     // MARK: going on later
 
-    @ObservationIgnored private let shelf = Projects.shared.held
+    @ObservationIgnored private var shelf = Projects.shared.held
 
     private func keep(_ r: AIRun) {
         guard keeping, r === run, !r.leaving, var h = asked else { return }
@@ -186,6 +186,7 @@ final class EditorChat {
     /// another project is open now: the conversation is about that one
     func turn() {
         leave()
+        shelf = Projects.shared.held
         messages = []
         goOn()
     }

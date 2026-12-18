@@ -5,8 +5,10 @@ import SwiftUI
 /// The open project and everything the editor's parts share. Every change goes through `commit` or a gesture, so every change can be undone and is saved.
 @MainActor @Observable
 final class EditorModel {
-    private let shelf = Projects.shared
+    @ObservationIgnored private var shelf = Projects.shared
     private(set) var project: Project
+    /// counts the projects that were opened in this room; a copy of the same work is not another one
+    private(set) var opened = 0
     var selection: [String] = [] { didSet { if selection != oldValue { follow() } } }
     private(set) var time = 0.0
     private(set) var playing = false
@@ -33,6 +35,15 @@ final class EditorModel {
     private(set) var checks: [String: SoundCheck] = [:]
     /// asset ids whose file is not on this phone
     private(set) var missing: Set<String> = []
+    /// the files of the open project that are not on this phone
+    var gaps: [MediaAsset] { missing.isEmpty ? [] : project.assets.filter { missing.contains($0.id) } }
+
+    /// the clip is being made into a file
+    var exporting = false
+    /// น้อง Edity works on it
+    @ObservationIgnored var helping: () -> Bool = { false }
+    /// the project must stay as it is for now: what another device did to it waits
+    var atWork: Bool { isGesturing || exporting || helping() }
 
     private(set) var past: [Project] = []
     private(set) var future: [Project] = []
@@ -148,8 +159,31 @@ final class EditorModel {
     func open(_ p: Project) {
         pause()
         saveNow()
+        // who is signed in may have changed while the room was open
+        shelf = Projects.shared
         (selection, past, future, base, time, panel, choosing, blade, picking) = ([], [], [], nil, 0, .timeline, false, false, false)
+        (asked, missing) = ([], [])
         set(p)
+        opened += 1
+        shelf.sync.enter(self)
+    }
+
+    /// Another device worked on it: its version takes the place of this one. The playhead stays, and undo starts again.
+    func refresh(_ p: Project) {
+        saver?.cancel()
+        (past, future, base, saving) = ([], [], nil, false)
+        let old = project
+        project = p
+        selection = selection.filter { p.clip($0) != nil }
+        changed(from: old)
+        if time > length { seek(length) }
+        redraw?()
+    }
+
+    /// The same work goes on as a project of its own: nothing on screen moves, and undo still works.
+    func become(_ id: String, _ name: String) {
+        func copy(_ p: Project) -> Project { var p = p; (p.id, p.name) = (id, name); return p }
+        (project, past, future, base) = (copy(project), past.map(copy), future.map(copy), base.map(copy))
     }
 
     /// the open project was deleted: an empty one takes its place and the old one is not written again
@@ -214,12 +248,12 @@ final class EditorModel {
         picture()
     }
 
-    /// saves, with a fresh picture for the lists of projects
+    /// saves, with a fresh picture for the lists of projects. One with gaps keeps the picture it came with
     func picture() {
         saveNow()
         let p = project
-        guard !p.clips.isEmpty else { return }
-        Task { [shelf] in if let cover = await VideoExport.cover(of: p, side: 480), shelf === Projects.shared, shelf.cards.contains(where: { $0.id == p.id }) { shelf.save(shelf.open(p.id) ?? p, cover: cover) } }
+        guard !p.clips.isEmpty, gaps.isEmpty || shelf.card(p.id)?.cover == nil else { return }
+        Task { [shelf] in if let cover = await VideoExport.cover(of: p, side: 480), shelf === Projects.shared { shelf.patch(p.id) { $0.cover = cover } } }
     }
 
     // MARK: sound and media

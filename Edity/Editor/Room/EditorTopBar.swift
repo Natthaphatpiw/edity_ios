@@ -24,11 +24,11 @@ struct EditorTopBar: View {
             } label: {
                 VStack(spacing: 0) {
                     Text(model.project.name).font(.app(.label, .semibold)).foregroundStyle(.ink).lineLimit(1)
-                    Text(model.saving ? "กำลังบันทึก…" : model.kept ? "บันทึกในเครื่องแล้ว" : "ใส่คลิปแล้วจะบันทึกให้").font(.fixed(12)).foregroundStyle(.ink2).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(state).font(.fixed(12)).foregroundStyle(.ink2).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .frame(maxWidth: .infinity, minHeight: Metrics.touch).contentShape(.rect)
             }
-            .accessibilityLabel("โปรเจกต์ \(model.project.name)")
+            .accessibilityLabel("โปรเจกต์ \(model.project.name) \(state)")
             Button("ส่งออก", action: export).buttonStyle(.inkSmall).disabled(model.length <= 0)
         }
         .padding(.horizontal, 12).padding(.vertical, 4)
@@ -37,6 +37,15 @@ struct EditorTopBar: View {
             Button("บันทึก") { model.rename(name) }
             Button("ยกเลิก", role: .cancel) {}
         }
+    }
+
+    /// saved here first, and then how it stands with the account
+    private var state: String {
+        if model.saving { return "กำลังบันทึก…" }
+        if !model.kept { return "ใส่คลิปแล้วจะบันทึกให้" }
+        let shelf = Projects.shared
+        guard shelf.sync.on, let c = shelf.card(model.project.id) else { return "บันทึกในเครื่องแล้ว" }
+        return shelf.sync.standing(shelf.sync.line(c)).text
     }
 
     private func round(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {

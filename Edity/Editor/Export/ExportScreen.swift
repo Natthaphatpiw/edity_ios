@@ -64,7 +64,7 @@ struct ExportScreen: View {
                 Text("สร้างไฟล์ในเครื่องของคุณ ไม่อัปโหลดไฟล์")
             }
             .font(.app(.small)).foregroundStyle(.ink2)
-            if !model.missing.isEmpty { Note("ไม่พบไฟล์ \(model.missing.count) ไฟล์ในเครื่องนี้ ส่วนที่ใช้ไฟล์นั้นจะว่างในวิดีโอ", .warn) }
+            if !model.gaps.isEmpty { Note("ขาดไฟล์ \(model.gaps.count) ไฟล์ในเครื่องนี้ ส่วนที่ใช้ไฟล์นั้นจะว่างในวิดีโอ", .warn) }
         }
     }
 

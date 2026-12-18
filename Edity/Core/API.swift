@@ -8,6 +8,8 @@ struct APIError: LocalizedError, Equatable {
     var code: String?
     /// what the answer is about, when the server names it: the job that does this already
     var id: String?
+    /// the project as another device saved it, when that came first (409 "conflict")
+    var newer: CloudProject?
 
     var errorDescription: String? { message }
 
@@ -62,12 +64,25 @@ enum API {
         let _: JSONValue = try await call(method, path, body: body)
     }
 
+    /// the answer as it came, for a project: what this app cannot read in it must not get lost
+    static func bytes(_ path: String) async throws -> Data { try await answer("GET", path) }
+
     /// logging and the like: never blocks, never shows an error
     static func quietly(_ method: String, _ path: String, _ body: (any Encodable & Sendable)? = nil) {
         Task.detached { try? await tell(method, path, body) }
     }
 
+    /// a body that is JSON already
+    struct Ready: Encodable { let json: Data }
+
     private static func call<T: Decodable>(_ method: String, _ path: String, query: [String: String?] = [:], body: (any Encodable)? = nil, run: String? = nil, timeout: TimeInterval? = nil, headers: [String: String] = [:]) async throws -> T {
+        let data = try await answer(method, path, query: query, body: body, run: run, timeout: timeout, headers: headers)
+        if T.self == JSONValue.self, data.isEmpty { return JSONValue.null as! T }
+        do { return try JSONDecoder().decode(T.self, from: data) }
+        catch { throw APIError(status: 200, message: "อ่านคำตอบจากเซิร์ฟเวอร์ไม่ได้ ลองอัปเดตแอปแล้วเปิดใหม่") }
+    }
+
+    private static func answer(_ method: String, _ path: String, query: [String: String?] = [:], body: (any Encodable)? = nil, run: String? = nil, timeout: TimeInterval? = nil, headers: [String: String] = [:]) async throws -> Data {
         var parts = URLComponents(url: Hosts.api, resolvingAgainstBaseURL: false)!
         let split = path.split(separator: "?", maxSplits: 1)
         parts.path = String(split[0])
@@ -81,7 +96,7 @@ enum API {
         r.setValue("ios", forHTTPHeaderField: "X-Edity-Platform")
         if let token { r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         if let body {
-            r.httpBody = try JSONEncoder().encode(body)
+            r.httpBody = try (body as? Ready)?.json ?? JSONEncoder().encode(body)
             r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
         if let run, path.hasPrefix("/v1/ai") { r.setValue(run, forHTTPHeaderField: "X-Edity-Run") }
@@ -91,14 +106,12 @@ enum API {
         if http.statusCode == 401, let token, token == Keychain.read(.api) { await Session.shared.ended() }
         guard (200..<300).contains(http.statusCode) else {
             let e = try? JSONDecoder().decode(Failure.self, from: data)
-            throw APIError(status: http.statusCode, message: e?.error ?? (http.statusCode == 413 ? "ไฟล์ใหญ่เกินที่เซิร์ฟเวอร์รับได้" : "เกิดข้อผิดพลาด (HTTP \(http.statusCode))"), code: e?.code, id: e?.id)
+            throw APIError(status: http.statusCode, message: e?.error ?? (http.statusCode == 413 ? "ไฟล์ใหญ่เกินที่เซิร์ฟเวอร์รับได้" : "เกิดข้อผิดพลาด (HTTP \(http.statusCode))"), code: e?.code, id: e?.id, newer: e?.project)
         }
-        if T.self == JSONValue.self, data.isEmpty { return JSONValue.null as! T }
-        do { return try JSONDecoder().decode(T.self, from: data) }
-        catch { throw APIError(status: http.statusCode, message: "อ่านคำตอบจากเซิร์ฟเวอร์ไม่ได้ ลองอัปเดตแอปแล้วเปิดใหม่") }
+        return data
     }
 
-    private struct Failure: Decodable { let error: String?; let code: String?; let id: String? }
+    private struct Failure: Decodable { let error: String?; let code: String?; let id: String?; let project: CloudProject? }
 
     #if DEBUG
     /// the tests answer in the server's place; nil lets the call through

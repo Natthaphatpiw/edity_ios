@@ -34,9 +34,5 @@ enum EditStep {
     static func run(_ name: String, _ body: JSONObject) async throws -> JSONValue { try await API.send("POST", "/v1/edit/\(name)", JSONValue.object(body), timeout: 60) }
 
     /// a project on its way out: numbers and names only, no pictures of the footage
-    static func slim(_ p: Project) -> JSONValue {
-        var p = p
-        p.assets = p.assets.map { var a = $0; a.thumbnail = nil; a.gemini = nil; if a.source == "upload" { a.url = "" }; return a }
-        return JSONValue(encoding: p) ?? .null
-    }
+    static func slim(_ p: Project) -> JSONValue { JSONValue(encoding: p.timeline) ?? .null }
 }

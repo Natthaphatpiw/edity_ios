@@ -19,6 +19,7 @@ final class Session {
                 Router.shared.leave()
             }
             Projects.select(user?.id)
+            Projects.shared.sync.soon(1)
             // a clip that was being cut when the app was closed
             Cut.shared.goOn()
         }

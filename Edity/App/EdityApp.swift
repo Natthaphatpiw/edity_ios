@@ -47,7 +47,10 @@ struct RootView: View {
         .overlay { if config.mustUpdate { UpdateScreen() } }
         .overlay(alignment: .top) { ToastView() }
         .preferredColorScheme(.light)
-        .onChange(of: phase) { _, now in if now == .active { Task { await AppConfig.shared.load(); await RemoteAlerts.shared.resume(); await Waiting.shared.load() } } }
+        .onChange(of: phase) { _, now in
+            if now == .active { Projects.shared.sync.soon(0.5); Task { await AppConfig.shared.load(); await RemoteAlerts.shared.resume(); await Waiting.shared.load() } }
+            if now == .background { Projects.shared.sync.away() }
+        }
     }
 }
 

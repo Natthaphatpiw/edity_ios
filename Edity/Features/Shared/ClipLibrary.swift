@@ -29,9 +29,7 @@ enum ClipLibrary {
     }
 
     static func snapshot(_ p: Project) -> JSONValue? {
-        var p = p
-        p.assets = p.assets.map { a in var a = a; a.thumbnail = nil; a.gemini = nil; if a.source == "upload" { a.url = "" }; return a }
-        guard let d = try? JSONEncoder().encode(p), d.count <= projectLimit else { return nil }
+        guard let d = try? JSONEncoder().encode(p.timeline), d.count <= projectLimit else { return nil }
         return try? JSONDecoder().decode(JSONValue.self, from: d)
     }
 

@@ -23,7 +23,7 @@ struct TimelineCanvas: View {
         .accessibilityRepresentation {
             VStack {
                 ForEach(model.project.clips.sorted { $0.start < $1.start }) { c in
-                    Button("\(c.title(in: model.project)) เริ่ม \(TimeScale.clock(c.start, 1)) ยาว \(Pace.seconds(c.duration))") { model.tap(c.id) }
+                    Button("\(c.assetId.map(model.missing.contains) == true ? "ขาดไฟล์ " : "")\(c.title(in: model.project)) เริ่ม \(TimeScale.clock(c.start, 1)) ยาว \(Pace.seconds(c.duration))") { model.tap(c.id) }
                         .accessibilityAddTraits(model.selection.contains(c.id) ? .isSelected : [])
                 }
             }
@@ -146,11 +146,22 @@ enum Pace {
 
         var within = g
         within.clip(to: shape)
-        if c.isMedia { frames(c, left, box, within) }
+        if lost(c) { stripes(box, within) } else if c.isMedia { frames(c, left, box, within) }
         if c.runs { wave(c, left, box, within) }
         label(c, left, right, box, r, within, picked: picked)
         if picked { frame(c, left, right, box, g, locked: r.track.locked) }
         keys(c, left, right, box, g, picked: picked)
+    }
+
+    private func lost(_ c: Clip) -> Bool { c.assetId.map(model.missing.contains) ?? false }
+    /// its file is not on this phone
+    private func stripes(_ box: CGRect, _ g: GraphicsContext) {
+        var lines = Path()
+        for x in stride(from: box.minX - box.height, to: box.maxX, by: 14) {
+            lines.move(to: CGPoint(x: x, y: box.maxY))
+            lines.addLine(to: CGPoint(x: x + box.height, y: box.minY))
+        }
+        g.stroke(lines, with: .color(.white.opacity(0.16)), lineWidth: 5)
     }
 
     private func frames(_ c: Clip, _ left: CGFloat, _ box: CGRect, _ g: GraphicsContext) {
@@ -196,7 +207,7 @@ enum Pace {
         guard right - left > 26 else { return }
         // the name stays beside the row's button while the clip runs under it
         let at = min(max(left, TimelinePlan.heads) + 8, right - 24), dark = c.isMedia
-        let words = g.resolve(Text(c.title(in: p).replacingOccurrences(of: "\n", with: " ")).font(.fixed(12, .medium)).foregroundStyle(dark ? .white : Color.ink))
+        let words = g.resolve(Text((lost(c) ? "ขาดไฟล์ " : "") + c.title(in: p).replacingOccurrences(of: "\n", with: " ")).font(.fixed(12, .medium)).foregroundStyle(dark ? .white : Color.ink))
         let w = min(words.measure(in: CGSize(width: 400, height: 20)).width, right - at - 30)
         let mid = dark ? box.minY + 13 : box.midY
         if dark { g.fill(Path(roundedRect: CGRect(x: at - 4, y: box.minY + 3, width: 24 + max(0, w > 12 ? w + 4 : 0), height: 20), cornerRadius: 6), with: .color(.ink.opacity(0.7))) }
