@@ -63,7 +63,7 @@ struct HirePane: View {
             }
             .frame(minHeight: Metrics.touch).contentShape(.rect)
         }
-        .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
+        .buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private var nobody: some View {

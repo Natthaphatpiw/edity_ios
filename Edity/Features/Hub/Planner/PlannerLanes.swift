@@ -75,7 +75,7 @@ private struct PlannerCard: View {
                 }
                 .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(Press())
             if let i = entry.item {
                 HStack(spacing: 8) {
                     if temp { Text("กำลังเพิ่ม").font(.app(.small)).foregroundStyle(.ink2) } else {

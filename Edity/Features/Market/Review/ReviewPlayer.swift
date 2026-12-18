@@ -37,7 +37,7 @@ struct ReviewPlayer: View {
                     Button { desk.seek(c.timeSec) } label: {
                         Circle().fill(c.resolved ? Color.good : .skyDeep).frame(width: 14, height: 14).overlay(Circle().strokeBorder(.white, lineWidth: 2.5).padding(-2.5)).frame(width: 36, height: 44).contentShape(.rect)
                     }
-                    .buttonStyle(.plain).position(x: w * min(0.98, max(0.02, c.timeSec / desk.duration)), y: 22)
+                    .buttonStyle(Press()).position(x: w * min(0.98, max(0.02, c.timeSec / desk.duration)), y: 22)
                     .accessibilityLabel("ไปที่ \(Fmt.clock(c.timeSec)) \(c.text)")
                 }
             }

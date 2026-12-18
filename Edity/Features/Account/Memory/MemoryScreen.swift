@@ -18,10 +18,10 @@ struct MemoryScreen: View {
     @ViewBuilder private func content(_ m: CreatorMemory) -> some View {
         Text("แก้หรือลบข้อไหนก็ได้ ข้อที่คุณพิมพ์บอกใน “กฎของฉัน” สำคัญที่สุด จะปิดความจำไว้ชั่วคราวโดยไม่ลบก็ได้").font(.app(.body)).foregroundStyle(.n700).padding(.horizontal, 2)
         Card {
-            SwitchRow("ให้ AI ใช้ความจำตอนตัดคลิป", sub: m.enabled ? "เปิดอยู่ Edity อ่านโน้ตด้านล่างก่อนตัด และจดสิ่งที่คุณแก้ไว้ใช้ครั้งหน้า" : "ปิดอยู่ Edity จะตัดเหมือนเพิ่งรู้จักคุณ ไม่อ่านและไม่จดอะไรเพิ่ม เหมาะกับตอนอยากลองแนวใหม่ ข้อมูลด้านล่างยังอยู่ เปิดกลับมาใช้ต่อได้", on: Binding { m.enabled } set: { turn($0, m) })
+            SavingSwitch("ให้ AI ใช้ความจำตอนตัดคลิป", sub: m.enabled ? "เปิดอยู่ Edity อ่านโน้ตด้านล่างก่อนตัด และจดสิ่งที่คุณแก้ไว้ใช้ครั้งหน้า" : "ปิดอยู่ Edity จะตัดเหมือนเพิ่งรู้จักคุณ ไม่อ่านและไม่จดอะไรเพิ่ม เหมาะกับตอนอยากลองแนวใหม่ ข้อมูลด้านล่างยังอยู่ เปิดกลับมาใช้ต่อได้", on: m.enabled) { try await turn($0, m) }
         }
         Group {
-            RulesCard(notes: m.notes) { await change("PUT", "/v1/me/memory/notes", .object(["notes": .list($0.map { .string($0) })]), said: "บันทึกกฎแล้ว") }
+            RulesCard(notes: m.notes) { memory.set(try await API.send("PUT", "/v1/me/memory/notes", JSONValue.object(["notes": .list($0.map { .string($0) })]))) }
             StylesCard(styles: m.styles) { await change($0, "/v1/me/memory/styles/\($1)", $2, said: nil) }
             HabitsCard(habits: m.habits)
             EventsCard(events: m.events)
@@ -30,13 +30,11 @@ struct MemoryScreen: View {
         if !m.styles.isEmpty || !m.notes.isEmpty || m.habits.edits > 0 { Button("ให้ลืมทั้งหมด") { forgetting = true }.buttonStyle(.danger) }
     }
 
-    private func turn(_ on: Bool, _ m: CreatorMemory) {
+    private func turn(_ on: Bool, _ m: CreatorMemory) async throws {
         var now = m
         now.enabled = on
-        memory.set(now)
-        Task {
-            do { memory.set(try await API.send("PUT", "/v1/me/memory/enabled", ["enabled": on])) } catch { memory.set(m); Problem.show(error) }
-        }
+        withAnimation(.move) { memory.set(now) }
+        do { memory.set(try await API.send("PUT", "/v1/me/memory/enabled", ["enabled": on])) } catch { withAnimation(.move) { memory.set(m) }; throw error }
     }
 
     /// every change answers with the whole memory

@@ -95,26 +95,22 @@ struct OpenForWork: View {
 
     var body: some View {
         Card(spacing: 8) {
-            SwitchRow("เปิดรับงาน", sub: Labels.availability[now], on: Binding { now != "closed" } set: { set($0 ? "open" : "closed") }).padding(.vertical, -6)
-            if now != "closed" { ChipWrap { ForEach(Labels.availability.items.filter { $0.id != "closed" }) { a in Chip(a.label, on: now == a.id) { set(a.id) } } } }
+            SavingSwitch("เปิดรับงาน", sub: Labels.availability[now], on: now != "closed") { try await set($0 ? "open" : "closed") }.padding(.vertical, -6)
+            if now != "closed" { ChipWrap { ForEach(Labels.availability.items.filter { $0.id != "closed" }) { a in Chip(a.label, on: now == a.id) { Task { do { try await set(a.id) } catch { Problem.show(error) } } } } }.allowsHitTesting(!busy) }
         }
-        .allowsHitTesting(!busy)
         .onChange(of: creator.availability) { _, v in if !busy { now = v } }
     }
 
-    private func set(_ to: String) {
+    private func set(_ to: String) async throws {
         guard to != now else { return }
         let was = now
         withAnimation(.move) { now = to }
         busy = true
-        Task {
-            defer { busy = false }
-            do {
-                try await API.tell("PUT", "/v1/hub/profile", JSONValue.object(["availability": .string(to)]))
-                Haptic.done()
-                await Session.shared.refresh()
-            } catch { withAnimation(.move) { now = was }; Problem.show(error) }
-        }
+        defer { busy = false }
+        do {
+            try await API.tell("PUT", "/v1/hub/profile", JSONValue.object(["availability": .string(to)]))
+            await Session.shared.refresh()
+        } catch { withAnimation(.move) { now = was }; throw error }
     }
 }
 

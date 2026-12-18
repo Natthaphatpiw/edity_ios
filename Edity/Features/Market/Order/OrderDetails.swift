@@ -170,7 +170,7 @@ private struct OrderContact: View {
     }
     private func way(_ name: String, _ value: String, _ link: String?) -> some View {
         Row(value, sub: name, trailing: {
-            Button { copy(value, "คัดลอกแล้ว") } label: { Image(systemName: "doc.on.doc").font(.system(size: 16, weight: .medium)).foregroundStyle(.ink).frame(width: 44, height: 44).contentShape(.rect) }.buttonStyle(.plain).accessibilityLabel("คัดลอก\(name)")
+            Button { copy(value, "คัดลอกแล้ว") } label: { Image(systemName: "doc.on.doc").font(.system(size: 16, weight: .medium)).foregroundStyle(.ink).frame(width: 44, height: 44).contentShape(.rect) }.buttonStyle(Press()).accessibilityLabel("คัดลอก\(name)")
             if let u = link.flatMap({ URL(string: $0) }) { Link(destination: u) { Image(systemName: name == "โทร" ? "phone.fill" : "envelope.fill").font(.system(size: 16, weight: .medium)).foregroundStyle(.ink).frame(width: 44, height: 44).contentShape(.rect) }.accessibilityLabel(name == "โทร" ? "โทรออก" : "เขียนอีเมล") }
         })
     }

@@ -198,7 +198,7 @@ struct LoopPlayer: View {
             .overlay(alignment: .bottomTrailing) {
                 if !paused {
                     Button { loud.toggle(); player.isMuted = !loud; if loud { try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback); stopped = false; play() } } label: { Image(systemName: loud ? "speaker.wave.2.fill" : "speaker.slash.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white).frame(width: 44, height: 44).background(.ink.opacity(0.6), in: .circle).padding(10) }
-                        .accessibilityLabel(loud ? "ปิดเสียง" : "เปิดเสียง")
+                        .buttonStyle(Press()).accessibilityLabel(loud ? "ปิดเสียง" : "เปิดเสียง")
                 }
             }
             .shadow(color: .ink.opacity(0.16), radius: 14, y: 8)

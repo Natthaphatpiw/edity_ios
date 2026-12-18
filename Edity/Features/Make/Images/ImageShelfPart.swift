@@ -77,7 +77,7 @@ struct ImageShelfPart: View {
                     .buttonStyle(Press()).accessibilityLabel("ดูภาพ \(g.prompt)").accessibilityAddTraits(g.id == now.id ? .isSelected : [])
                     .overlay(alignment: .topTrailing) {
                         Button { Haptic.pick(); desk.flip(g.id) } label: { Group { if on { Tick() } else { Circle().fill(.white).frame(width: 22, height: 22).overlay { Circle().strokeBorder(.n300, lineWidth: 1.5) } } }.frame(width: 44, height: 44).contentShape(.rect) }
-                            .accessibilityLabel(on ? "เอาออกจากการส่งไปตัดคลิป" : "เลือกส่งไปตัดคลิป").accessibilityAddTraits(on ? .isSelected : [])
+                            .buttonStyle(Press()).accessibilityLabel(on ? "เอาออกจากการส่งไปตัดคลิป" : "เลือกส่งไปตัดคลิป").accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
             }

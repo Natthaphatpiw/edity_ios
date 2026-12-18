@@ -93,7 +93,7 @@ struct PlannerScreen: View {
         if !rows.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
                 Text("มีรายการตัวอย่าง \(rows.count) รายการ และตัวเลขด้านบนนับรวมอยู่ด้วย").font(.app(.small)).foregroundStyle(.ink2)
-                Button("ลบตัวอย่างออก") { Task { for r in rows { await store.remove(r.id) } } }.font(.app(.small, .medium)).foregroundStyle(.skyDeep).frame(minHeight: Metrics.touch).buttonStyle(.plain)
+                Button("ลบตัวอย่างออก") { Task { for r in rows { await store.remove(r.id) } } }.font(.app(.small, .medium)).foregroundStyle(.skyDeep).frame(minHeight: Metrics.touch).buttonStyle(Press())
             }
             .padding(.horizontal, 6)
         }

@@ -75,18 +75,23 @@ struct ReviewLinkRow: View {
 }
 
 /// A question with one clear answer; what the server refuses is said in the sheet itself.
+/// `hold`, "กดค้างเพื่อลบคลิป", where a file or work is gone for good: the answer is held down, not pressed.
 struct AskPanel: View {
     let title: String, text: String, yes: String, no: String
     var deletes = false
+    var hold: String?
     let work: () async throws -> Void
     @State private var bad: String?
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         Panel(title, text) {
             if let bad { Note(bad, .bad) }
-            ActionButton(yes, style: deletes ? .deleteLarge : .inkLarge) { do { try await work(); Haptic.done(); dismiss() } catch { bad = error.thai; Haptic.failed() } }
+            if let hold { HoldButton(title: hold, spoken: yes) { await answer() } } else { ActionButton(yes, style: deletes ? .deleteLarge : .inkLarge) { await answer(); if bad == nil { Haptic.done() } } }
             Button(no) { dismiss() }.buttonStyle(.lineLarge)
         }
+    }
+    private func answer() async {
+        do { bad = nil; try await work(); dismiss() } catch { withAnimation(.move) { bad = error.thai }; Haptic.failed() }
     }
 }
 

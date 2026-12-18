@@ -149,7 +149,7 @@ struct LinesInput: View {
                 ForEach(lines.indices, id: \.self) { i in
                     HStack(spacing: 4) {
                         TextInput("", text: Binding(get: { lines.indices.contains(i) ? lines[i] : "" }, set: { if lines.indices.contains(i) { lines[i] = $0 } }), prompt: prompt, limit: limit)
-                        if lines.count > 1 { Button { lines.remove(at: i) } label: { Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(.ink2).frame(width: 44, height: 44).contentShape(.rect) }.accessibilityLabel("เอาข้อ \(i + 1) ออก") }
+                        if lines.count > 1 { Button { lines.remove(at: i) } label: { Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(.ink2).frame(width: 44, height: 44).contentShape(.rect) }.buttonStyle(Press()).accessibilityLabel("เอาข้อ \(i + 1) ออก") }
                     }
                 }
                 if lines.count < max { Button(add, systemImage: "plus") { lines.append("") }.buttonStyle(.lineSmall) }

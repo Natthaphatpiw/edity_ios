@@ -104,9 +104,9 @@ private struct PrompterStep: View {
     let more: () -> Void
     var body: some View {
         HStack(spacing: 0) {
-            Button(action: less) { Image(systemName: "minus").frame(width: 44, height: 48).contentShape(.rect) }.accessibilityLabel("ลด\(title)")
+            Button(action: less) { Image(systemName: "minus").frame(width: 44, height: 48).contentShape(.rect) }.buttonStyle(Press()).accessibilityLabel("ลด\(title)")
             VStack(spacing: 0) { Text(title).font(.app(.tiny)).foregroundStyle(.n300); Text("\(value)").font(.app(.body, .semibold)).monospacedDigit() }.frame(maxWidth: .infinity).accessibilityElement(children: .combine)
-            Button(action: more) { Image(systemName: "plus").frame(width: 44, height: 48).contentShape(.rect) }.accessibilityLabel("เพิ่ม\(title)")
+            Button(action: more) { Image(systemName: "plus").frame(width: 44, height: 48).contentShape(.rect) }.buttonStyle(Press()).accessibilityLabel("เพิ่ม\(title)")
         }
         .font(.system(size: 16, weight: .semibold)).foregroundStyle(.white).padding(.horizontal, 4).frame(minHeight: 52).background(.white.opacity(0.12), in: .capsule)
     }

@@ -32,7 +32,7 @@ struct PlannerSteps: View {
             Button { draft.set(\.checklist, .checklist, list.filter { $0.id != c.id }, now: true) } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(.ink2).frame(width: 44, height: 44).contentShape(.rect) }
                 .accessibilityLabel("ลบขั้น \(c.text)")
         }
-        .buttonStyle(.plain)
+        .buttonStyle(Press())
     }
 
     private func change(_ id: String, now: Bool = true, _ edit: (inout PlannerCheck) -> Void) {

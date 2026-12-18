@@ -8,6 +8,6 @@ struct QuietButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.app(.small, .medium)).foregroundStyle(colour).opacity(enabled ? 1 : 0.5)
             .frame(minWidth: Metrics.touch, maxWidth: wide ? .infinity : nil, minHeight: Metrics.touch).contentShape(.rect)
-            .scaleEffect(configuration.isPressed ? 0.96 : 1).animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .sinks(configuration.isPressed)
     }
 }

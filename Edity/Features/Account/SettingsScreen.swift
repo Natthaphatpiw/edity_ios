@@ -46,7 +46,7 @@ struct SettingsScreen: View {
             }
             if session.signedIn {
                 Button("ออกจากระบบ") { leaving = true }.buttonStyle(.lineLarge)
-                Button("ลบบัญชี") { Router.shared.go(.accountDelete) }.font(.app(.body, .medium)).foregroundStyle(.bad).buttonStyle(.plain).frame(maxWidth: .infinity, minHeight: Metrics.touch)
+                Button("ลบบัญชี") { Router.shared.go(.accountDelete) }.font(.app(.body, .medium)).foregroundStyle(.bad).buttonStyle(Press()).frame(maxWidth: .infinity, minHeight: Metrics.touch)
             }
         }
         .confirmationDialog("ออกจากระบบเครื่องนี้?", isPresented: $leaving, titleVisibility: .visible) {

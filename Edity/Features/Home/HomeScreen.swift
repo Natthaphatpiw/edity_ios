@@ -65,7 +65,7 @@ struct HomeScreen: View {
                             HStack(alignment: .firstTextBaseline, spacing: 6) { Text("\(when(next)) \(next.title)").lineLimit(2).multilineTextAlignment(.leading); Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)) }
                                 .font(.app(.small, .medium)).foregroundStyle(.n700).frame(minHeight: Metrics.touch).contentShape(.rect)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(Press())
                     } else { Text("ใส่คลิปแล้วให้ Edity ตัด\nหรือเลือกเครื่องมือด้านล่าง").font(.app(.small)).foregroundStyle(.n700) }
                 }
                 .fixedSize(horizontal: false, vertical: true)

@@ -69,7 +69,7 @@ private struct OrderHead: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: Metrics.touch, alignment: .leading).contentShape(.rect)
                 }
-                .buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityHint(d.isBuyer ? "เปิดโปรไฟล์ครีเอเตอร์" : "")
+                .buttonStyle(Press()).accessibilityElement(children: .combine).accessibilityHint(d.isBuyer ? "เปิดโปรไฟล์ครีเอเตอร์" : "")
                 // the name of who it is with comes first: in large text this button is a picture
                 if both { EmptyView() }
                 else if type > .xLarge { RoundButton(details ? "bubble.left" : "list.bullet", details ? "แชท" : "รายละเอียด") { Haptic.pick(); withAnimation(.move) { details.toggle() } } }
@@ -120,7 +120,7 @@ private struct OrderFoot: View {
         HStack(alignment: .bottom, spacing: 8) {
             TextField("", text: $desk.words, prompt: Text(desk.asCreator ? "ตอบแทนครีเอเตอร์" : "พิมพ์ข้อความ").foregroundStyle(.muted), axis: .vertical)
                 .lineLimit(1...4).focused($writing).font(.app(.body)).foregroundStyle(.ink).tint(.skyDeep)
-                .padding(.horizontal, 18).padding(.vertical, 12).frame(minHeight: 48).background(.white, in: .rect(cornerRadius: 24, style: .continuous)).lift().tapToType()
+                .padding(.horizontal, 18).padding(.vertical, 12).frame(minHeight: 48).background(.white, in: .rect(cornerRadius: 24, style: .continuous)).typedBox(24).lift()
                 .accessibilityLabel("ข้อความ")
                 .onChange(of: desk.words) { _, t in if t.count > 1000 { desk.words = String(t.prefix(1000)) } }
             SendButton(off: desk.words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {

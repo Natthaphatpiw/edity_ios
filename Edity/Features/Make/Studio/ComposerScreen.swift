@@ -198,7 +198,7 @@ private struct FromNote: View {
     var body: some View {
         HStack(spacing: 4) {
             Text("\(Text(from).fontWeight(.medium)) ใส่ไว้ในช่องคำสั่งแล้ว เลือกคลิปที่ถ่ายได้เลย").font(.app(.small)).foregroundStyle(.ink).frame(maxWidth: .infinity, alignment: .leading)
-            Button(action: drop) { Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(.ink2).frame(width: 44, height: 44).contentShape(.rect) }.accessibilityLabel("ไม่ใช้")
+            Button(action: drop) { Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(.ink2).frame(width: 44, height: 44).contentShape(.rect) }.buttonStyle(Press()).accessibilityLabel("ไม่ใช้")
         }
         .padding(.leading, 14).padding(.vertical, 4).background(.noteSky, in: .rect(cornerRadius: 16, style: .continuous))
     }

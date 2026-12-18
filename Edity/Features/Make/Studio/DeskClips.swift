@@ -199,7 +199,7 @@ private struct DeskClip: View {
 struct RemoveMark: View {
     let label: String
     let action: () -> Void
-    var body: some View { Button(action: action) { Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.white).frame(width: 26, height: 26).background(.ink.opacity(0.72), in: .circle).frame(width: 44, height: 44).contentShape(.rect) }.accessibilityLabel(label) }
+    var body: some View { Button(action: action) { Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.white).frame(width: 26, height: 26).background(.ink.opacity(0.72), in: .circle).frame(width: 44, height: 44).contentShape(.rect) }.buttonStyle(Press()).accessibilityLabel(label) }
 }
 
 struct AddTile: View {

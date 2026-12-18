@@ -15,7 +15,7 @@ struct WorkScreen: View {
             Segmented([(WorkSide.take, "รับงาน"), (.hire, "จ้างงาน")], value: $router.workSide)
             if searching || !query.wrappedValue.isEmpty {
                 SearchField(text: query, prompt: router.workSide == .take ? "ค้นหา เช่น เซรั่ม, ร้านอาหาร" : "ค้นหา เช่น สกินแคร์, รีวิวอาหาร").focused($typing)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .transition(.slides(from: .top))
             }
             if router.workSide == .take { JobsPane(board: jobs) } else { HirePane(board: hire) }
         } trailing: {

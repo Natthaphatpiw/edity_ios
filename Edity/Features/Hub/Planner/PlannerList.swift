@@ -27,7 +27,7 @@ struct PlannerList: View {
                     HStack(spacing: 6) { Text("วันที่ " + (newestFirst ? "ใหม่ไปเก่า" : "เก่าไปใหม่")); Image(systemName: newestFirst ? "arrow.down" : "arrow.up").font(.system(size: 12, weight: .semibold)) }
                         .font(.app(.small, .medium)).foregroundStyle(.ink).frame(minHeight: Metrics.touch).contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(Press())
             }
             .padding(.horizontal, 6)
             Card {
@@ -50,7 +50,7 @@ struct PlannerList: View {
                 }
                 .multilineTextAlignment(.leading).contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(RowPress())
             Flow(spacing: 8) {
                 if let i = e.item, !temp {
                     if i.kind != .income { StepMenu(title: "สถานะของ “\(i.title)”", steps: Labels.plannerStatus, value: i.status.rawValue) { PlannerStore.shared.change(i.id, ["status": .string($0)]) } }

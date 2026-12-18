@@ -40,7 +40,7 @@ struct MonthMoney: View {
                 }
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(RowPress())
             VStack(spacing: 0) {
                 line("รอรับเงิน", sums.waiting.isEmpty ? "ไม่มีที่ค้างรับ" : "ยังไม่เข้า \(sums.waiting.count) รายการ", Fmt.baht(sums.waitingTotal), .waiting)
                 line("งานที่ต้องส่งใน 7 วัน", "นับจากวันนี้", "\(sums.due.count) งาน", .due)
@@ -67,7 +67,7 @@ struct MonthMoney: View {
                 }
                 .padding(.vertical, 10).frame(minHeight: 56).contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(RowPress())
         }
     }
 

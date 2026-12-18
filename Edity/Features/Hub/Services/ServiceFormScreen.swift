@@ -85,12 +85,15 @@ private struct ServiceEditor: View {
         dismiss()
     }
 
+    private var shortTitle: String? { ServiceDraft.length(f.title) < 8 ? "อย่างน้อย 8 ตัวอักษร" : nil }
+    private var shortText: String? { ServiceDraft.length(f.description) < 30 ? "อย่างน้อย 30 ตัวอักษร" : nil }
+
     private var about: some View {
         FormCard("บริการนี้คืออะไร") {
-            TextInput("ชื่อบริการ", text: $f.title, help: "บอกสิ่งที่ลูกค้าได้ เช่น รีวิวสกินแคร์ลง TikTok 1 คลิป พร้อมปักตะกร้า", error: tried && ServiceDraft.length(f.title) < 8 ? "อย่างน้อย 8 ตัวอักษร" : nil, lines: 1...3, limit: 100)
+            TextInput("ชื่อบริการ", text: $f.title, help: "บอกสิ่งที่ลูกค้าได้ เช่น รีวิวสกินแคร์ลง TikTok 1 คลิป พร้อมปักตะกร้า", error: tried ? shortTitle : nil, lines: 1...3, limit: 100) { shortTitle }
             Field("หมวด") { ChipPicks(Labels.marketCategories, picked: Binding { [f.category] } set: { if let c = $0.first { f.category = c } }, single: true) }
             Field("ลงงานที่ช่องไหน", error: tried && f.platforms.isEmpty ? "เลือกอย่างน้อยหนึ่งที่" : nil) { ChipPicks(Labels.platforms, picked: $f.platforms, max: 4) }
-            TextInput("รายละเอียด", text: $f.description, help: "ทำอะไรให้บ้าง ขั้นตอนเป็นอย่างไร ต้องการอะไรจากลูกค้า (สินค้า บรีฟ ข้อห้าม)", error: tried && ServiceDraft.length(f.description) < 30 ? "อย่างน้อย 30 ตัวอักษร" : nil, lines: 5...16, limit: 3000)
+            TextInput("รายละเอียด", text: $f.description, help: "ทำอะไรให้บ้าง ขั้นตอนเป็นอย่างไร ต้องการอะไรจากลูกค้า (สินค้า บรีฟ ข้อห้าม)", error: tried ? shortText : nil, lines: 5...16, limit: 3000) { shortText }
             Field("รูปปก", help: "ไม่บังคับ ภาพจากคลิปที่เคยทำ ช่วยให้นายจ้างเห็นงานก่อนกดเข้ามา") { PictureInput("ใส่รูปปก", address: $f.cover) }
         }
     }
@@ -109,7 +112,7 @@ private struct ServiceEditor: View {
                     HStack {
                         Text("แพ็กเกจ \(i + 1)").font(.app(.lead, .semibold)).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
                         Spacer()
-                        if f.packages.count > 1 { Button("เอาออก", systemImage: "trash") { withAnimation(.move) { f.packages.removeAll { $0.id == p.id } } }.font(.app(.small)).foregroundStyle(.ink2).frame(minHeight: Metrics.touch).buttonStyle(.plain).accessibilityLabel("เอาแพ็กเกจ \(i + 1) ออก") }
+                        if f.packages.count > 1 { Button("เอาออก", systemImage: "trash") { withAnimation(.move) { f.packages.removeAll { $0.id == p.id } } }.font(.app(.small)).foregroundStyle(.ink2).frame(minHeight: Metrics.touch).buttonStyle(Press()).accessibilityLabel("เอาแพ็กเกจ \(i + 1) ออก") }
                     }
                     PackFields(pack: pack(p), tried: tried, fee: fee, buyerPct: fees.now.buyerPct)
                 }
@@ -133,7 +136,7 @@ private struct ServiceEditor: View {
                     HStack {
                         Text("ข้อที่ \(i + 1)").font(.app(.body, .medium)).foregroundStyle(.ink)
                         Spacer()
-                        Button { withAnimation(.move) { f.faq.removeAll { $0.id == q.id } } } label: { Image(systemName: "trash").font(.system(size: 16)).foregroundStyle(.ink2).frame(width: 44, height: 44) }.accessibilityLabel("ลบข้อที่ \(i + 1)")
+                        Button { withAnimation(.move) { f.faq.removeAll { $0.id == q.id } } } label: { Image(systemName: "trash").font(.system(size: 16)).foregroundStyle(.ink2).frame(width: 44, height: 44).contentShape(.rect) }.buttonStyle(Press()).accessibilityLabel("ลบข้อที่ \(i + 1)")
                     }
                     TextInput("คำถาม", text: question(q).q, lines: 1...3, limit: 120)
                     TextInput("คำตอบ", text: question(q).a, lines: 2...6, limit: 400)
@@ -152,11 +155,7 @@ private struct PackFields: View {
 
     var body: some View {
         TextInput("ชื่อแพ็กเกจ", text: $pack.name, limit: 40)
-        VStack(alignment: .leading, spacing: 6) {
-            NumberInput("ราคา", value: $pack.price, unit: "บาท")
-            if tried, !pack.priceOk { Text("100 ถึง 1,000,000 บาท").font(.app(.small)).foregroundStyle(.bad) }
-            else if pack.price >= 100 { Text("คุณได้รับ \(Fmt.baht(pack.price * (1 - fee / 100))) นายจ้างจ่าย \(Fmt.baht(pack.price * (1 + buyerPct / 100))) (รวมค่าบริการฝั่งนายจ้าง \(pct(buyerPct)))").font(.app(.small)).monospacedDigit().foregroundStyle(.ink2) }
-        }
+        NumberInput("ราคา", value: $pack.price, unit: "บาท", help: pack.price < 100 ? nil : "คุณได้รับ \(Fmt.baht(pack.price * (1 - fee / 100))) นายจ้างจ่าย \(Fmt.baht(pack.price * (1 + buyerPct / 100))) (รวมค่าบริการฝั่งนายจ้าง \(pct(buyerPct)))", error: tried ? badPrice : nil) { badPrice }
         VStack(alignment: .leading, spacing: 6) {
             LinesInput("ลูกค้าได้อะไร", lines: $pack.deliverables, prompt: "เช่น คลิปแนวตั้ง 30-45 วินาที 1 คลิป")
             if tried, pack.lines.isEmpty { Text("ใส่อย่างน้อยหนึ่งข้อ").font(.app(.small)).foregroundStyle(.bad) }
@@ -166,8 +165,10 @@ private struct PackFields: View {
         TextInput("คำอธิบายสั้น", text: $pack.description, prompt: "แพ็กเกจนี้เหมาะกับใคร", lines: 1...4, limit: 200)
     }
 
+    private var badPrice: String? { pack.priceOk ? nil : "100 ถึง 1,000,000 บาท" }
+
     @ViewBuilder private var span: some View {
-        NumberInput("ส่งงานภายใน", value: Binding(get: { pack.days }, set: { pack.days = min(90, $0) }), unit: "วัน").frame(minWidth: 130)
-        NumberInput("แก้งานได้", value: Binding(get: { pack.revisions }, set: { pack.revisions = min(10, $0) }), unit: "ครั้ง").frame(minWidth: 130)
+        StepInput("ส่งงานภายใน", value: $pack.days, in: 1...90, unit: "วัน").frame(minWidth: 150)
+        StepInput("แก้งานได้", value: $pack.revisions, in: 0...10, unit: "ครั้ง").frame(minWidth: 150)
     }
 }

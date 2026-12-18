@@ -51,7 +51,7 @@ struct StylesCard: View {
                 }
                 .frame(minHeight: Metrics.touch).contentShape(.rect)
             }
-            .buttonStyle(.plain).accessibilityAddTraits(s.isDefault ? .isSelected : [])
+            .buttonStyle(RowPress()).accessibilityAddTraits(s.isDefault ? .isSelected : [])
         }
         .padding(.vertical, 12)
     }

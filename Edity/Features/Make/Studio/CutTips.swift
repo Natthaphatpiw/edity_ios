@@ -71,7 +71,7 @@ struct TipCard: View {
                 Text("เกร็ดระหว่างรอ \(Text("\(at + 1)/\(tips.count)").foregroundStyle(.muted))").font(.app(.small)).monospacedDigit().foregroundStyle(.ink2)
                 Text(tips[at]).font(.app(.body)).foregroundStyle(.ink).id(at).transition(.opacity).frame(maxWidth: .infinity, minHeight: 52, alignment: .topLeading)
             }
-            Button { next() } label: { Image(systemName: "chevron.right").font(.system(size: 15, weight: .semibold)).foregroundStyle(.ink2).frame(width: 44, height: 44).background(.white, in: .circle).lift() }.accessibilityLabel("เกร็ดถัดไป")
+            Button { next() } label: { Image(systemName: "chevron.right").font(.system(size: 15, weight: .semibold)).foregroundStyle(.ink2).frame(width: 44, height: 44).background(.white, in: .circle).lift() }.buttonStyle(Press()).accessibilityLabel("เกร็ดถัดไป")
         }
         .padding(.leading, 16).padding(.trailing, 12).padding(.vertical, 14)
         .background(.n100, in: .rect(cornerRadius: Metrics.innerRadius, style: .continuous))

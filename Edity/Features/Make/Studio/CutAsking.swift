@@ -102,7 +102,7 @@ private struct QuestionRow: View {
                 }
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain).accessibilityHint(open ? "" : "เปิดคำถาม")
+            .buttonStyle(Press()).accessibilityHint(open ? "" : "เปิดคำถาม")
             if open {
                 QuestionControl(q: q, one: one)
                 if let next { Button("ข้อต่อไป", action: next).buttonStyle(.line).environment(\.inCard, false) }

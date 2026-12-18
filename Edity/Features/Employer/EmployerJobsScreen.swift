@@ -52,7 +52,7 @@ struct EmployerJobsScreen: View {
                     }
                     .frame(minHeight: Metrics.touch).contentShape(.rect)
                 }
-                .buttonStyle(.plain).accessibilityValue(showClosed ? "เปิดอยู่" : "ปิดอยู่")
+                .buttonStyle(RowPress()).accessibilityValue(showClosed ? "เปิดอยู่" : "ปิดอยู่")
                 if showClosed { Rows(closed) { j in Row(j.title, sub: "ปิดรับแล้ว ได้ \(Int(j.proposalCount)) ข้อเสนอ ลงเมื่อ \(Fmt.thai(j.createdAt))", action: { Router.shared.go(.job(j.id)) }) } }
             }
         }

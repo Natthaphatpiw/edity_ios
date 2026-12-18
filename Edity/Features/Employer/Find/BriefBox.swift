@@ -37,7 +37,7 @@ struct BriefBox: View {
                 }
                 .frame(minHeight: 44).contentShape(.rect)
             }
-            .buttonStyle(.plain).disabled(busy).accessibilityValue(picked > 0 ? "ตั้งไว้ \(picked) ข้อ" : "")
+            .buttonStyle(RowPress()).disabled(busy).accessibilityValue(picked > 0 ? "ตั้งไว้ \(picked) ข้อ" : "")
             if let limit { PlanLimitNote(message: limit, lifted: { self.limit = nil }) }
             Button { find() } label: {
                 HStack(spacing: 10) { if busy { ProgressView().tint(.white) }; Text(busy ? "กำลังหา" : "หาครีเอเตอร์จากบรีฟนี้") }

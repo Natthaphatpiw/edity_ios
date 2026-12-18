@@ -94,7 +94,7 @@ struct CampaignMemberRow: View {
         } else {
             HStack(spacing: 20) {
                 if member.status == .applied, !campaign.ended, campaign.jobRemoved != true { Button("จ้างคนนี้") { hiring = true }.buttonStyle(.lineSmall) }
-                Button("เอาออก") { removing = true }.font(.app(.small, .medium)).foregroundStyle(.ink2).buttonStyle(.plain).frame(minHeight: Metrics.touch).contentShape(.rect).accessibilityLabel("เอา \(name) ออก")
+                Button("เอาออก") { removing = true }.font(.app(.small, .medium)).foregroundStyle(.ink2).buttonStyle(Press()).frame(minHeight: Metrics.touch).contentShape(.rect).accessibilityLabel("เอา \(name) ออก")
             }
         }
     }

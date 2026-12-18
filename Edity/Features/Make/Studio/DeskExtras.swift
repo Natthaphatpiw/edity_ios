@@ -59,7 +59,7 @@ private struct Tray<Buttons: View>: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Button { told = true } label: { Image(systemName: "info.circle").font(.system(size: 18)).foregroundStyle(.muted).frame(width: 44, height: 44).contentShape(.rect) }
-                    .accessibilityLabel("เครดิตที่ใช้ของ\(title)")
+                    .buttonStyle(Press()).accessibilityLabel("เครดิตที่ใช้ของ\(title)")
                     .popover(isPresented: $told) { Text(info).font(.app(.small)).foregroundStyle(.ink).frame(width: 290, alignment: .leading).fixedSize(horizontal: false, vertical: true).padding(18).presentationCompactAdaptation(.popover) }
             }
             ForEach(items) { x in
@@ -76,7 +76,7 @@ private struct Tray<Buttons: View>: View {
                         .contentShape(.rect)
                     }
                     .buttonStyle(Press())
-                    Button { withAnimation(.move) { CutDesk.shared.remove(x) } } label: { Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(.ink2).frame(width: 44, height: 44).contentShape(.rect) }.accessibilityLabel("เอา \(x.file.name) ออก")
+                    Button { withAnimation(.move) { CutDesk.shared.remove(x) } } label: { Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(.ink2).frame(width: 44, height: 44).contentShape(.rect) }.buttonStyle(Press()).accessibilityLabel("เอา \(x.file.name) ออก")
                 }
                 .padding(8).background(.n100, in: .rect(cornerRadius: 18, style: .continuous))
             }

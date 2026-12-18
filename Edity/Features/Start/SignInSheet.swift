@@ -189,7 +189,7 @@ struct PasswordInput: View {
         Field(title, help: new ? "อย่างน้อย 8 ตัวอักษร" : nil, error: problem ?? (new && !text.isEmpty && text.count < 8 ? "รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร" : nil)) {
             HStack {
                 Group { if shown { TextField("", text: $text) } else { SecureField("", text: $text) } }.textContentType(new ? .newPassword : .password).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityLabel(title)
-                Button { shown.toggle() } label: { Image(systemName: shown ? "eye.slash" : "eye").foregroundStyle(.ink2).frame(width: 44, height: 44).contentShape(.rect) }.accessibilityLabel(shown ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน")
+                Button { shown.toggle() } label: { Image(systemName: shown ? "eye.slash" : "eye").foregroundStyle(.ink2).frame(width: 44, height: 44).contentShape(.rect) }.buttonStyle(Press()).padding(.vertical, -10).accessibilityLabel(shown ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน")
             }
             .fieldBox(bad: problem != nil)
         }

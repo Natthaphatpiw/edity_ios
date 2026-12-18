@@ -26,7 +26,7 @@ struct PictureInput: View {
             .buttonStyle(Press()).accessibilityLabel(has ? "เปลี่ยนรูป" : title)
             VStack(alignment: .leading, spacing: 2) {
                 TextLink(has ? "เปลี่ยนรูป" : title) { picking = true }
-                if has, !busy { Button("เอาออก") { local = nil; address = "" }.font(.app(.small)).foregroundStyle(.ink2).frame(minHeight: Metrics.touch).buttonStyle(.plain) }
+                if has, !busy { Button("เอาออก") { local = nil; address = "" }.font(.app(.small)).foregroundStyle(.ink2).frame(minHeight: Metrics.touch).buttonStyle(Press()) }
             }
             Spacer(minLength: 0)
         }

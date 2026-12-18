@@ -17,7 +17,7 @@ struct NameScreen: View {
                         PhotosPicker(selection: $item, matching: .images) { Text(changing ? "กำลังเปลี่ยนรูป" : "เปลี่ยนรูป") }
                             .buttonStyle(.lineSmall).disabled(changing)
                         if image?.isEmpty == false {
-                            Button("ลบรูป") { Task { await set(nil) } }.buttonStyle(.lineSmall).disabled(changing)
+                            ActionButton("ลบรูป", busy: "กำลังลบ", style: .lineSmall) { await set(nil) }.disabled(changing)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

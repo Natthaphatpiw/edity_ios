@@ -30,7 +30,7 @@ struct KitPage: View {
     }
 
     @ViewBuilder private var branding: some View {
-        if use == .live { Button { Router.shared.go(.forCreators) } label: { (Text("ทำมีเดียคิทของคุณฟรีที่ ") + Text("Edity").underline()).frame(minHeight: Metrics.touch).frame(maxWidth: .infinity) }.buttonStyle(.plain).font(.app(.small)).foregroundStyle(theme.soft) }
+        if use == .live { Button { Router.shared.go(.forCreators) } label: { (Text("ทำมีเดียคิทของคุณฟรีที่ ") + Text("Edity").underline()).frame(minHeight: Metrics.touch).frame(maxWidth: .infinity) }.buttonStyle(Press()).font(.app(.small)).foregroundStyle(theme.soft) }
         else { Text("ทำมีเดียคิทของคุณฟรีที่ Edity").font(.app(.small)).foregroundStyle(theme.soft).padding(.vertical, 8) }
     }
 }

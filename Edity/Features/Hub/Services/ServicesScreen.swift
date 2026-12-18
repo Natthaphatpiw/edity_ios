@@ -26,7 +26,7 @@ struct ServicesScreen: View {
                 if items.isEmpty {
                     Card { EmptyNote(.store, "ยังไม่มีบริการ", "บริการคือสิ่งที่คุณรับทำเป็นประจำ เช่น รีวิวสินค้า 1 คลิป ตั้งราคาและวันส่งไว้ครั้งเดียว ไม่ต้องตอบคำถามเรื่องราคาซ้ำทุกครั้ง", button: "ลงบริการแรก") { Router.shared.go(.serviceEdit(nil)) } }
                 } else {
-                    ForEach(items) { s in OwnServiceCard(service: s, open: open, change: { try await change(s, $0) }, delete: { leaving = s }) }
+                    ForEach(items) { s in OwnServiceCard(service: s, open: open, turn: { try await turn(s, on: $0) }, delete: { leaving = s }) }
                     if items.count >= Self.most { Text("ลงบริการได้สูงสุด \(Self.most) รายการ ลบหรือรวมรายการที่ไม่ใช้ก่อนเพิ่มใหม่").font(.app(.small)).foregroundStyle(.ink2).padding(.horizontal, 4) }
                 }
                 Text("นายจ้างสั่งได้เลยแล้วจ่ายผ่าน Safe Pay Edity หักค่าบริการ \(pct(fee)) จากยอดที่คุณตั้งเมื่องานจบ").font(.app(.small)).foregroundStyle(.ink2).padding(.horizontal, 4)
@@ -36,7 +36,7 @@ struct ServicesScreen: View {
             if !items.isEmpty, items.count < Self.most { Button("ลงบริการใหม่") { Router.shared.go(.serviceEdit(nil)) }.buttonStyle(.inkLarge) }
         }
         .sheet(item: $leaving) { s in
-            AskPanel(title: "ลบบริการนี้?", text: "“\(s.title)” จะหายไปจากรายการบริการของคุณ", yes: "ลบ", no: "ไม่ลบ", deletes: true) {
+            AskPanel(title: "ลบบริการนี้?", text: "“\(s.title)” จะหายไปจากรายการบริการของคุณ กู้คืนไม่ได้", yes: "ลบบริการ", no: "ไม่ลบ", hold: "กดค้างเพื่อลบบริการ") {
                 try await API.tell("DELETE", "/v1/hub/services/\(s.id)")
                 if var p = services.value { p.items.removeAll { $0.id == s.id }; withAnimation(.move) { services.set(p) } }
             }
@@ -48,10 +48,13 @@ struct ServicesScreen: View {
     private func read() async { async let a: Void = services.load(); async let b: Void = overview.load(); _ = await (a, b) }
 
     private struct One: Decodable { let service: CreatorService }
-    private func change(_ s: CreatorService, _ body: JSONValue) async throws {
-        let a: One = try await API.send("PUT", "/v1/hub/services/\(s.id)", body)
-        if var p = services.value, let i = p.items.firstIndex(where: { $0.id == s.id }) { p.items[i] = a.service; withAnimation(.move) { services.set(p) } }
-        Haptic.done()
+    /// shows at once; what the server refuses goes back, and the caller says why
+    private func turn(_ s: CreatorService, on: Bool) async throws {
+        func put(_ x: CreatorService) { if var p = services.value, let i = p.items.firstIndex(where: { $0.id == s.id }) { p.items[i] = x; withAnimation(.move) { services.set(p) } } }
+        var now = s
+        now.status = on ? "published" : "paused"
+        put(now)
+        do { let a: One = try await API.send("PUT", "/v1/hub/services/\(s.id)", on ? ["publish": true] : ["status": "paused"]); put(a.service) } catch { put(s); throw error }
     }
 
     /// paid: the profile comes up first in search for a while. Shown only where it is sold.
@@ -68,10 +71,11 @@ struct ServicesScreen: View {
 private struct OwnServiceCard: View {
     let service: CreatorService
     let open: Bool
-    let change: (JSONValue) async throws -> Void
+    let turn: (Bool) async throws -> Void
     let delete: () -> Void
     private var live: Bool { service.status == "published" && !service.removed }
     /// what was taken down cannot be edited: its card opens the page as it was
+    private func change(to on: Bool) { Task { do { try await turn(on) } catch { Problem.show(error) } } }
     private func openIt() { Router.shared.go(service.removed ? .service(service.id) : .serviceEdit(service.id)) }
 
     var body: some View {
@@ -100,20 +104,25 @@ private struct OwnServiceCard: View {
                 Flow(spacing: 8) {
                     if service.removed { Button("ดูบริการ", action: openIt).buttonStyle(.lineSmall) }
                     else if live { Button("ดูหน้าขาย") { Router.shared.go(.service(service.id)) }.buttonStyle(.lineSmall) }
-                    else { ActionButton("เปิดขาย", busy: "กำลังเปิด", style: .lineSmall) { try await change(["publish": true]) }.disabled(!open) }
                     if !service.removed { Button("แก้ไข", action: openIt).buttonStyle(.lineSmall) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if live || service.orders == 0 {
+                if live || service.orders == 0 || switches {
                     Menu {
-                        if live { Button("ปิดการขายชั่วคราว", systemImage: "pause") { Task { do { try await change(["status": "paused"]) } catch { Problem.show(error) } } } }
+                        if switches { Button(live ? "พักการขาย" : "เปิดขาย", systemImage: live ? "pause" : "play") { change(to: !live) } }
                         if live { ShareLink(item: siteLink("/hire/services/\(service.id)")) { Label("ส่งต่อหน้าขาย", systemImage: "square.and.arrow.up") } }
                         if service.orders == 0 { Button("ลบ", systemImage: "trash", role: .destructive, action: delete) }
                     } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).foregroundStyle(.ink).frame(width: 44, height: 44).contentShape(.rect) }
                     .accessibilityLabel("ตัวเลือกของ \(service.title)")
                 }
             }
-            if !live, !open, !service.removed { Text("เปิดโปรไฟล์ก่อน แล้วค่อยเปิดขาย").font(.app(.small)).foregroundStyle(.ink2) }
+            if !service.removed {
+                Hairline()
+                SavingSwitch("เปิดขาย", sub: live ? nil : open ? "นายจ้างยังไม่เห็นบริการนี้" : "เปิดโปรไฟล์ก่อน แล้วค่อยเปิดขาย", on: live, save: turn).disabled(!switches).padding(.vertical, -6)
+            }
         }
+        .swipes(switches ? [SwipeAction(live ? "พัก" : "เปิด", live ? "pause.fill" : "play.fill", live ? .plain : .good) { change(to: !live) }] : [])
     }
+    /// a draft may open only once the profile is open
+    private var switches: Bool { !service.removed && (live || open) }
 }

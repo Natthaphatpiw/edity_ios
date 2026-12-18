@@ -104,7 +104,7 @@ private struct OpeningsFromClip<Top: View>: View {
                         }
                         .frame(minHeight: 44).contentShape(.rect)
                     }
-                    .buttonStyle(.plain).accessibilityAddTraits(p.on ? .isSelected : [])
+                    .buttonStyle(RowPress()).accessibilityAddTraits(p.on ? .isSelected : [])
                     TextInput("ข้อความขึ้นจอ", text: $p.hook.headline, limit: 60)
                 }
                 .padding(.vertical, 14).opacity(p.on ? 1 : 0.6)

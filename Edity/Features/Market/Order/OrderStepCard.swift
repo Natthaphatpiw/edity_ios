@@ -79,7 +79,7 @@ struct TickRow: View {
             }
             .padding(.vertical, 10).frame(minHeight: Metrics.touch).contentShape(.rect)
         }
-        .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
+        .buttonStyle(RowPress()).accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
@@ -103,7 +103,7 @@ struct Folded<Content: View>: View {
                 }
                 .frame(minHeight: Metrics.touch).contentShape(.rect)
             }
-            .buttonStyle(.plain).accessibilityValue(open ? "เปิดอยู่" : "ปิดอยู่")
+            .buttonStyle(RowPress()).accessibilityValue(open ? "เปิดอยู่" : "ปิดอยู่")
             if open { content }
         }
     }

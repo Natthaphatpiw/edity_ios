@@ -51,7 +51,7 @@ struct ReportSheet: View {
             }
             .padding(.vertical, 8).frame(minHeight: 48).contentShape(.rect)
         }
-        .buttonStyle(.plain).accessibilityAddTraits(reason == r ? .isSelected : [])
+        .buttonStyle(RowPress()).accessibilityAddTraits(reason == r ? .isSelected : [])
     }
 
     private func send() async {

@@ -61,7 +61,7 @@ struct CommentBar: View {
             HStack(alignment: .bottom, spacing: 8) {
                 TextField("", text: $text, prompt: Text("ปักคอมเมนต์ที่ \(Fmt.clock(when))").foregroundStyle(.muted), axis: .vertical)
                     .lineLimit(1...4).focused(writing).font(.app(.body)).foregroundStyle(.ink).tint(.skyDeep)
-                    .padding(.horizontal, 18).padding(.vertical, 12).frame(minHeight: 48).background(.white, in: .rect(cornerRadius: 24, style: .continuous)).lift().tapToType()
+                    .padding(.horizontal, 18).padding(.vertical, 12).frame(minHeight: 48).background(.white, in: .rect(cornerRadius: 24, style: .continuous)).typedBox(24).lift()
                     .accessibilityLabel("คอมเมนต์ที่วินาที \(Fmt.clock(when))")
                     .onChange(of: text) { _, t in if t.count > 600 { text = String(t.prefix(600)) } }
                 Button(action: send) {

@@ -73,7 +73,7 @@ struct ScriptPage: View {
             }
             VStack(alignment: .leading, spacing: 0) {
                 Text("แก้บทเองได้ การตรวจคำเป็นตัวช่วยเตือน ไม่ใช่คำรับรองจาก อย. หรือ TikTok").font(.app(.small)).foregroundStyle(.ink2)
-                Button(checking ? "กำลังตรวจคำ" : "ตรวจคำเสี่ยงอีกครั้ง", action: recheck).font(.app(.small, .medium)).foregroundStyle(.skyDeep).frame(minHeight: Metrics.touch).buttonStyle(.plain).disabled(checking)
+                Button(checking ? "กำลังตรวจคำ" : "ตรวจคำเสี่ยงอีกครั้ง", action: recheck).font(.app(.small, .medium)).foregroundStyle(.skyDeep).frame(minHeight: Metrics.touch).buttonStyle(Press()).disabled(checking)
             }
         }
     }

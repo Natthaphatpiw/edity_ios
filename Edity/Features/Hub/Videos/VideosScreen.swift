@@ -114,7 +114,7 @@ extension View {
     /// asks before a clip goes for good; `then` runs once it is gone
     func deletesClip(_ clip: Binding<CreatorVideo?>, _ store: VideoStore, then: (() -> Void)? = nil) -> some View {
         sheet(item: clip) { v in
-            AskPanel(title: "ลบคลิปนี้", text: "“\(v.title)” ลบไฟล์นี้ถาวร กู้คืนไม่ได้", yes: "ลบคลิป", no: "ไม่ลบ", deletes: true) { try await store.delete(v); then?() }
+            AskPanel(title: "ลบคลิปนี้", text: "“\(v.title)” ลบไฟล์นี้ถาวร กู้คืนไม่ได้", yes: "ลบคลิป", no: "ไม่ลบ", hold: "กดค้างเพื่อลบคลิป") { try await store.delete(v); then?() }
         }
     }
 }

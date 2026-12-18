@@ -46,7 +46,7 @@ struct ClipJobNote: View {
                 HStack {
                     Text("เปิดหน้านี้ค้างไว้จนเสร็จ").font(.app(.small)).foregroundStyle(.ink2)
                     Spacer()
-                    Button("ยกเลิก") { job.cancel() }.font(.app(.small, .medium)).foregroundStyle(.ink).frame(minHeight: Metrics.touch).buttonStyle(.plain)
+                    Button("ยกเลิก") { job.cancel() }.font(.app(.small, .medium)).foregroundStyle(.ink).frame(minHeight: Metrics.touch).buttonStyle(Press())
                 }
             }
             .padding(.horizontal, 16).padding(.top, 14).background(.white, in: .rect(cornerRadius: Metrics.innerRadius, style: .continuous)).lift()

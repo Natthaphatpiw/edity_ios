@@ -40,7 +40,7 @@ struct TemplateNewScreen: View {
                 VStack(spacing: 0) {
                     ForEach(TemplateMaker.ideas, id: \.self) { x in
                         if x != TemplateMaker.ideas.first { Hairline() }
-                        Button { Haptic.pick(); maker.idea = x; maker.problem = nil } label: { HStack(spacing: 12) { Text(x).font(.app(.small)).foregroundStyle(.ink2).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading); Image(systemName: "plus").font(.system(size: 13, weight: .semibold)).foregroundStyle(.n400) }.padding(.vertical, 8).frame(minHeight: Metrics.touch).contentShape(.rect) }.buttonStyle(.plain)
+                        Button { Haptic.pick(); maker.idea = x; maker.problem = nil } label: { HStack(spacing: 12) { Text(x).font(.app(.small)).foregroundStyle(.ink2).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading); Image(systemName: "plus").font(.system(size: 13, weight: .semibold)).foregroundStyle(.n400) }.padding(.vertical, 8).frame(minHeight: Metrics.touch).contentShape(.rect) }.buttonStyle(RowPress())
                     }
                 }
             }

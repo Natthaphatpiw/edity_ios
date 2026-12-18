@@ -73,7 +73,7 @@ struct KitRates: View {
                     }
                     .frame(minHeight: 52).contentShape(.rect)
                 }
-                .buttonStyle(.plain).accessibilityHint(on ? "ปิดแพ็กเกจ" : "ดูแพ็กเกจ")
+                .buttonStyle(Press()).accessibilityHint(on ? "ปิดแพ็กเกจ" : "ดูแพ็กเกจ")
                 if on { packages(s).padding(.bottom, 12) }
             }
         }
@@ -96,7 +96,7 @@ struct KitRates: View {
                 }
             }
             .padding(.horizontal, 16).background(theme.plate, in: .rect(cornerRadius: 18, style: .continuous))
-            if !demo, use == .live { Button { Router.shared.go(.service(s.id)) } label: { Text("จ้างผ่าน Edity เงินพักไว้จนงานเสร็จ").font(.app(.small, .medium)).underline().frame(minHeight: Metrics.touch) }.buttonStyle(.plain) }
+            if !demo, use == .live { Button { Router.shared.go(.service(s.id)) } label: { Text("จ้างผ่าน Edity เงินพักไว้จนงานเสร็จ").font(.app(.small, .medium)).underline().frame(minHeight: Metrics.touch) }.buttonStyle(Press()) }
         }
     }
 }
