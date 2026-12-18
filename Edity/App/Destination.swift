@@ -34,6 +34,7 @@ struct Destination: View {
         case .videoFor(let id, let order): HubGate { VideoScreen(id: id, orderId: order) }
         case .portfolio: HubGate { PortfolioScreen() }
         case .portfolioWith(let video): HubGate { PortfolioScreen(videoId: video) }
+        case .channel: HubGate { ChannelScreen() }
         case .hubProfile: HubGate { HubProfileScreen() }
         case .services: HubGate { ServicesScreen() }
         case .serviceEdit(let id): HubGate { ServiceFormScreen(id: id) }

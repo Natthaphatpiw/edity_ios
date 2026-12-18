@@ -86,7 +86,7 @@ extension Tool {
 
     /// Creator Hub, in the order of the website's menu
     @MainActor static let creating = [
-        to("แพลนเนอร์", .calendar, .planner), to("งานที่ส่งมา", .deal, .deals), to("คลังวิดีโอ", .folder, .videos), to("ผลงาน", .stats, .portfolio),
+        to("แพลนเนอร์", .calendar, .planner), to("งานที่ส่งมา", .deal, .deals), to("คลังวิดีโอ", .folder, .videos), to("ผลงาน", .star, .portfolio), to("สถิติช่อง", .stats, .channel),
         to("โปรไฟล์", .user, .hubProfile), to("บริการ", .store, .services), to("มีเดียคิท", .card, .kitSettings), to("การเงิน", .coin, .finance),
         to("ลิงก์ตรวจคลิป", .chatCheck, .videoLinks), to("แพ็กเกจ", .crown, .hubPlan),
     ]

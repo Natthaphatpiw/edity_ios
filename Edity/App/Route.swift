@@ -21,7 +21,7 @@ enum Route: Hashable {
     case forBrands, forCreators
     case order(String), deal(token: String), review(token: String)
     // creator hub
-    case planner, plannerItem(String), videos, video(String), portfolio, hubProfile, services, serviceEdit(String?), deals, kitSettings, finance, hubPlan
+    case planner, plannerItem(String), videos, video(String), portfolio, channel, hubProfile, services, serviceEdit(String?), deals, kitSettings, finance, hubPlan
     /// the media kit opened on what brands wrote
     case kitBrands
     /// the library while a draft is being picked for an order, the links clients check with, and a clip on its way to the profile
@@ -125,6 +125,7 @@ extension Route {
             if let clip = query("clip"), !clip.isEmpty { return .init(.me, query("order").map { .videoFor(clip, order: $0) } ?? .video(clip)) }
             return .init(.me, query("order").map { .videosFor(order: $0) } ?? (query("tab") == "links" ? .videoLinks : .videos))
         case ("hub", "portfolio", _): return .init(.me, query("video").map { .portfolioWith(video: $0) } ?? .portfolio)
+        case ("hub", "channel", _): return .init(.me, .channel)
         case ("hub", "profile", _): return .init(.me, .hubProfile)
         case ("hub", "services", "new"): return .init(.me, .serviceEdit(nil))
         case ("hub", "services", let id?): return .init(.me, .serviceEdit(id))

@@ -140,9 +140,11 @@ struct ActionButton: View {
 /// a sky-deep link in running text or at the end of a heading, with a full touch target
 struct TextLink: View {
     let title: String
+    /// something seldom wanted, such as taking everything away: grey instead of blue
+    let quiet: Bool
     let action: () -> Void
-    init(_ title: String, action: @escaping () -> Void) { self.title = title; self.action = action }
-    var body: some View { Button(action: action) { Text(title).font(.app(.small, .medium)).foregroundStyle(.skyDeep).frame(minHeight: Metrics.touch).contentShape(.rect) }.buttonStyle(Press()).padding(.vertical, -10) }
+    init(_ title: String, quiet: Bool = false, action: @escaping () -> Void) { self.title = title; self.quiet = quiet; self.action = action }
+    var body: some View { Button(action: action) { Text(title).font(.app(.small, quiet ? .regular : .medium)).foregroundStyle(quiet ? .ink2 : .skyDeep).frame(minHeight: Metrics.touch).contentShape(.rect) }.buttonStyle(Press()).padding(.vertical, -10) }
 }
 
 /// A round button of the top bar: white with a system symbol, or ink for "new".
@@ -422,21 +424,24 @@ struct TextInput: View {
     }
 }
 
-/// baht and other whole numbers
+/// baht and other whole numbers; for a field where 0 is an answer bind a `Double?`
 struct NumberInput: View {
     let title: String
-    @Binding var value: Double
+    @Binding var value: Double?
     var unit: String?
     var help: String?
     var error: String?
     var check: (() -> String?)?
     @State private var left = false
-    init(_ title: String, value: Binding<Double>, unit: String? = nil, help: String? = nil, error: String? = nil, check: (() -> String?)? = nil) { self.title = title; _value = value; self.unit = unit; self.help = help; self.error = error; self.check = check }
+    init(_ title: String, value: Binding<Double>, unit: String? = nil, help: String? = nil, error: String? = nil, check: (() -> String?)? = nil) {
+        self.init(title, given: Binding { value.wrappedValue == 0 ? nil : value.wrappedValue } set: { value.wrappedValue = $0 ?? 0 }, unit: unit, help: help, error: error, check: check)
+    }
+    init(_ title: String, given value: Binding<Double?>, unit: String? = nil, help: String? = nil, error: String? = nil, check: (() -> String?)? = nil) { self.title = title; _value = value; self.unit = unit; self.help = help; self.error = error; self.check = check }
     var body: some View {
         let said = Said(asked: error, check: check, left: left).text
         Field(title, help: help, error: said) {
             HStack {
-                TextField("", text: Binding(get: { value == 0 ? "" : Fmt.number(value) }, set: { value = Double($0.filter(\.isNumber)) ?? 0 }), prompt: Text("0").foregroundStyle(.muted)).keyboardType(.numberPad).monospacedDigit().accessibilityLabel(title)
+                TextField("", text: Binding(get: { value.map(Fmt.number) ?? "" }, set: { value = Double($0.compactMap(\.wholeNumberValue).map(String.init).joined()) }), prompt: Text("0").foregroundStyle(.muted)).keyboardType(.numberPad).monospacedDigit().accessibilityLabel(title)
                 if let unit { Text(unit).foregroundStyle(.ink2) }
             }
             .fieldBox(bad: said != nil).accessibilityHint(said ?? "")

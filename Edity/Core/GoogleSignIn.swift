@@ -1,4 +1,3 @@
-import AuthenticationServices
 import CryptoKit
 import UIKit
 
@@ -12,7 +11,7 @@ enum GoogleSignIn {
         let start = Hosts.auth.appending(path: "/api/auth/phone/google").appending(queryItems: [
             URLQueryItem(name: "state", value: state), URLQueryItem(name: "challenge", value: challenge)
         ])
-        let response = try await Browser().open(start, scheme: "edity")
+        let response = try await BrowserSheet().open(start, scheme: "edity")
         let query = URLComponents(url: response, resolvingAgainstBaseURL: false)?.queryItems ?? []
         guard response.scheme == "edity", response.host == "oauth", response.path == "/google",
               query.first(where: { $0.name == "state" })?.value == state else { throw CancellationError() }
@@ -36,7 +35,7 @@ enum GoogleSignIn {
         var c = URLComponents(string: "https://accounts.google.com/o/oauth2/v2/auth")!
         c.queryItems = [.init(name: "client_id", value: clientId), .init(name: "redirect_uri", value: back), .init(name: "response_type", value: "code"), .init(name: "scope", value: "openid email profile"),
                         .init(name: "code_challenge", value: Data(SHA256.hash(data: Data(verifier.utf8))).urlSafe), .init(name: "code_challenge_method", value: "S256"), .init(name: "nonce", value: nonce), .init(name: "prompt", value: "select_account")]
-        let url = try await Browser().open(c.url!, scheme: scheme)
+        let url = try await BrowserSheet().open(c.url!, scheme: scheme)
         guard let code = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "code" })?.value else { throw APIError(status: 400, message: "เข้าสู่ระบบไม่สำเร็จ ลองใหม่อีกครั้ง") }
         var r = URLRequest(url: URL(string: "https://oauth2.googleapis.com/token")!)
         r.httpMethod = "POST"
@@ -50,21 +49,6 @@ enum GoogleSignIn {
     }
 
     private static func random() -> String { Data((0..<32).map { _ in UInt8.random(in: 0...255) }).urlSafe }
-
-    private final class Browser: NSObject, ASWebAuthenticationPresentationContextProviding {
-        private var session: ASWebAuthenticationSession?
-        func open(_ url: URL, scheme: String) async throws -> URL {
-            try await withCheckedThrowingContinuation { done in
-                let s = ASWebAuthenticationSession(url: url, callback: .customScheme(scheme)) { back, error in
-                    if let back { done.resume(returning: back) } else { done.resume(throwing: (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin ? CancellationError() : error ?? CancellationError()) }
-                }
-                s.presentationContextProvider = self
-                session = s
-                if !s.start() { session = nil; done.resume(throwing: APIError(status: 400, message: "เปิดเบราว์เซอร์ไม่ได้ ลองอีกครั้ง")) }
-            }
-        }
-        func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor { UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first ?? ASPresentationAnchor() }
-    }
 }
 
 private extension Data { var urlSafe: String { base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "") } }

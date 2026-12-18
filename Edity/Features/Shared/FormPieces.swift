@@ -70,16 +70,17 @@ struct DayInput: View {
     @Binding var day: String?
     var empty = "เลือกวันที่"
     var from: Date?
+    var to: Date?
     var clears = true
     var help: String?
     @State private var open = false
-    init(_ title: String, day: Binding<String?>, empty: String = "เลือกวันที่", from: Date? = nil, clears: Bool = true, help: String? = nil) { self.title = title; _day = day; self.empty = empty; self.from = from; self.clears = clears; self.help = help }
+    init(_ title: String, day: Binding<String?>, empty: String = "เลือกวันที่", from: Date? = nil, to: Date? = nil, clears: Bool = true, help: String? = nil) { self.title = title; _day = day; self.empty = empty; self.from = from; self.to = to; self.clears = clears; self.help = help }
 
     var body: some View {
         Field(title, help: help) {
             Button { open = true } label: { FieldFace(text: Fmt.thai(day), empty: empty, symbol: "calendar") }.buttonStyle(Press()).accessibilityLabel(title).accessibilityValue(day == nil ? "ยังไม่เลือก" : Fmt.thai(day))
         }
-        .sheet(isPresented: $open) { DayPanel(title: title, day: $day, from: from, clears: clears) }
+        .sheet(isPresented: $open) { DayPanel(title: title, day: $day, from: from, to: to, clears: clears) }
     }
 }
 
@@ -87,12 +88,13 @@ struct DayPanel: View {
     let title: String
     @Binding var day: String?
     let from: Date?
+    var to: Date?
     let clears: Bool
     @State private var date = Date.now
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         Panel(title.isEmpty ? "เลือกวันที่" : title) {
-            DatePicker("", selection: $date, in: (from ?? .distantPast)..., displayedComponents: .date).datePickerStyle(.graphical).labelsHidden().tint(.ink).environment(\.locale, Locale(identifier: "th_TH")).environment(\.calendar, Calendar(identifier: .buddhist))
+            DatePicker("", selection: $date, in: (from ?? .distantPast)...(to ?? .distantFuture), displayedComponents: .date).datePickerStyle(.graphical).labelsHidden().tint(.ink).environment(\.locale, Locale(identifier: "th_TH")).environment(\.calendar, Calendar(identifier: .buddhist))
             Button("ตกลง") { day = Fmt.day(date); dismiss() }.buttonStyle(.inkLarge)
             if clears, day != nil { Button("ล้างวันที่") { day = nil; dismiss() }.buttonStyle(.lineLarge) }
         }
