@@ -60,7 +60,7 @@ private struct SwipeRow: ViewModifier {
             // while it is open a tap on the row only shuts it
             .overlay { if row.id == id { Color.clear.contentShape(.rect).onTapGesture { OpenRow.close() }.accessibilityHidden(true).padding(.trailing, width) } }
             .overlay(alignment: .trailing) { if x > 0 { buttons.frame(width: width).offset(x: width - x) } }
-            .clipShape(Sides(cut: x > 0))
+            .clipShape(Sides(cut: x > 0 ? (tall ? 0 : Metrics.gutter) : 60))
             .gesture(SidePan(open: row.id == id) { moved, speed, ended in
                 if row.id != id, !ended { OpenRow.close() }
                 let to = math.place(from: start, moved: moved)
@@ -94,10 +94,10 @@ private struct SwipeRow: ViewModifier {
     }
 }
 
-/// cuts the row close to its own sides while it is moved, and only then
+/// Cuts the row while it is moved, and only then: a row at the edge of the screen, a tile at its own side, where another one stands.
 private struct Sides: Shape {
-    let cut: Bool
-    func path(in r: CGRect) -> Path { Path(r.insetBy(dx: cut ? -Metrics.gutter : -60, dy: -60)) }
+    let cut: CGFloat
+    func path(in r: CGRect) -> Path { Path(r.insetBy(dx: -cut, dy: -60)) }
 }
 
 /// A pan of UIKit, which can say before it begins that this move is not for it.
