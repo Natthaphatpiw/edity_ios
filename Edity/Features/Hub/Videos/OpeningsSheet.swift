@@ -125,7 +125,7 @@ private struct OpeningsFromClip<Top: View>: View {
     private func build() {
         let all = chosen
         job.run("กำลังเตรียมคลิป") { step in
-            let f = try await ClipVersions.footage(video)
+            let f = try await ClipVersions.footage(video, id: "body_\(video.id)")
             defer { ClipVersions.forget([f]) }
             // words only: on the editable project, when its footage is here, so titles do not pile up
             let editable = all.contains { !$0.moves } ? ClipVersions.editable(video) : nil
@@ -256,7 +256,7 @@ private struct OpeningsFromTakes<Top: View>: View {
                 for t in all where spoken[t.file.id] == nil { step("กำลังฟังเสียงเทคเปิด", 0.04); spoken[t.file.id] = try await ClipHearing.speech(ClipHearing.key(of: t.file)) { t.file } }
                 await Session.shared.refresh()
             }
-            let body = try await ClipVersions.footage(video)
+            let body = try await ClipVersions.footage(video, id: "body_\(video.id)")
             defer { ClipVersions.forget([body]) }
             for (i, t) in all.enumerated() {
                 let name = "\(video.title) เทคเปิด \(t.number)", words = t.headline.trimmingCharacters(in: .whitespaces)

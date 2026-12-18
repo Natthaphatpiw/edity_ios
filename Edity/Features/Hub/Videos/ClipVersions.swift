@@ -2,10 +2,11 @@ import Foundation
 
 /// New versions of a finished clip: the server lays out the project, this phone renders it, the library keeps the file.
 enum ClipVersions {
-    /// the clip as a file of this phone, for one piece of work; hand it to `forget` afterwards
-    static func footage(_ v: CreatorVideo) async throws -> MediaFile {
+    /// the clip as a file of this phone, for one piece of work; hand it to `forget` afterwards. Work that is done again after the app was
+    /// closed gives an `id` of its own, so the copy of the last time is replaced
+    static func footage(_ v: CreatorVideo, id: String = MediaFile.newId("ast")) async throws -> MediaFile {
         let file = try await ClipLibrary.file(v)
-        do { return try await MediaFile.take(file, name: file.lastPathComponent, move: true) }
+        do { return try await MediaFile.take(file, name: file.lastPathComponent, id: id, move: true) }
         catch { throw APIError(status: 400, message: file.pathExtension == "webm" ? "iPhone เปิดไฟล์ WebM ไม่ได้ ทำขั้นนี้บนเว็บ หรืออัปโหลดคลิปเป็น MP4" : error.thai ?? "เปิดคลิปนี้ไม่ได้") }
     }
     static func forget(_ files: [MediaFile]) { for f in files { try? FileManager.default.removeItem(at: f.url) } }

@@ -61,7 +61,7 @@ final class OpeningsDesk {
             tool.label = "กำลังฟังเสียงในคลิป"
             var got: [MediaFile] = []
             defer { ClipVersions.forget(got) }
-            lines = try await ClipHearing.speech("video-\(video.id)", for: run) { let f = try await ClipVersions.footage(video); got = [f]; return f }
+            lines = try await ClipHearing.speech("video-\(video.id)", for: run) { let f = try await ClipVersions.footage(video, id: "hear_\(video.id)"); got = [f]; return f }
         }
         try Task.checkCancellation()
         tool.label = "กำลังเลือกช่วงเปิด"
