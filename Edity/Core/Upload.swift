@@ -6,14 +6,17 @@ enum Upload {
         /// a clip for the AI, gone after a day
         case ai
         case video, image, preview, doc
-        /// footage kept with a project
-        case project
+        /// footage kept with a project, for the account the project belongs to
+        case project(String)
         case order(String)
 
         fileprivate var payload: String { switch self { case .ai: #"{"kind":"ai"}"#; case .video: #"{"kind":"video"}"#; case .image: #"{"kind":"image"}"#; case .preview: #"{"kind":"preview"}"#; case .doc: #"{"kind":"doc"}"#; case .project: #"{"kind":"project"}"#; case .order(let id): #"{"orderId":"\#(id)"}"# } }
+        /// The server compares it with who is signed in by now, and takes nothing (409 "account") when that is somebody else.
+        fileprivate var whose: [String: String] { if case .project(let owner) = self { ["X-Edity-Account": owner] } else { [:] } }
         @MainActor fileprivate func folder() throws -> String {
+            if case .project(let owner) = self { return "projects/\(owner)" }
             guard let me = Session.shared.user?.id else { throw APIError(status: 401, message: "เข้าสู่ระบบก่อนใช้งาน", code: "signin") }
-            return switch self { case .ai: "ai"; case .video: "videos/\(me)"; case .image: "images/\(me)"; case .preview: "previews/\(me)"; case .doc: "docs/\(me)"; case .project: "projects/\(me)"; case .order(let id): "orders/\(id)" }
+            return switch self { case .ai: "ai"; case .video: "videos/\(me)"; case .image: "images/\(me)"; case .preview: "previews/\(me)"; case .doc: "docs/\(me)"; case .project: ""; case .order(let id): "orders/\(id)" }
         }
     }
 
@@ -39,7 +42,7 @@ enum Upload {
         // after a day the store may have let go of the parts
         var old = held.flatMap { try? JSONDecoder().decode(Held.self, from: Data(contentsOf: $0)) }.flatMap { $0.size == size && Date.now.timeIntervalSince($0.since) < 86_400 && parts ? $0 : nil }
         let path = if let old { old.path } else { "\(prefix)/\(try await kind.folder())/\(safe(name ?? file.lastPathComponent))" }
-        let token: Token = try await API.send("POST", "/v1/uploads", JSONValue.object(["type": "blob.generate-client-token", "payload": ["pathname": .string(path), "clientPayload": .string(kind.payload), "multipart": .bool(parts)]]))
+        let token: Token = try await API.send("POST", "/v1/uploads", JSONValue.object(["type": "blob.generate-client-token", "payload": ["pathname": .string(path), "clientPayload": .string(kind.payload), "multipart": .bool(parts)]]), headers: kind.whose)
         let to = Target(path: path, token: token.clientToken, access: status.access ?? "public", type: type ?? mime(file), mobile: held == nil ? true : await Net.shared.mobile)
         let report: @Sendable (Double) -> Void = { p in if let progress { Task { @MainActor in progress(p) } } }
         let done: Stored

@@ -581,6 +581,22 @@ struct ProjectSyncTests {
         }
     }
 
+    @Test func theFilesStopWhenSomebodyElseIsSignedIn() async throws {
+        try await signedIn { a, shelf in
+            defer { for f in ["ast_x", "ast_y"] { try? FileManager.default.removeItem(at: MediaFile.folder.appending(path: "\(f).jpg")) } }
+            try lay("ast_x"); try lay("ast_y")
+            shelf.save(project(files: ["ast_x", "ast_y"]))
+            await shelf.sync.round()
+            var tries = 0, looked = 0
+            shelf.sync.account.send = { _, _, _, _ in tries += 1; throw APIError(status: 409, message: "x", code: "account") }
+            shelf.sync.account.whoIsIt = { looked += 1 }
+            shelf.sync.keepFiles("prj_one", true)
+            try await until { looked > 0 }
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(tries == 1 && looked == 1 && a.files.isEmpty)
+        }
+    }
+
     // MARK: no room
 
     @Test func aFullPlanKeepsTheProjectHere() async throws {
@@ -750,6 +766,23 @@ struct ProjectCalls {
         _ = try await side.save("prj_one", Data("{}".utf8))
         let mine = asked.filter { $0.url!.path().hasPrefix("/v1/projects") }
         #expect(mine.count == 4 && mine.allSatisfy { $0.value(forHTTPHeaderField: "X-Edity-Account") == "usr_1" } && mine[0].url?.query() == "version=3")
+    }
+
+    @Test func footageIsNotSentForSomebodyElse() async throws {
+        var asked: [URLRequest] = []
+        API.stand = { r in
+            asked.append(r)
+            return r.url!.path() == "/v1/uploads/status" ? (200, #"{"ready":true,"prefix":"edity","access":"public"}"#) : (409, #"{"error":"เข้าสู่ระบบด้วยบัญชีอื่นแล้ว","code":"account"}"#)
+        }
+        defer { API.stand = nil }
+        let file = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).mp4")
+        try Data("clip".utf8).write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let a = MediaAsset(id: "ast_a", kind: .video, name: "รีวิว.mp4")
+        await #expect { try await ProjectAccount.live(for: "usr_1").send(file, a, URL.temporaryDirectory) { _ in } } throws: { $0.api?.code == "account" }
+        // the folder and the header are those of the account the projects belong to; nothing went to the store or into the project
+        #expect(asked.map { $0.url!.path() } == ["/v1/uploads/status", "/v1/uploads"])
+        #expect(asked.last?.value(forHTTPHeaderField: "X-Edity-Account") == "usr_1" && String(decoding: asked.last?.httpBody ?? Data(), as: UTF8.self).replacing("\\/", with: "/").contains("edity/projects/usr_1/"))
     }
 }
 }

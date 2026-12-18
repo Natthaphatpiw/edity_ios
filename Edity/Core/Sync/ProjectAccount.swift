@@ -47,7 +47,7 @@ struct ProjectAccount {
                 let (url, made) = try await Task.detached { try readable(file, a) }.value
                 defer { if made { try? FileManager.default.removeItem(at: url) } }
                 let name = URL(filePath: a.name).deletingPathExtension().lastPathComponent + "." + url.pathExtension
-                let sent = try await Upload.file(url, as: .project, name: name, type: type(of: url, a), held: parts.appending(path: "\(a.id).sent.json"), progress: progress)
+                let sent = try await Upload.file(url, as: .project(owner ?? ""), name: name, type: type(of: url, a), held: parts.appending(path: "\(a.id).sent.json"), progress: progress)
                 try await API.tell("POST", "/v1/projects/files", KeepFileRequest(assetId: a.id, url: sent.url, name: a.name), headers: whose)
             },
             fetch: { try await FilePieces.fetch($0, into: $1, progress: $2) },

@@ -320,7 +320,10 @@ final class ProjectSync {
                 upAgain = false
                 for c in live?.cards.sorted(by: { $0.changed > $1.changed }) ?? [] where !Task.isCancelled {
                     // what does not get through is tried again with the next round
-                    do { try await send(c.id) } catch { if error.api != nil, !Self.mild(error) { break } }
+                    do { try await send(c.id) } catch {
+                        if Self.isAnother(error) { upAgain = false; await account.whoIsIt() }
+                        if error.api != nil, !Self.mild(error) { break }
+                    }
                 }
             } while upAgain && !Task.isCancelled
             up = nil
