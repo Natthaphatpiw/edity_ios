@@ -47,7 +47,8 @@ final class PreviewFeed: FrameSources {
                 s.aim(at, playing: playing)
                 if now, !s.isReady(at: at) { all = false }
             case .waiting: if c.start <= t { all = false }
-            case .failed: break
+            // no file: nothing stands in for it, not even what another project showed under this clip's id
+            case .failed: streams.removeValue(forKey: c.id)?.close()
             case nil:
                 if c.start <= t { all = false }
                 open(a)
