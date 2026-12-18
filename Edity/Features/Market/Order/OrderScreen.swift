@@ -70,9 +70,9 @@ private struct OrderHead: View {
                     .frame(maxWidth: .infinity, minHeight: Metrics.touch, alignment: .leading).contentShape(.rect)
                 }
                 .buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityHint(d.isBuyer ? "เปิดโปรไฟล์ครีเอเตอร์" : "")
-                // the name of who it is with comes first: at the largest sizes this button is a picture
+                // the name of who it is with comes first: in large text this button is a picture
                 if both { EmptyView() }
-                else if type.isAccessibilitySize { RoundButton(details ? "bubble.left" : "list.bullet", details ? "แชท" : "รายละเอียด") { Haptic.pick(); withAnimation(.move) { details.toggle() } } }
+                else if type > .xLarge { RoundButton(details ? "bubble.left" : "list.bullet", details ? "แชท" : "รายละเอียด") { Haptic.pick(); withAnimation(.move) { details.toggle() } } }
                 else { Button(details ? "แชท" : "รายละเอียด") { Haptic.pick(); withAnimation(.move) { details.toggle() } }.buttonStyle(.lineSmall).fixedSize() }
                 if d.party != nil {
                     SafetyMenu(what: .init(target: .user, id: d.them.id, orderId: o.id, name: d.them.name), label: "รายงาน \(d.them.name)", person: o.blockId == nil ? d.blockable : nil, look: .plain) { await desk.look() }.padding(.horizontal, -8)

@@ -42,20 +42,23 @@ struct JobOffers: View {
             }
             .buttonStyle(RowPress())
             Text(p.message).font(.app(.body)).foregroundStyle(.ink).textSelection(.enabled)
-            HStack {
-                if p.status == "accepted" { Tag("รับข้อเสนอนี้แล้ว", .good) } else {
-                    ActionButton(p.price > 0 ? "รับข้อเสนอ ไปชำระเงิน" : "รับข้อเสนอ", busy: "กำลังสร้างออเดอร์", style: alone ? .ink : .line) {
-                        guard picking == nil else { return }
-                        picking = p.id
-                        defer { picking = nil }
-                        let r: OrderRoom = try await API.send("POST", "/v1/market/jobs/\(page.job.id)/proposals/\(p.id)/accept")
-                        Router.shared.go(.order(r.order.id))
-                        await changed()
+            HStack(spacing: 8) {
+                // the date goes under the button where there is no room beside it
+                Flow(spacing: 12) {
+                    if p.status == "accepted" { Tag("รับข้อเสนอนี้แล้ว", .good) } else {
+                        ActionButton(p.price > 0 ? "รับข้อเสนอ ไปชำระเงิน" : "รับข้อเสนอ", busy: "กำลังสร้างออเดอร์", style: alone ? .ink : .line) {
+                            guard picking == nil else { return }
+                            picking = p.id
+                            defer { picking = nil }
+                            let r: OrderRoom = try await API.send("POST", "/v1/market/jobs/\(page.job.id)/proposals/\(p.id)/accept")
+                            Router.shared.go(.order(r.order.id))
+                            await changed()
+                        }
+                        .disabled(picking != nil && picking != p.id)
                     }
-                    .disabled(picking != nil && picking != p.id)
+                    Text(Fmt.thai(p.createdAt)).font(.app(.small)).foregroundStyle(.ink2).frame(minHeight: Metrics.touch)
                 }
-                Spacer()
-                Text(Fmt.thai(p.createdAt)).font(.app(.small)).foregroundStyle(.ink2)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 SafetyMenu(what: .init(target: .user, id: p.creatorId, name: name), label: "รายงานครีเอเตอร์คนนี้", person: .init(id: p.creatorId, name: name), look: .plain, onBlocked: changed).padding(.leading, -8).padding(.trailing, -12)
             }
         }
