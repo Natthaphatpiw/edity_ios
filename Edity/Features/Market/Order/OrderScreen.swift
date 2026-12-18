@@ -3,13 +3,15 @@ import SwiftUI
 /// One order, for both sides: the conversation with everything that happened in it, the deal behind it,
 /// and the next step always at the foot of the screen.
 struct OrderScreen: View {
+    /// at the right of the list of chats
+    let pane: Bool
     @State private var desk: OrderDesk
-    @State private var details = false
     @State private var both = false
     @State private var session = Session.shared
     @Environment(\.scenePhase) private var phase
+    @Environment(\.place) private var place
 
-    init(id: String) { _desk = State(initialValue: OrderDesk(id)) }
+    init(id: String, pane: Bool = false) { self.pane = pane; _desk = State(initialValue: RoomMove.shared.desk(id, pane: pane)) }
 
     var body: some View {
         Group {
@@ -25,6 +27,8 @@ struct OrderScreen: View {
             await desk.lookAtSlip()
             await desk.watch()
         }
+        .onAppear { if isFirst { RoomMove.shared.came(desk) } }
+        .onDisappear { RoomMove.shared.went(desk, pane: pane) }
         .onChange(of: phase) { _, now in if now == .active, desk.d != nil { Task { await desk.look() } } }
         .onChange(of: desk.d?.order.messages.count, initial: true) { _, _ in if let o = desk.d?.order { ChatReads.shared.read(o) } }
         .onPaid(.order, desk.id) { await desk.look() }
@@ -32,15 +36,19 @@ struct OrderScreen: View {
         .plays($desk.clip)
     }
 
+    /// the room over or beside the list of chats, not the same order opened from somewhere else
+    private var isFirst: Bool { pane || place == .chats && Router.shared.paths[.chats] == [.order(desk.id)] }
+
     private func room(_ d: OrderRoom) -> some View {
+        let details = desk.details
         // one arrangement for both widths: a folding phone that closes while a message is typed keeps the same line, and its keyboard
-        HStack(alignment: .top, spacing: -12) {
+        return HStack(alignment: .top, spacing: -12) {
             Group { if details, !both { OrderDetails(desk: desk, d: d) } else { OrderChat(desk: desk, d: d) } }
                 .safeAreaInset(edge: .bottom, spacing: 0) { OrderFoot(desk: desk, d: d, details: details && !both) }
             if both { OrderDetails(desk: desk, d: d, step: false).frame(width: 392) }
         }
         .frame(maxWidth: both ? Metrics.pair : .infinity).frame(maxWidth: .infinity)
-        .safeAreaInset(edge: .top, spacing: 0) { OrderHead(desk: desk, d: d, both: both, details: $details) }
+        .safeAreaInset(edge: .top, spacing: 0) { OrderHead(desk: desk, d: d, both: both, pane: pane, details: $desk.details) }
         .background { SkyTop() }
         .onGeometryChange(for: Bool.self) { $0.size.width >= Metrics.twoColumns } action: { both = $0 }
         .toolbarVisibility(.hidden, for: .navigationBar).navigationTitle(d.order.title)
@@ -53,7 +61,9 @@ private struct OrderHead: View {
     let d: OrderRoom
     /// the deal already stands beside the conversation
     let both: Bool
+    let pane: Bool
     @Binding var details: Bool
+    @State private var router = Router.shared
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var type
 
@@ -61,7 +71,8 @@ private struct OrderHead: View {
         let o = d.order
         VStack(spacing: 10) {
             HStack(spacing: 10) {
-                RoundButton("chevron.left", "กลับ") { dismiss() }
+                // beside the list there is nothing to go back to
+                if !pane || !router.wide { RoundButton("chevron.left", "กลับ") { if pane { router.back() } else { dismiss() } } }
                 Button { if d.isBuyer, let c = d.creator { Router.shared.go(.creator(c.handle)) } } label: {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(d.other).font(.app(.lead, .semibold)).foregroundStyle(.ink).lineLimit(1)
@@ -111,6 +122,7 @@ private struct OrderFoot: View {
                 if !details, !d.order.closed { composer }
             }
             .animation(.move, value: writing)
+            .onChange(of: writing) { desk.writing = writing }
         }
     }
 

@@ -18,8 +18,17 @@ struct ChatsScreen: View {
     @State private var session = Session.shared
     @State private var waiting = Waiting.shared
     @State private var router = Router.shared
+    @State private var room = RoomMove.shared
+
+    /// the conversation at the right has moved on, so the line here is old
+    private var said: String? { router.paired ? room.here?.d.map { "\($0.order.id) \($0.order.events.count) \($0.order.messages.count)" } : nil }
 
     var body: some View {
+        ChatPanes(full: session.signedIn && counts.buying + counts.selling > 0) { chats }
+            .onChange(of: said) { was, now in if let was, let now, was.prefix(while: { $0 != " " }) == now.prefix(while: { $0 != " " }) { Task { await load() } } }
+    }
+
+    private var chats: some View {
         TabScreen("แชท", spacing: 14, refresh: { await load() }) {
             if session.signedIn {
                 if session.creator != nil { invites }
@@ -86,7 +95,7 @@ struct ChatsScreen: View {
         } else { HowMany(buying + selling, "งาน") }
     }
     private func heading(_ t: String) -> some View { Text(t).font(.app(.lead, .semibold)).foregroundStyle(.ink).padding(.horizontal, 4).padding(.top, 6).accessibilityAddTraits(.isHeader) }
-    private func group(_ l: [Order]) -> some View { Card(padding: 0) { Rows(l) { o in ChatRow(o: o, buyer: mine(o), next: next(o)) }.padding(.horizontal, Metrics.cardPadding).padding(.vertical, 4) } }
+    private func group(_ l: [Order]) -> some View { Card(padding: 0) { Rows(l) { o in ChatRow(o: o, buyer: mine(o), next: next(o), open: router.room == o.id) }.scrollTargetLayout().padding(.horizontal, Metrics.cardPadding).padding(.vertical, 4) } }
 
     private var invites: some View {
         // only what the next screen holds: messages from the media kit have their own line on "ฉัน"
@@ -110,11 +119,13 @@ private struct ChatRow: View {
     let o: Order
     let buyer: Bool
     let next: EmployerNext
+    /// it is the one at the right
+    var open = false
     @State private var reads = ChatReads.shared
 
     var body: some View {
         let name = buyer ? o.creatorName : o.buyerName, unread = reads.unread(o, me: buyer ? .buyer : .creator)
-        Button { Router.shared.go(.order(o.id)) } label: {
+        Button { Router.shared.openChat(o.id) } label: {
             HStack(alignment: .top, spacing: 14) {
                 Avatar(name, size: 52)
                 VStack(alignment: .leading, spacing: 4) {
@@ -130,10 +141,13 @@ private struct ChatRow: View {
                     Tag(Labels.orderStatus[o.status], o.tone).padding(.top, 2)
                 }
             }
-            .multilineTextAlignment(.leading).padding(.vertical, 14).contentShape(.rect)
+            .multilineTextAlignment(.leading).padding(.vertical, 14)
+            .background { if open { RoundedRectangle(cornerRadius: Metrics.innerRadius, style: .continuous).fill(.n100).padding(.horizontal, -10).padding(.vertical, 4) } }
+            .contentShape(.rect)
         }
         .buttonStyle(RowPress())
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(open ? .isSelected : [])
         .accessibilityValue([unread > 0 ? "ข้อความใหม่ \(unread)\(unread >= ChatReads.most ? " ขึ้นไป" : "")" : "", next.mine ? "รอคุณ" : ""].filter { !$0.isEmpty }.joined(separator: ", "))
     }
 

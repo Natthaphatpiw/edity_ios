@@ -113,6 +113,7 @@ struct TabScreen<Content: View, Trailing: View>: View {
     @ViewBuilder var content: Content
     @ViewBuilder var trailing: Trailing
     @State private var scrolled = false
+    @Environment(\.barStands) private var stands
 
     init(_ title: String, wide: Bool = false, spacing: CGFloat = Metrics.gap, refresh: (() async -> Void)? = nil, @ViewBuilder content: () -> Content, @ViewBuilder trailing: () -> Trailing = { EmptyView() }) {
         self.title = title; self.wide = wide; self.spacing = spacing; self.refresh = refresh; self.content = content(); self.trailing = trailing()
@@ -140,7 +141,7 @@ struct TabScreen<Content: View, Trailing: View>: View {
             }
             .frame(minHeight: 48).frame(maxWidth: open ? Metrics.page : Metrics.column)
             .padding(.horizontal, Metrics.gutter + 2).padding(.vertical, 6).frame(maxWidth: .infinity)
-            .background { TopFade(on: scrolled) }
+            .background { TopFade(on: scrolled || stands) }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { TabBarRoom() }
         .background { SkyTop() }

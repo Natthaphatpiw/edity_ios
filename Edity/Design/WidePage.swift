@@ -6,6 +6,8 @@ import SwiftUI
 extension EnvironmentValues {
     /// true on such a page while the window is wide; not in a sheet over it
     @Entry var widePage = false
+    /// the top bar has its ground at rest too, because the bar of the room beside it always has
+    @Entry var barStands = false
 }
 
 extension View {
@@ -54,7 +56,7 @@ struct KeepsPlace: ViewModifier {
                 .onScrollTargetVisibilityChange(idType: String.self, threshold: 0.5) { spot.see($0.first) }
                 .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 6 } action: { _, now in spot.moved = now }
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in spot.windowMoves() }
-                .onChange(of: router.wide) { if spot.moved, let id = spot.id { to.scrollTo(id, anchor: .top) }; spot.crossed() }
+                .onChange(of: [router.wide, router.paired]) { if spot.moved, let id = spot.id { to.scrollTo(id, anchor: .top) }; spot.crossed() }
         }
     }
 }

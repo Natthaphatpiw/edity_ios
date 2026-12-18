@@ -20,6 +20,14 @@ final class OrderDesk {
     var skipsParcel = false
     /// a message being written; it survives a visit to the details
     var words = ""
+    /// the line for it is in use
+    var writing = false
+    /// the deal is shown in place of the conversation
+    var details = false
+    /// the line at the top of the conversation, nil at its end; a room that moves to another place opens there, see `RoomMove`
+    @ObservationIgnored var top: String?
+    @ObservationIgnored var atEnd = true
+    @ObservationIgnored private(set) var place: String?
     /// with a sample creator the buyer may also write as them
     var asCreator = false
     /// counts up when the conversation should jump to its end
@@ -56,6 +64,8 @@ final class OrderDesk {
         r.order.messages = log.messages
         return r
     }
+
+    func keepPlace() { place = atEnd ? nil : top }
 
     /// whether the conversation has just grown at its beginning; true once for every page
     func tookEarlier() -> Bool { defer { putAbove = false }; return putAbove }

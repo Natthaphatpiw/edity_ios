@@ -22,6 +22,7 @@ struct EdityApp: App {
 struct RootView: View {
     @State private var router = Router.shared
     @State private var config = AppConfig.shared
+    @State private var chat = RoomMove.shared
     @AppStorage("welcomed") private var welcomed = false
     @Environment(\.scenePhase) private var phase
 
@@ -34,7 +35,7 @@ struct RootView: View {
                             Root(place: p).safeAreaPadding(.leading, router.wide ? Metrics.rail : 0)
                                 .navigationDestination(for: Route.self) { Destination(route: $0).id($0) }
                         }
-                            .toolbarVisibility(.hidden, for: .tabBar)
+                            .environment(\.place, p).toolbarVisibility(.hidden, for: .tabBar)
                     }
                 }
             }
@@ -43,7 +44,9 @@ struct RootView: View {
                 else { TabBar(place: router.place).padding(.bottom, 2).transition(.slides(from: .bottom)) }
             }
         }
-        .onGeometryChange(for: Bool.self) { $0.size.width + $0.safeAreaInsets.leading + $0.safeAreaInsets.trailing >= Metrics.twoColumns } action: { router.wide = $0 }
+        .onGeometryChange(for: Bool.self) { $0.size.width + $0.safeAreaInsets.leading + $0.safeAreaInsets.trailing >= Metrics.twoColumns } action: { router.wide = $0; chat.follow() }
+        // what held the room is over: first let the sheet or the page be gone
+        .onChange(of: chat.wants) { Task { try? await Task.sleep(for: .milliseconds(450)); chat.follow() } }
         .animation(.move, value: router.atRoot)
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .environment(router)
@@ -73,6 +76,9 @@ private struct RouterSheets: ViewModifier {
         }
     }
 }
+
+/// the place whose pages these are
+extension EnvironmentValues { @Entry var place: Place? }
 
 private struct Root: View {
     let place: Place

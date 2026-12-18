@@ -9,6 +9,8 @@ final class Router {
     /// The window is as wide as `Metrics.twoColumns` or wider, measured by `RootView`: split screen, a resized window and an opened
     /// phone all go through this one answer.
     var wide = false
+    /// the open chat stands beside the list and not over it; `RoomMove` lets it follow `wide`
+    var paired = false
     var place = Place.home
     var paths: [Place: [Route]] = [:]
     var cover: Cover?
@@ -19,9 +21,14 @@ final class Router {
     var studio = StudioStart()
     @ObservationIgnored private var afterSignIn: (() -> Void)?
 
-    var atRoot: Bool { (paths[place] ?? []).isEmpty }
+    /// the pages that lie over the root of a place: a chat beside the list is a part of the root
+    private func pages(_ p: Place) -> ArraySlice<Route> { (paths[p] ?? []).dropFirst(p == .chats && room != nil ? 1 : 0) }
+    /// nothing lies over the place, and its tabs are shown
+    var atRoot: Bool { pages(place).isEmpty && (wide || place != .chats || room == nil) }
 
-    func path(_ p: Place) -> Binding<[Route]> { Binding { self.paths[p] ?? [] } set: { self.paths[p] = $0 } }
+    func path(_ p: Place) -> Binding<[Route]> {
+        Binding { Array(self.pages(p)) } set: { now in self.paths[p] = (self.paths[p] ?? []).dropLast(self.pages(p).count) + now }
+    }
 
     /// push a screen on the current place
     func go(_ route: Route) { paths[place, default: []].append(route) }
@@ -34,7 +41,7 @@ final class Router {
     /// home from anywhere, for someone who has just signed out or deleted the account
     func leave() { go(to: .home); paths = [:] }
     /// pressing the current place again goes back to its root
-    func pick(_ p: Place) { if p == place { paths[p] = [] } else { withAnimation(.move) { place = p } } }
+    func pick(_ p: Place) { if p == place { path(p).wrappedValue = [] } else { withAnimation(.move) { place = p } } }
 
     func openStudio(_ start: StudioStart) { studio = start; CutDesk.shared.take(start); go(to: .edity); paths[.edity] = [] }
 

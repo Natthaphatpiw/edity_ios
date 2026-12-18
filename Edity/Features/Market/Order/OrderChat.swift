@@ -40,11 +40,15 @@ struct OrderChat: View {
                     Color.clear.frame(height: 1).id("end")
                 }
                 .frame(maxWidth: Metrics.column).padding(.horizontal, Metrics.gutter).padding(.top, 8).padding(.bottom, 12).frame(maxWidth: .infinity)
+                .scrollTargetLayout()
                 .background(alignment: .top) { HeldPlace(grewAbove: { desk.tookEarlier() }).frame(width: 1, height: 1).accessibilityHidden(true) }
             }
             .defaultScrollAnchor(.bottom).defaultScrollAnchor(.top, for: .alignment)
             .scrollDismissesKeyboard(.interactively)
             .refreshable { await desk.look() }
+            .onScrollTargetVisibilityChange(idType: String.self, threshold: 0.2) { desk.top = $0.first }
+            .onScrollGeometryChange(for: Bool.self) { $0.visibleRect.maxY > $0.contentSize.height - 60 } action: { _, now in desk.atEnd = now }
+            .onAppear { if let place = desk.place { page.scrollTo(place, anchor: .top) } }
             .onChange(of: desk.said) { _, _ in withAnimation(.move) { page.scrollTo("end", anchor: .bottom) } }
         }
     }
