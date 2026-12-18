@@ -29,12 +29,31 @@ import UIKit
         #expect(HoldButton.time == 0.9 && HoldButton.back == 0.15)
     }
 
-    private static func element(_ label: String, in o: NSObject, _ depth: Int = 0) -> NSObject? {
+    /// what VoiceOver says and does at a stepper
+    @Test func aStepperSaysItsCount() async throws {
+        ScreenTour.tellAccessibility()
+        let box = Count7()
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first), window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: StepPage(box: box))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        try await pause(0.3)
+        let stepper = try #require(Self.element("ส่งงานภายใน", in: window, adjustable: true))
+        #expect(stepper.accessibilityValue == "7 วัน")
+        stepper.accessibilityIncrement(); stepper.accessibilityIncrement()
+        try await pause(0.2)
+        #expect(box.n == 8, "it stops at the most")
+        #expect(Self.element("ส่งงานภายใน", in: window, adjustable: true)?.accessibilityValue == "8 วัน")
+        stepper.accessibilityDecrement()
+        #expect(box.n == 7)
+    }
+
+    private static func element(_ label: String, in o: NSObject, adjustable: Bool = false, _ depth: Int = 0) -> NSObject? {
         if depth > 40 { return nil }
-        if o.isAccessibilityElement { return o.accessibilityLabel == label ? o : nil }
+        if o.isAccessibilityElement { return o.accessibilityLabel == label && (!adjustable || o.accessibilityTraits.contains(.adjustable)) ? o : nil }
         let n = o.accessibilityElementCount()
         let inside = n > 0 && n != NSNotFound ? (0..<n).compactMap { o.accessibilityElement(at: $0) as? NSObject } : (o as? UIView)?.subviews ?? []
-        for i in inside { if let e = element(label, in: i, depth + 1) { return e } }
+        for i in inside { if let e = element(label, in: i, adjustable: adjustable, depth + 1) { return e } }
         return nil
     }
 
@@ -116,3 +135,6 @@ import UIKit
         #expect(Check.handleProblem("") == nil && Check.handleProblem("my.name_1") == nil && Check.handleProblem("ab") != nil && Check.handleProblem(".name") != nil && Check.handleProblem("ชื่อ") != nil)
     }
 }
+
+@MainActor @Observable private final class Count7 { var n = 7.0 }
+private struct StepPage: View { @Bindable var box: Count7; var body: some View { StepInput("ส่งงานภายใน", value: $box.n, in: 1...8, unit: "วัน") } }

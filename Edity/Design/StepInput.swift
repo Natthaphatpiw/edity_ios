@@ -26,15 +26,34 @@ struct StepInput: View {
         }
     }
 
-    private func step(_ by: Double) {
+    /// false at the end of the range
+    @discardableResult private func step(_ by: Double) -> Bool {
         let next = min(range.upperBound, max(range.lowerBound, value + by))
-        if next != value { withAnimation(.move) { value = next } }
+        guard next != value else { return false }
+        withAnimation(.move) { value = next }
+        return true
     }
     private func button(_ symbol: String, _ by: Double) -> some View {
-        Button { step(by) } label: {
-            Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(.ink).frame(width: 44, height: 44).background(inCard ? .white : Color.n100, in: .rect(cornerRadius: 12, style: .continuous))
-        }
-        .buttonStyle(Press()).buttonRepeatBehavior(.enabled)
-        .disabled(by < 0 ? value <= range.lowerBound : value >= range.upperBound).opacity((by < 0 ? value <= range.lowerBound : value >= range.upperBound) ? 0.4 : 1)
+        let over = by < 0 ? value <= range.lowerBound : value >= range.upperBound
+        return StepButton(symbol: symbol, ground: inCard ? .white : .n100) { step(by) }.disabled(over).opacity(over ? 0.4 : 1)
+    }
+}
+
+/// One step for a tap; kept down it goes on counting. SwiftUI's own repeat does nothing for a button with a style of ours.
+private struct StepButton: View {
+    let symbol: String
+    let ground: Color
+    let step: () -> Bool
+    @State private var down = false
+    @State private var counting: Task<Void, Never>?
+
+    var body: some View {
+        Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(.ink).frame(width: 44, height: 44).background(ground, in: .rect(cornerRadius: 12, style: .continuous))
+            .sinks(down).contentShape(.rect)
+            .onTapGesture { _ = step() }
+            .onLongPressGesture(minimumDuration: 0.35, maximumDistance: 40) {
+                counting = Task { while !Task.isCancelled, step() { try? await Task.sleep(for: .milliseconds(90)) } }
+            } onPressingChanged: { down = $0; if !$0 { counting?.cancel() } }
+            .onDisappear { counting?.cancel() }
     }
 }
