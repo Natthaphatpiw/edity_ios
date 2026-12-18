@@ -3,11 +3,11 @@ import SwiftUI
 /// A picture for the clip from a few words: found in the free library or drawn by an AI, placed at the playhead.
 struct PicturePanel: View {
     let model: EditorModel
+    @Bindable var maker: PictureMaker
     /// the editor remembers its own source: picking an AI here must not switch on AI pictures for studio runs
     @AppStorage("editor.image.source") private var saved = "library"
     @State private var look = "photo-cutout"
     @State private var words = ""
-    @State private var maker = PictureMaker()
     @State private var ai = AI.shared
     @State private var session = Session.shared
 
@@ -25,6 +25,8 @@ struct PicturePanel: View {
     var body: some View {
         let drawn = source != "library"
         ToolPanel("ภาพประกอบ", model) {
+            // one from last time comes first, the choices below it are for the next one
+            if session.signedIn, maker.tool.resumed { state }
             PanelHint("พิมพ์ว่าอยากได้ภาพอะไร ภาพจะวางที่ \(TimeScale.clock(model.time)) แล้วลากย้ายได้")
             TextInput("อยากได้ภาพอะไร", text: $words, prompt: query.map { "เช่น \(Self.short($0, 24))" } ?? "เช่น ขวดน้ำหอมสีชมพู, ดอกกุหลาบ", lines: 2...4, limit: 200)
             let said = onScreen
@@ -48,7 +50,6 @@ struct PicturePanel: View {
             credits
         }
         .task { await ai.load() }
-        .onDisappear { maker.stop() }
     }
 
     private func tile(_ l: String) -> some View {
@@ -67,17 +68,26 @@ struct PicturePanel: View {
     }
 
     @ViewBuilder private func act(_ drawn: Bool) -> some View {
-        if let began = maker.began {
-            HStack(spacing: 10) {
-                ProgressView()
-                TimelineView(.periodic(from: began, by: 1)) { t in Text("\(drawn ? "กำลังวาด" : "กำลังหาภาพ")… \(max(0, Int(t.date.timeIntervalSince(began)))) วิ").font(.app(.small)).monospacedDigit().foregroundStyle(.ink).frame(maxWidth: .infinity, alignment: .leading) }
-                Button("ยกเลิก") { maker.stop() }.buttonStyle(.lineSmall)
-            }
-            .padding(.leading, 14).padding(.trailing, 8).frame(minHeight: 52).background(.n100, in: .rect(cornerRadius: 16, style: .continuous))
-        } else {
+        if !maker.tool.resumed { state }
+        if !maker.tool.busy {
             Button { make(false) } label: { Text(drawn ? "วาดแล้ววางลงคลิป" : "หาภาพแล้ววางลงคลิป").frame(maxWidth: .infinity) }.buttonStyle(.ink)
             if picked != nil { Button { make(true) } label: { Text("แทนภาพที่เลือกอยู่").frame(maxWidth: .infinity) }.buttonStyle(.line) }
         }
+    }
+
+    /// a picture that is being made, or that could not be
+    @ViewBuilder private var state: some View {
+        if let began = maker.tool.began {
+            let drawn = maker.tool.ask?.source != "library", title = maker.tool.resumed ? "ทำภาพที่ค้างไว้ต่อ" : drawn ? "กำลังวาด" : "กำลังหาภาพ"
+            HStack(spacing: 10) {
+                ProgressView()
+                TimelineView(.periodic(from: began, by: 1)) { t in Text("\(title)… \(max(0, Int(t.date.timeIntervalSince(began)))) วิ").font(.app(.small)).monospacedDigit().foregroundStyle(.ink).frame(maxWidth: .infinity, alignment: .leading) }
+                Button("ยกเลิก") { maker.tool.giveUp() }.buttonStyle(.lineSmall)
+            }
+            .padding(.leading, 14).padding(.trailing, 8).frame(minHeight: 52).background(.n100, in: .rect(cornerRadius: 16, style: .continuous))
+            if drawn, ai.status?.resume == true { PanelHint("ปิด Editor หรือปิดแอปไปก่อนได้ เปิดงานนี้อีกครั้งแล้วภาพจะวางให้เอง") }
+        }
+        ToolStopped(tool: maker.tool, asked: \.words)
     }
 
     private func make(_ swap: Bool) {
@@ -86,10 +96,8 @@ struct PicturePanel: View {
             maker.trouble = "พิมพ์ก่อนว่าอยากได้ภาพอะไร"
             return Haptic.failed()
         }
-        let look = now, target = swap ? picked?.id : nil
-        maker.make(text, look: look, source: source) { a in
-            if let target, model.project.clip(target) != nil { model.swapPicture(target, with: a) } else { model.addPicture(a, look: look) }
-        }
+        maker.trouble = nil
+        maker.tool.begin(.init(words: text, look: now, source: source, at: model.time, swap: swap ? picked?.id : nil))
     }
 
     @ViewBuilder private var made: some View {
@@ -143,46 +151,45 @@ extension ImageCredit {
     var owed: Bool { source != "gemini" && source != "openai" }
 }
 
-/// One picture at a time, from the server to a file of the project.
+/// One picture at a time, from the server to a file of the project. It goes on when the panel closes, and the next time this project
+/// opens when the editor or the app was closed.
 @MainActor @Observable
 final class PictureMaker {
-    private(set) var began: Date?
+    /// `at`: where the playhead was when it was asked for; `swap`: the picture it takes the place of
+    struct Ask: Codable, Equatable { var words: String, look: String, source: String, at: Double, swap: String? }
+    private(set) var tool: HeldTool<Ask>
+    /// the box was empty
     var trouble: String?
-    @ObservationIgnored private var task: Task<Void, Never>?
-    private struct Answer: Decodable { struct Image: Decodable { var data = ""; var whiteBackground: Bool?; var credit: ImageCredit? }; var image: Image }
+    @ObservationIgnored private let model: EditorModel
 
-    func make(_ text: String, look: String, source: String, done: @escaping (MediaAsset) -> Void) {
-        task?.cancel()
-        trouble = nil
-        let start = Date.now
-        began = start
-        task = Task {
-            defer { if began == start { began = nil } }
-            do {
-                let body: JSONObject = source == "library" ? ["mode": "search", "query": .string(text), "look": .string(look)]
-                    : ["mode": "generate", "provider": .string(source), "prompt": .string(text), "look": .string(look), "aspect": "1:1", "enhance": false]
-                let a: Answer = try await API.send("POST", "/v1/ai/image", JSONValue.object(body), timeout: 180)
-                try Task.checkCancellation()
-                guard let raw = Data(base64Encoded: a.image.data), let r = await PictureWork.prepare(raw, cutout: a.image.whiteBackground == true, side: 1024) else { throw APIError(status: 0, message: "ทำภาพไม่สำเร็จ ลองใหม่อีกครั้ง") }
-                let id = MediaFile.newId("ast")
-                try r.data.write(to: MediaFile.folder.appending(path: "\(id).\(r.ext)"), options: .atomic)
-                var asset = MediaAsset(id: id, kind: .image, name: String(text.prefix(40)), url: "", duration: 0, width: r.size.width, height: r.size.height, source: "upload")
-                asset.credit = a.image.credit
-                asset.credit?.look = look
-                if asset.credit?.query == nil { asset.credit?.query = text }
-                done(asset)
-                Haptic.done()
-            } catch {
-                // signed out: the notice above the button says what to do
-                guard !Task.isCancelled, !(error is CancellationError), error.api?.needsSignIn != true else { return }
-                trouble = error.thai ?? "ทำภาพไม่สำเร็จ ลองใหม่อีกครั้ง"
-                Haptic.failed()
-            }
-            await Session.shared.refresh()
-        }
+    static func slot(_ project: String) -> String { "editor-picture-\(project)" }
+
+    init(_ m: EditorModel) { (model, tool) = (m, Self.tool(m)) }
+    private static func tool(_ m: EditorModel) -> HeldTool<Ask> {
+        HeldTool(slot(m.project.id), same: { ($0.words, $0.look, $0.source) == ($1.words, $1.look, $1.source) }) { [weak m] in if let m { try await make($0, $1, m) } else { throw CancellationError() } }
     }
-    func stop() {
-        task?.cancel()
-        began = nil
+
+    /// the project opened: a picture that was under way on it is put in its place when it is there
+    func goOn() { if tool.open() { model.panel = .pictures } }
+    /// another project is open now
+    func turn() { tool.leave(); tool = Self.tool(model); goOn() }
+
+    private static func make(_ ask: Ask, _ run: AIRun, _ model: EditorModel) async throws {
+        let id = "ast_" + run.id.dropFirst(4)
+        // it was put in just before the app was closed
+        guard model.project.asset(id) == nil else { return }
+        let body: JSONObject = ask.source == "library" ? ["mode": "search", "query": .string(ask.words), "look": .string(ask.look)]
+            : ["mode": "generate", "provider": .string(ask.source), "prompt": .string(ask.words), "look": .string(ask.look), "aspect": "1:1", "enhance": false]
+        let a = try await AIStage.ask("/v1/ai/image", body, in: run, step: "image")["image"]
+        try Task.checkCancellation()
+        guard let raw = a?["data"]?.string.flatMap({ Data(base64Encoded: $0) }), let r = await PictureWork.prepare(raw, cutout: a?["whiteBackground"]?.bool == true, side: 1024) else { throw APIError(status: 502, message: "ทำภาพไม่สำเร็จ ลองใหม่อีกครั้ง") }
+        try Task.checkCancellation()
+        do { try r.data.write(to: MediaFile.folder.appending(path: "\(id).\(r.ext)"), options: .atomic) } catch { throw APIError(status: 507, message: "เก็บภาพไม่สำเร็จ พื้นที่ในเครื่องอาจเต็ม") }
+        var asset = MediaAsset(id: id, kind: .image, name: String(ask.words.prefix(40)), url: "", duration: 0, width: r.size.width, height: r.size.height, source: "upload")
+        asset.credit = a?["credit"]?.decoded()
+        asset.credit?.look = ask.look
+        if asset.credit?.query == nil { asset.credit?.query = ask.words }
+        if let swap = ask.swap, model.project.clip(swap) != nil { model.swapPicture(swap, with: asset) } else { model.addPicture(asset, look: ask.look, at: ask.at) }
+        model.saveNow()
     }
 }

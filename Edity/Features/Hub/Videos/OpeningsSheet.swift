@@ -5,15 +5,24 @@ struct OpeningsSheet: View {
     static let credits = 8
     private enum Way { case clip, takes }
     let video: CreatorVideo
-    @State private var way = Way.clip
+    @State private var way: Way
     @State private var job = ClipJob()
+    @State private var desk: OpeningsDesk
+
+    init(video: CreatorVideo) {
+        self.video = video
+        let d = OpeningsDesk.of(video)
+        _desk = State(initialValue: d)
+        // filmed openings that were not finished are what the person came back for
+        _way = State(initialValue: d.takes != nil ? .takes : .clip)
+    }
 
     var body: some View {
         ClipSheet(job) {
-            Group { if way == .clip { OpeningsFromClip(video: video, job: job) { picker } } else { OpeningsFromTakes(video: video, job: job) { picker } } }
+            Group { if way == .clip { OpeningsFromClip(video: video, job: job, desk: desk) { picker } } else { OpeningsFromTakes(video: video, job: job, desk: desk) { picker } } }
         }
     }
-    private var picker: some View { Segmented([(Way.clip, "จากคลิปนี้"), (.takes, "ถ่ายช่วงเปิดมาเพิ่ม")], value: $way).disabled(job.busy).opacity(job.busy ? 0.5 : 1).onChange(of: way) { job.forget() } }
+    private var picker: some View { Segmented([(Way.clip, "จากคลิปนี้"), (.takes, "ถ่ายช่วงเปิดมาเพิ่ม")], value: $way).disabled(job.busy || desk.tool.busy).opacity(job.busy || desk.tool.busy ? 0.5 : 1).onChange(of: way) { job.forget() } }
 }
 
 /// the finished versions, each one a tap away
@@ -35,18 +44,18 @@ struct MadeClips: View {
 // MARK: from the clip itself
 
 private struct OpeningsFromClip<Top: View>: View {
-    struct Pick: Identifiable { let id: Int; var on = true; var hook: HookPick; var moves: Bool { hook.to > hook.from } }
     let video: CreatorVideo
     let job: ClipJob
+    @Bindable var desk: OpeningsDesk
     @ViewBuilder let top: Top
     @State private var product = ""
-    @State private var picks: [Pick]?
     @State private var made: [CreatorVideo] = []
-    @State private var heard: [ClipHearing.Line]?
+    @State private var topUp = false
     @Environment(\.dismiss) private var dismiss
 
     private var known: [ClipHearing.Line] { ClipVersions.lines(video) }
-    private var chosen: [Pick] { (picks ?? []).filter(\.on) }
+    private var picks: [OpeningsDesk.Pick]? { desk.picks }
+    private var chosen: [OpeningsDesk.Pick] { (picks ?? []).filter(\.on) }
     private var short: Bool { video.duration < 6 }
 
     var body: some View {
@@ -56,24 +65,31 @@ private struct OpeningsFromClip<Top: View>: View {
             if short { Note("คลิปต้องยาวอย่างน้อย 6 วินาที", .bad) } else if picks == nil { ask } else if !chosen.isEmpty || made.isEmpty { choice }
         } bottom: {
             ClipJobNote(job: job) { dismiss() }
-            if !job.busy, !short {
+            if desk.tool.busy {
+                MayClose("ช่วงเปิด")
+                ToolWorking(title: desk.tool.label ?? "กำลังเลือกช่วงเปิด", began: desk.tool.began) { desk.tool.giveUp() }
+            } else if !job.busy, !short {
+                ToolStopped(tool: desk.tool, asked: \.product) { topUp = true }
                 if picks == nil { Button(action: choose) { PillWords("เลือกช่วงเปิดให้", note: "ใช้ \(OpeningsSheet.credits) เครดิต") }.buttonStyle(.inkLarge) }
                 else if !chosen.isEmpty { Button("สร้าง \(chosen.count) คลิป", action: build).buttonStyle(.inkLarge) }
             }
         }
+        .sheet(isPresented: $topUp) { TopUpSheet().inSheet() }
+        // what was under way when the app was closed goes on
+        .task { if desk.tool.open(), product.isEmpty { product = desk.tool.ask?.product ?? "" } }
     }
 
     private var ask: some View {
         Card(spacing: 16) {
             Text("Edity เลือกช่วงเด็ดในคลิป 3 ช่วง ย้ายมาเปิดเรื่องก่อนเนื้อเดิม พร้อมซูม ข้อความ และเสียง ได้ 3 คลิปเต็มไปลองยิงแอดว่าแบบไหนคนหยุดดูมากกว่า").font(.app(.body)).foregroundStyle(.ink2)
-            TextInput("สินค้าหรือเรื่องในคลิป", text: $product, prompt: "เช่น เซรั่มวิตามินซี", limit: 160).disabled(job.busy)
+            TextInput("สินค้าหรือเรื่องในคลิป", text: $product, prompt: "เช่น เซรั่มวิตามินซี", limit: 160).disabled(desk.tool.busy)
             if known.isEmpty { Note("คลิปนี้ไม่มีซับที่แก้ได้ Edity ต้องฟังเสียงก่อนเลือก จึงใช้เครดิตเพิ่มตามความยาวคลิป") }
         }
     }
 
     private var choice: some View {
         Card(spacing: 0) {
-            ForEach(Binding { picks ?? [] } set: { picks = $0 }) { $p in
+            ForEach(Binding { desk.picks ?? [] } set: { desk.picks = $0 }) { $p in
                 if p.id > 0 { Hairline() }
                 VStack(alignment: .leading, spacing: 10) {
                     Button { Haptic.pick(); p.on.toggle() } label: {
@@ -94,25 +110,15 @@ private struct OpeningsFromClip<Top: View>: View {
                 .padding(.vertical, 14).opacity(p.on ? 1 : 0.6)
             }
             Text("ขั้นนี้ไม่ใช้เครดิต เรนเดอร์ในเครื่องของคุณแล้วเก็บเข้าคลัง").font(.app(.small)).foregroundStyle(.ink2).padding(.top, 4)
+            if made.isEmpty { TextLink("เลือกช่วงใหม่") { withAnimation(.move) { desk.picks = nil } }.padding(.vertical, 12) }
         }
         .disabled(job.busy)
     }
 
     private func choose() {
-        job.run("กำลังเลือกช่วงเปิด") { step in
-            var lines = known.isEmpty ? heard : known
-            if lines == nil {
-                step("กำลังฟังเสียงในคลิป", 0.1)
-                let f = try await ClipVersions.footage(video)
-                defer { ClipVersions.forget([f]) }
-                lines = try await ClipHearing.speech(in: f)
-                heard = lines
-            }
-            step("กำลังเลือกช่วงเปิด", 0.7)
-            let body: [String: JSONValue] = ["title": .string(video.title), "product": .string(product.trimmingCharacters(in: .whitespaces)), "durationSec": .number(video.duration), "lines": JSONValue(encoding: lines ?? []) ?? []]
-            let r: HookPicks = try await API.send("POST", "/v1/ai-tools/hooks", JSONValue.object(body), timeout: 120)
-            withAnimation(.move) { picks = r.picks.enumerated().map { Pick(id: $0.offset, hook: $0.element) } }
-            await Session.shared.refresh()
+        Router.shared.needAccount {
+            desk.tool.dry = { topUp = AppConfig.shared.digitalSales }
+            desk.tool.begin(.init(product: product.trimmingCharacters(in: .whitespaces)))
         }
     }
 
@@ -130,7 +136,7 @@ private struct OpeningsFromClip<Top: View>: View {
                 VideoStore.shared.add(v)
                 made.append(v)
                 // done: pressing again after a stop only makes what is missing
-                if let at = picks?.firstIndex(where: { $0.id == pick.id }) { picks?[at].on = false }
+                if let at = picks?.firstIndex(where: { $0.id == pick.id }) { desk.picks?[at].on = false }
             }
         }
     }
@@ -139,11 +145,14 @@ private struct OpeningsFromClip<Top: View>: View {
 // MARK: filmed separately
 
 private struct OpeningsFromTakes<Top: View>: View {
-    struct Take: Identifiable { let id = UUID(); let file: MediaFile; var from: Double; var to: Double; var headline = ""; var frame: UIImage? }
+    struct Take: Identifiable { let id = UUID(); let number: Int; let file: MediaFile; var from: Double; var to: Double; var headline = ""; var frame: UIImage? }
     let video: CreatorVideo
     let job: ClipJob
+    let desk: OpeningsDesk
     @ViewBuilder let top: Top
     @State private var takes: [Take] = []
+    /// they are from before the app was closed
+    @State private var back = false
     @State private var bodyFrom = 0.0
     @State private var subs = true
     @State private var made: [CreatorVideo] = []
@@ -157,6 +166,13 @@ private struct OpeningsFromTakes<Top: View>: View {
             top
             if !made.isEmpty, !job.busy { MadeClips(items: made) }
             Text("ถ่ายช่วงเปิดใหม่ 3 แบบ แบบละ 3 ถึง 5 วินาที จะอยู่ในไฟล์เดียวแล้วเว้นเงียบระหว่างเทค หรือแยก 3 ไฟล์ก็ได้ Edity ต่อเข้ากับเนื้อคลิปเดิมให้ครบ 3 คลิป").font(.app(.body)).foregroundStyle(.n700).padding(.horizontal, 4)
+            if back, !job.busy {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("เทคที่ค้างไว้กลับมาแล้ว กดสร้างเพื่อทำต่อ เสียงที่ฟังไปแล้วไม่คิดเครดิตซ้ำ").font(.app(.small)).foregroundStyle(.ink).fixedSize(horizontal: false, vertical: true)
+                    Button("ไม่ทำต่อ", action: putAway).buttonStyle(QuietButton())
+                }
+                .padding(14).frame(maxWidth: .infinity, alignment: .leading).background(.noteSky, in: .rect(cornerRadius: 16, style: .continuous))
+            }
             if !takes.isEmpty { editor.disabled(job.busy) }
         } bottom: {
             ClipJobNote(job: job) { dismiss() }
@@ -173,8 +189,9 @@ private struct OpeningsFromTakes<Top: View>: View {
         }
         .mediaPicker($picking, limit: 3, done: take)
         .background { Color.clear.mediaPicker($fromFiles, limit: 3, fromFiles: true, done: take) }
-        // the filmed takes live only as long as this screen
-        .onDisappear { if !job.busy { ClipVersions.forget(takes.map(\.file)) } }
+        .onAppear(perform: restore)
+        // the filmed takes live only as long as this screen, unless their clips were asked for and are not made yet
+        .onDisappear { if !job.busy, desk.takes == nil { ClipVersions.forget(takes.map(\.file)) } }
     }
 
     @ViewBuilder private var editor: some View {
@@ -184,7 +201,7 @@ private struct OpeningsFromTakes<Top: View>: View {
                 HStack(alignment: .top, spacing: 14) {
                     Color.ink.frame(width: 72, height: 128).overlay { if let f = t.frame { Image(uiImage: f).resizable().scaledToFill() } }.clipShape(.rect(cornerRadius: 12, style: .continuous)).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("แบบที่ \(i + 1)").font(.app(.body, .medium)).foregroundStyle(.ink)
+                        Text("แบบที่ \(t.number)").font(.app(.body, .medium)).foregroundStyle(.ink)
                         SecondsStep("เริ่ม", $takes[i].from, 0...max(0, t.to - 0.5))
                         SecondsStep("จบ", $takes[i].to, min(t.file.duration, t.from + 0.5)...t.file.duration)
                         TextInput("", text: $takes[i].headline, prompt: "ข้อความขึ้นจอ ไม่ใส่ก็ได้", limit: 60)
@@ -206,11 +223,25 @@ private struct OpeningsFromTakes<Top: View>: View {
         made = []
         job.run("กำลังอ่านไฟล์") { _ in
             ClipVersions.forget(takes.map(\.file))
-            if files.count > 1 { takes = files.map { Take(file: $0, from: 0, to: tenth(min($0.duration, 15))) } } else {
+            (desk.takes, back) = (nil, false)
+            if files.count > 1 { takes = files.enumerated().map { Take(number: $0 + 1, file: $1, from: 0, to: tenth(min($1.duration, 15))) } } else {
                 let f = files[0]
-                takes = split(f.duration, await ClipHearing.silences(of: f.url)).map { Take(file: f, from: $0, to: $1) }
+                takes = split(f.duration, await ClipHearing.silences(of: f.url)).enumerated().map { Take(number: $0 + 1, file: f, from: $1.0, to: $1.1) }
             }
         }
+    }
+
+    /// takes whose clips were asked for before the app was closed
+    private func restore() {
+        guard takes.isEmpty, let k = desk.takes else { return }
+        takes = k.list.map { Take(number: $0.number, file: $0.file, from: $0.from, to: $0.to, headline: $0.headline) }
+        (bodyFrom, subs, back) = (k.bodyFrom, k.subs, true)
+    }
+    private func putAway() {
+        ClipVersions.forget(takes.map(\.file))
+        withAnimation(.move) { (takes, back) = ([], false) }
+        desk.takes = nil
+        job.forget()
     }
 
     private func build() {
@@ -218,21 +249,25 @@ private struct OpeningsFromTakes<Top: View>: View {
         guard takes.allSatisfy({ $0.to - $0.from >= 0.5 && $0.from >= 0 && $0.to <= $0.file.duration + 0.1 }) else { return job.fail("ช่วงของเทคเปิดไม่ถูกต้อง ตรวจเวลาเริ่มและจบอีกครั้ง") }
         made = []
         let all = takes, start = bodyFrom
+        desk.takes = .init(list: all.map { .init(number: $0.number, file: $0.file, from: $0.from, to: $0.to, headline: $0.headline) }, bodyFrom: start, subs: subs)
         job.run("กำลังเตรียมคลิป") { step in
             var spoken: [String: [ClipHearing.Line]] = [:]
             if subs {
-                for t in all where spoken[t.file.id] == nil { step("กำลังฟังเสียงเทคเปิด", 0.04); spoken[t.file.id] = try await ClipHearing.speech(in: t.file) }
+                for t in all where spoken[t.file.id] == nil { step("กำลังฟังเสียงเทคเปิด", 0.04); spoken[t.file.id] = try await ClipHearing.speech(ClipHearing.key(of: t.file)) { t.file } }
                 await Session.shared.refresh()
             }
             let body = try await ClipVersions.footage(video)
             defer { ClipVersions.forget([body]) }
             for (i, t) in all.enumerated() {
-                let name = "\(video.title) เทคเปิด \(i + 1)", words = t.headline.trimmingCharacters(in: .whitespaces)
+                let name = "\(video.title) เทคเปิด \(t.number)", words = t.headline.trimmingCharacters(in: .whitespaces)
                 let p = try await ClipVersions.take(t.file, from: t.from, to: t.to, headline: words, lines: spoken[t.file.id] ?? [], body: body, bodyFrom: start, name: video.title)
-                let v = try await ClipVersions.keep(p, title: name, label: words.isEmpty ? "เทคเปิดที่ \(i + 1)" : "เทคเปิด: \(words.prefix(40))", of: video) { part, storing in step(storing ? "กำลังเก็บแบบที่ \(i + 1)" : "กำลังทำแบบที่ \(i + 1) จาก \(all.count)", 0.08 + 0.92 * (Double(i) + part) / Double(all.count)) }
+                let v = try await ClipVersions.keep(p, title: name, label: words.isEmpty ? "เทคเปิดที่ \(t.number)" : "เทคเปิด: \(words.prefix(40))", of: video) { part, storing in step(storing ? "กำลังเก็บแบบที่ \(i + 1)" : "กำลังทำแบบที่ \(i + 1) จาก \(all.count)", 0.08 + 0.92 * (Double(i) + part) / Double(all.count)) }
                 VideoStore.shared.add(v)
                 made.append(v)
+                // closed before the end: only the missing ones are made the next time
+                desk.takes?.list.removeAll { $0.number == t.number }
             }
+            (desk.takes, back) = (nil, false)
         }
     }
 

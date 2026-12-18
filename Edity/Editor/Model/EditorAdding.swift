@@ -107,14 +107,14 @@ extension EditorModel {
     ]
 
     /// a picture that was found or drawn: lower right, clear of a talking face and over the captions
-    func addPicture(_ a: MediaAsset, look: String) {
+    func addPicture(_ a: MediaAsset, look: String, at: Double? = nil) {
         let (frame, floats, width) = Self.looks[look] ?? (.outline, true, 0.38)
         let f = project.aspectRatio.frame, s = a.pixels ?? CGSize(width: 1, height: 1)
         let shown = min(f.width, f.height * s.width / s.height) / f.width
         var motion = floats ? EditorCatalog.motion(.float) : nil
         motion?.amount = 0.22
         let c = Clip(type: "image", transform: LayerTransform(x: 0.72, y: 0.56, scale: width / max(0.05, shown), rotation: 0, opacity: 1), fit: "contain", filter: .plain, animationIn: ClipAnimation(type: .pop, duration: 0.35),
-                     animationOut: ClipAnimation(type: .fade, duration: 0.2), frame: frame, motion: motion, id: TimelineOps.id("clp"), start: time, duration: 3, name: a.name, assetId: a.id)
+                     animationOut: ClipAnimation(type: .fade, duration: 0.2), frame: frame, motion: motion, id: TimelineOps.id("clp"), start: at ?? time, duration: 3, name: a.name, assetId: a.id)
         commit(select: [c.id]) { TimelineOps.add(TimelineOps.add($0, asset: a), c) }
     }
 

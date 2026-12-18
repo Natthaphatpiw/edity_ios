@@ -27,6 +27,30 @@ enum AIStage {
         return try await go(kind, body, run: r.id, step: step, log: r)
     }
 
+    /// A request that is one long call and one step: a picture, the openings of a clip. Asked again it gives back what is there.
+    static func ask(_ path: String, _ body: JSONObject, in r: AIRun, step: String) async throws -> JSONValue {
+        await AI.shared.load()
+        guard AI.shared.status?.resume == true else {
+            if r.begun { throw APIError(status: 0, message: "ติดต่อเซิร์ฟเวอร์ไม่ได้ ลองใหม่อีกครั้ง") }
+            return try await API.send("POST", path, JSONValue.object(body), run: r.id, timeout: 300)
+        }
+        if let was = try await earlier(step, in: r, free: false) { return was.result }
+        return try await long(path, body, step: step, log: r)
+    }
+
+    /// Nobody wants a request any more: what still runs for it stops, and is not charged.
+    static func letGo(_ run: String, again: Bool = true) {
+        Task {
+            await AI.shared.load()
+            guard AI.shared.status?.resume == true, let l: AIJobList = try? await API.get("/v1/ai/jobs", ["run": run]) else { return }
+            for j in l.jobs where j.status == "queued" || j.status == "running" { API.quietly("DELETE", "/v1/ai/jobs/\(j.id)") }
+            // stopped right after it was sent: the server may not have written it down yet
+            guard l.jobs.isEmpty, again else { return }
+            try? await Task.sleep(for: .seconds(2))
+            letGo(run, again: false)
+        }
+    }
+
     /// The answer of a step that was started before the app was closed: waits for it while it is still being worked on. Nil when there
     /// is none to be had and the step has to be done again; one that failed cost nothing. `free`: doing it again costs nothing either.
     static func earlier(_ step: String, in r: AIRun, free: Bool, within: TimeInterval = .infinity) async throws -> (result: JSONValue, at: Date)? {
@@ -55,9 +79,13 @@ enum AIStage {
             }
         }
         guard let log else { return try await API.send("POST", "/v1/ai/\(kind)", JSONValue.object(body), run: run, timeout: 300) }
+        return try await long("/v1/ai/\(kind)", body, step: step, log: log)
+    }
+
+    private static func long(_ path: String, _ body: JSONObject, step: String, log: AIRun) async throws -> JSONValue {
         log.started(step)
         while true {
-            do { return try await API.send("POST", "/v1/ai/\(kind)", JSONValue.object(body), run: run, timeout: 300, headers: ["X-Edity-Step": step, "X-Edity-Project": log.kept.projectId]) }
+            do { return try await API.send("POST", path, JSONValue.object(body), run: log.id, timeout: 300, headers: ["X-Edity-Step": step, "X-Edity-Project": log.kept.projectId]) }
             // asked for before the app was closed, and still being worked on
             catch let e as APIError where e.code == "running" && e.id != nil && log.job(step) != e.id {
                 log.started(step, e.id!)

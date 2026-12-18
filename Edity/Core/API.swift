@@ -84,7 +84,7 @@ enum API {
             r.httpBody = try JSONEncoder().encode(body)
             r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
-        if let run, path.hasPrefix("/v1/ai/") { r.setValue(run, forHTTPHeaderField: "X-Edity-Run") }
+        if let run, path.hasPrefix("/v1/ai") { r.setValue(run, forHTTPHeaderField: "X-Edity-Run") }
         for (k, v) in headers { r.setValue(v, forHTTPHeaderField: k) }
 
         let (data, http) = try await load(r)

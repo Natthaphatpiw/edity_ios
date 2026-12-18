@@ -1,11 +1,11 @@
 import Observation
 import SwiftUI
 
-/// What is being drawn and what was drawn. One for the app: a picture that was paid for lands on the shelf even when its screen was left.
+/// What is being drawn and what was drawn. One for the app: a picture that was paid for lands on the shelf even when its screen was left or the app was closed.
 @MainActor @Observable
 final class ImageDesk {
     static let shared = ImageDesk()
-    enum Job: Hashable { case draw, edit, find }
+    enum Job: String, Codable, Hashable { case draw, edit, find }
 
     var job = Job.draw
     var prompt = ""
@@ -20,8 +20,6 @@ final class ImageDesk {
     var shown: String?
     /// ticked to go into a clip
     var picked: Set<String> = []
-    private(set) var started: Date?
-    private(set) var working = Job.draw
     var problem: String?
     /// the top-up is asked for; the screen that shows the studio opens it its own way
     var dry = false
@@ -30,10 +28,9 @@ final class ImageDesk {
     private(set) var arrived = 0
 
     private var owner: String?
-    private var task: Task<Void, Never>?
 
     var image: ShelfImage? { all.first { $0.id == shown } ?? all.first }
-    var busy: Bool { started != nil }
+    var busy: Bool { tool.busy }
     var editing: Bool { job == .edit && image != nil }
     var can: AIStatus.Images? { AI.shared.status?.images }
     /// neither AI is set up on the server
@@ -42,14 +39,17 @@ final class ImageDesk {
 
     func open() async {
         let id = Session.shared.user?.id ?? ""
-        if owner != id { task?.cancel(); started = nil; owner = id; all = ImageShelf.load(id); picked = []; shown = nil; problem = nil }
+        if owner != id { owner = id; all = ImageShelf.load(id); picked = []; shown = nil; problem = nil }
         await AI.shared.load()
         if can?.gemini != true, can?.openai == true { maker = "openai" }
+        tool.open()
     }
 
     // MARK: making
 
-    private struct Answer: Decodable { struct Image: Decodable { var data = ""; var mimeType = ""; var transparent: Bool?; var whiteBackground: Bool?; var credit: ImageCredit?; var enhancedPrompt: String? }; var image: Image }
+    /// what a picture is asked for; written down, so it can be asked again after the app was closed
+    struct Ask: Codable, Equatable { var job: Job, words: String, style: String, aspect: String, maker: String, look: String, from: String? }
+    let tool = HeldTool<Ask>("picture") { try await ImageDesk.shared.make($0, $1) }
 
     func go() {
         let what: Job = job == .edit && image == nil ? .draw : job
@@ -64,51 +64,40 @@ final class ImageDesk {
     }
 
     private func run(_ what: Job, _ words: String) {
-        task?.cancel()
-        started = .now; working = what
         let from = what == .edit ? image : nil
+        tool.dry = { [weak self] in self?.dry = AppConfig.shared.digitalSales }
         // a change keeps the look of the picture it starts from; a photo has none of its own
-        let style = from.flatMap { $0.drawn ? $0.style : nil } ?? style, aspect = from?.aspect ?? aspect, maker = maker, look = look, began = started
-        task = Task {
-            defer { if started == began { started = nil } }
-            do {
-                var body: JSONObject
-                if what == .find { body = ["mode": "search", "query": .string(words), "look": .string(look)] } else {
-                    body = ["mode": "generate", "provider": .string(maker), "prompt": .string(words), "look": .string(Labels.imageStudioStylesLook[style]), "style": .string(style), "aspect": .string(aspect), "enhance": .bool(from == nil)]
-                    if let from { guard let s = await PictureWork.source(from.url) else { throw APIError(status: 0, message: "เปิดรูปนี้ไม่ได้ ลองรูปอื่น") }; body["source"] = s }
-                }
-                let a: Answer = try await API.send("POST", "/v1/ai/image", JSONValue.object(body), timeout: 180)
-                try Task.checkCancellation()
-                guard let raw = Data(base64Encoded: a.image.data), let r = await PictureWork.prepare(raw, cutout: a.image.whiteBackground == true) else { throw APIError(status: 0, message: "ทำภาพไม่สำเร็จ ลองใหม่อีกครั้ง") }
-                var new = ShelfImage(prompt: words, enhanced: a.image.enhancedPrompt, style: what == .find ? "" : style, aspect: aspect, maker: what == .find ? "library" : maker, editedFrom: from?.id, credit: a.image.credit)
-                new.transparent = a.image.transparent == true || a.image.whiteBackground == true || (what == .draw && ImageWords.cutouts.contains(style))
-                try put(&new, r)
-                if what == .edit { change = "" }
-                Haptic.done()
-                await Session.shared.refresh()
-            } catch {
-                guard !Task.isCancelled, !(error is CancellationError) else { return }
-                fail(error)
+        tool.begin(Ask(job: what, words: words, style: from.flatMap { $0.drawn ? $0.style : nil } ?? style, aspect: from?.aspect ?? aspect, maker: maker, look: look, from: from?.id))
+    }
+
+    private func make(_ ask: Ask, _ run: AIRun) async throws {
+        let id = "img_" + run.id.dropFirst(4)
+        // it came back just before the app was closed
+        if all.contains(where: { $0.id == id }) { shown = id; return }
+        var body: JSONObject
+        if ask.job == .find { body = ["mode": "search", "query": .string(ask.words), "look": .string(ask.look)] } else {
+            body = ["mode": "generate", "provider": .string(ask.maker), "prompt": .string(ask.words), "look": .string(Labels.imageStudioStylesLook[ask.style]), "style": .string(ask.style), "aspect": .string(ask.aspect), "enhance": .bool(ask.from == nil)]
+            if let from = ask.from {
+                guard let i = all.first(where: { $0.id == from }), let s = await PictureWork.source(i.url) else { throw APIError(status: 422, message: "เปิดรูปที่จะแก้ไม่ได้ ลองรูปอื่น") }
+                body["source"] = s
             }
         }
-    }
-    func stop() { task?.cancel(); started = nil }
-
-    private func fail(_ error: Error) {
-        Haptic.failed()
-        let e = error.api
-        if e?.needsSignIn == true { problem = "เข้าสู่ระบบก่อนสร้างภาพด้วย AI"; return }
-        if e?.outOfCredits == true {
-            problem = AppConfig.shared.digitalSales ? "เครดิตไม่พอสำหรับสร้างภาพ เติมเครดิตแล้วสร้างต่อได้ทันที" : "เครดิตไม่พอสำหรับสร้างภาพ"
-            dry = AppConfig.shared.digitalSales
-            return
-        }
-        problem = error.thai
+        let a = try await AIStage.ask("/v1/ai/image", body, in: run, step: "image")["image"]
+        try Task.checkCancellation()
+        let white = a?["whiteBackground"]?.bool == true
+        guard let raw = a?["data"]?.string.flatMap({ Data(base64Encoded: $0) }), let r = await PictureWork.prepare(raw, cutout: white) else { throw APIError(status: 502, message: "ทำภาพไม่สำเร็จ ลองใหม่อีกครั้ง") }
+        try Task.checkCancellation()
+        let found = ask.job == .find
+        var new = ShelfImage(id: id, prompt: ask.words, enhanced: a?["enhancedPrompt"]?.string, style: found ? "" : ask.style, aspect: ask.aspect, maker: found ? "library" : ask.maker, editedFrom: ask.from, credit: a?["credit"]?.decoded())
+        new.transparent = a?["transparent"]?.bool == true || white || (ask.job == .draw && ImageWords.cutouts.contains(ask.style))
+        try put(&new, r)
+        if ask.job == .edit, change.trimmingCharacters(in: .whitespacesAndNewlines) == ask.words { change = "" }
     }
 
     private func put(_ new: inout ShelfImage, _ r: PictureWork.Ready) throws {
-        new.id = MediaFile.newId("img"); new.file = "\(new.id).\(r.ext)"; new.width = r.size.width; new.height = r.size.height
-        do { try r.data.write(to: new.url, options: .atomic) } catch { throw APIError(status: 0, message: "เก็บภาพไม่สำเร็จ พื้นที่ในเครื่องอาจเต็ม") }
+        if new.id.isEmpty { new.id = MediaFile.newId("img") }
+        new.file = "\(new.id).\(r.ext)"; new.width = r.size.width; new.height = r.size.height
+        do { try r.data.write(to: new.url, options: .atomic) } catch { throw APIError(status: 507, message: "เก็บภาพไม่สำเร็จ พื้นที่ในเครื่องอาจเต็ม") }
         (all, kept) = ImageShelf.save([new] + all, owner ?? "")
         shown = new.id
         picked = picked.filter { id in all.contains { $0.id == id } }.union([new.id])

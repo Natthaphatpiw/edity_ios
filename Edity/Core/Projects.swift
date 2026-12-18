@@ -69,6 +69,7 @@ final class Projects {
         let mine = Set(open(id)?.assets.map(\.id) ?? [])
         cards.removeAll { $0.id == id }
         held.discard(id)
+        ToolShelf.discard(PictureMaker.slot(id))
         try? FileManager.default.removeItem(at: folder.appending(path: "\(id).json"))
         writeIndex()
         let others = Set(cards.flatMap { open($0.id)?.assets.map(\.id) ?? [] })
