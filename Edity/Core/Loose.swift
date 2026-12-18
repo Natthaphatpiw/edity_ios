@@ -95,14 +95,18 @@ struct LabelMap: Sendable {
     func has(_ key: String) -> Bool { byKey[key] != nil }
 }
 
-/// Most lists of the API answer `{ items, total }`.
+/// The lists of the API answer `{ items, nextCursor, total }`: one page, where the next one starts (nil on the last)
+/// and how many rows there are in all. Read them with `Pages`.
 struct Paged<T: Decodable & Sendable>: Decodable, Sendable {
     var items: [T] = []
+    var nextCursor: String?
     var total: Double = 0
-    enum CodingKeys: CodingKey { case items, total }
+    enum CodingKeys: CodingKey { case items, nextCursor, total }
+    init(_ items: [T], _ page: PageInfo? = nil) { self.items = items; nextCursor = page?.nextCursor; total = page?.total ?? Double(items.count) }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         items = c.loose(.items) ?? []
+        nextCursor = c.loose(.nextCursor)
         total = c.loose(.total) ?? Double(items.count)
     }
 }

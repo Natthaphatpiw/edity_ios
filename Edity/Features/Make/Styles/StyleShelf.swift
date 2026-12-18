@@ -5,10 +5,12 @@ import SwiftUI
 @MainActor @Observable
 final class StyleShelf {
     struct Mine: Decodable { var made: [StylePack] = []; var bought: [StylePack]?; var earningsNetThb: Double? }
-    let list = Loader<Paged<StylePack>> { try await API.get("/v1/style-packs") }
+    /// other people's; without sales, only those that cost nothing or are bought already
+    let list = Pages<Paged<StylePack>>("/v1/style-packs", StyleShelf.query)
+    static var query: [String: String?] { ["others": "1", "usable": AppConfig.shared.digitalSales ? nil : "1"] }
     private(set) var mine = Mine()
 
-    func load() async { async let a: Void = list.load(); async let b: Void = loadMine(); _ = await (a, b) }
+    func load() async { list.ask(Self.query); async let a: Void = list.load(); async let b: Void = loadMine(); _ = await (a, b) }
     func loadMine() async { mine = Session.shared.signedIn ? (try? await API.get("/v1/style-packs/mine")) ?? mine : Mine() }
 
     static let price = 99.0...299.0
@@ -52,9 +54,8 @@ struct StylePacksPart: View {
         Text("เก็บสไตล์ของครีเอเตอร์คนอื่นไว้ในบัญชี แล้วให้ Edity ตัดคลิปของคุณตามสไตล์นั้น").font(.app(.small)).foregroundStyle(.ink2).padding(.horizontal, 4)
         if session.signedIn { Card(padding: 0) { Row(.sliders, "สไตล์ของฉัน", sub: "สไตล์ที่ Edity อ่านจากคลิปและที่เก็บมา") { Router.shared.go(.myStyles) }.padding(.horizontal, Metrics.cardPadding).padding(.vertical, 4) } }
         Load(shelf.list) { page in
-            let others = page.items.filter { $0.authorId != session.user?.id && (config.digitalSales || $0.price <= 0 || $0.owned == true) }
-            if others.isEmpty { EmptyNote(.filter, "ยังไม่มีสไตล์ให้เลือก", "สไตล์ที่ครีเอเตอร์คนอื่นแบ่งปันจะขึ้นที่นี่ ระหว่างนี้ให้ Edity เรียนสไตล์จากคลิปของคุณเองได้ในสตูดิโอ", button: "ตัดตามต้นแบบ") { Router.shared.openStudio(StudioStart(mode: .reference)) } }
-            else { columns { ForEach(others) { p in PackTile(pack: p) { shown = p } } } }
+            if page.items.isEmpty { EmptyNote(.filter, "ยังไม่มีสไตล์ให้เลือก", "สไตล์ที่ครีเอเตอร์คนอื่นแบ่งปันจะขึ้นที่นี่ ระหว่างนี้ให้ Edity เรียนสไตล์จากคลิปของคุณเองได้ในสตูดิโอ", button: "ตัดตามต้นแบบ") { Router.shared.openStudio(StudioStart(mode: .reference)) } }
+            else { HowMany(shelf.list.total, "สไตล์"); columns { ForEach(page.items) { p in PackTile(pack: p) { shown = p } } }; MoreRows(shelf.list, taps: true) }
         } skeleton: { columns { ForEach(0..<4, id: \.self) { _ in Bone().aspectRatio(9 / 16, contentMode: .fit).clipShape(.rect(cornerRadius: 18, style: .continuous)) } } }
         if session.signedIn { mine }
     }

@@ -21,7 +21,7 @@ struct ReviewLinkList: View {
         Load(store.links) { page in
             Card {
                 if page.items.isEmpty { EmptyNote(.link, "ยังไม่มีลิงก์ตรวจงาน", "เปิดคลิปในคลังแล้วกด “ส่งลิงก์ให้ลูกค้าตรวจ”") }
-                else { Rows(page.items) { ReviewLinkRow(link: $0, store: store) } }
+                else { Rows(page.items) { ReviewLinkRow(link: $0, store: store) }; MoreRows(store.links) }
             }
         }
     }
@@ -117,7 +117,7 @@ private struct ReviewLinkEdit: View {
                     var body = gate.body
                     body["title"] = .string(title.trimmingCharacters(in: .whitespacesAndNewlines))
                     try await API.tell("PATCH", "/v1/reviews/\(link.id)", JSONValue.object(body))
-                    await store.links.load()
+                    await store.loadLinks()
                     dismiss(); Toast.show("บันทึกแล้ว")
                 }
             }
@@ -143,7 +143,7 @@ struct ClipPicker: View {
             Screen(title, closes: true, refresh: { await store.clips.load() }) {
                 Load(store.clips) { page in
                     if page.items.isEmpty { Card { EmptyNote(.video, "ยังไม่มีคลิปในคลัง", "อัปโหลดหรือตัดคลิปก่อน แล้วกลับมาเลือกที่นี่") } }
-                    else { TileGrid(gap: 14) { ForEach(page.items) { v in ClipTile(video: v) { pick(v) } } } }
+                    else { HowMany(store.clips.total, "คลิป"); TileGrid(gap: 14) { ForEach(page.items) { v in ClipTile(video: v) { pick(v) } } }; MoreRows(store.clips) }
                 } skeleton: { TileGrid(gap: 14) { ForEach(0..<4, id: \.self) { _ in Bone(height: 270, radius: 20) } } }
             }
         }

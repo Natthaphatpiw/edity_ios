@@ -12,19 +12,20 @@ struct HirePane: View {
                 ForEach(Labels.marketCategories.items) { c in Chip(shortCategory(c.label), on: board.filter.category == c.id) { board.filter.category = board.filter.category == c.id ? "" : c.id } }
             }
             head
-            Load(board.list) { found in
-                VStack(spacing: Metrics.gap) {
-                    switch found {
-                    case .services(let items, _): if items.isEmpty { nobody } else { LazyVStack(spacing: Metrics.gap) { ForEach(items) { ServiceTile(service: $0) } } }
-                    case .people(let items, _): if items.isEmpty { nobody } else { CreatorListCard(creators: items) }
-                    }
-                }
-            } skeleton: { CardBones(height: 200) }
+            if board.what == .services {
+                Load(board.services) { page in
+                    if page.items.isEmpty { nobody } else { LazyVStack(spacing: Metrics.gap) { ForEach(page.items) { ServiceTile(service: $0) } }; MoreRows(board.services) }
+                } skeleton: { CardBones(height: 200) }
+            } else {
+                Load(board.people) { page in
+                    if page.items.isEmpty { nobody } else { CreatorListCard(creators: page.items); MoreRows(board.people) }
+                } skeleton: { CardBones(height: 200) }
+            }
             findWithAI
             SafePayNote()
         }
         .task(id: board.key) {
-            guard board.list.value != nil else { return }
+            guard board.found != nil else { return }
             try? await Task.sleep(for: .milliseconds(280))
             if !Task.isCancelled { await board.look() }
         }
@@ -54,15 +55,11 @@ struct HirePane: View {
         return Button {
             guard !on else { return }
             Haptic.pick()
-            // each side has its own ways to sort
-            board.filter.sort = "recommended"; board.filter.minFollowers = 0; board.filter.maxPrice = 0
-            board.list.reset()
-            board.what = w
-            Task { await board.look() }
+            board.turn(to: w)
         } label: {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(title).font(.app(.heading, .semibold)).foregroundStyle(on ? .ink : .muted).lineLimit(1).fixedSize()
-                if on, let n = board.list.value?.total { Text("\(n)").font(.app(.small)).monospacedDigit().foregroundStyle(.ink2).fixedSize() }
+                if on, let n = board.found { Text(Fmt.number(Double(n))).font(.app(.small)).monospacedDigit().foregroundStyle(.ink2).fixedSize() }
             }
             .frame(minHeight: Metrics.touch).contentShape(.rect)
         }
@@ -96,7 +93,7 @@ private struct HireFilterPanel: View {
                 SwitchRow("เฉพาะคนที่รับงานอยู่", on: $board.filter.open)
             }
             SwitchRow("ยืนยันตัวตนแล้วเท่านั้น", on: $board.filter.verified)
-            Button(board.list.value.map { "ดู \($0.total) \(board.what == .services ? "บริการ" : "คน")" } ?? "ดูรายการ") { dismiss() }.buttonStyle(.inkLarge)
+            Button(board.found.map { "ดู \(Fmt.number(Double($0))) \(board.what == .services ? "บริการ" : "คน")" } ?? "ดูรายการ") { dismiss() }.buttonStyle(.inkLarge)
             if board.filter.count(board.what) > 0 { Button("ล้างตัวกรอง") { withAnimation(.move) { board.filter.clear() } }.buttonStyle(.lineLarge) }
         }
     }

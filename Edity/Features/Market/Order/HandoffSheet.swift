@@ -4,7 +4,7 @@ import SwiftUI
 struct HandoffSheet: View {
     let desk: OrderDesk
     let id: String
-    @State private var clips = Loader<Paged<CreatorVideo>> { try await API.get("/v1/hub/videos") }
+    @State private var clips = Pages<Paged<CreatorVideo>>("/v1/hub/videos", ["project": "1"])
     @State private var projects = Projects.shared
     @State private var pick: Pick?
     @State private var job = ClipJob()
@@ -13,16 +13,17 @@ struct HandoffSheet: View {
     private struct Choice: Identifiable { let id: Pick; let title, sub: String }
     private var choices: [Choice] {
         projects.cards.sorted { $0.changed > $1.changed }.prefix(8).map { Choice(id: .here($0.id), title: $0.name.isEmpty ? "โปรเจกต์ใน Editor" : $0.name, sub: "อยู่ใน Editor ของเครื่องนี้ แก้ล่าสุด \(Fmt.thai($0.changed))") }
-            + (clips.value?.items.filter { $0.hasProject == true } ?? []).map { Choice(id: .library($0.id), title: $0.title, sub: "คลังวิดีโอ บันทึกเมื่อ \(Fmt.thai($0.createdAt))") }
+            + clips.items.map { Choice(id: .library($0.id), title: $0.title, sub: "คลังวิดีโอ บันทึกเมื่อ \(Fmt.thai($0.createdAt))") }
     }
 
     var body: some View {
         Panel("แนบโปรเจกต์ให้แบรนด์", "เลือกโปรเจกต์ที่ใช้ทำคลิปของงานนี้ เฉพาะไฟล์ที่อยู่บนไทม์ไลน์จะถูกส่งไป") {
             if clips.value == nil, choices.isEmpty, case .waiting = clips.phase { RowSkeleton(rows: 2) }
+            else if choices.isEmpty, case .failed(let t) = clips.phase { Trouble(text: t) { Task { await clips.load() } } }
             else if choices.isEmpty {
                 EmptyNote(.folder, "ยังไม่มีโปรเจกต์ให้แนบ", "โปรเจกต์มาจากคลิปที่ตัดใน Edity แล้วบันทึกเข้าคลังวิดีโอ", button: "ตัดคลิปสำหรับงานนี้") { desk.leave { Router.shared.openStudio(StudioStart(order: id)) } }
             } else {
-                VStack(spacing: 8) { ForEach(choices) { c in OptionBox(title: c.title, text: c.sub, on: pick == c.id) { pick = c.id } } }.disabled(job.busy)
+                VStack(spacing: 8) { ForEach(choices) { c in OptionBox(title: c.title, text: c.sub, on: pick == c.id) { pick = c.id } }; MoreRows(clips, taps: true) }.disabled(job.busy)
                 if job.busy || job.error != nil { ClipJobNote(job: job) }
                 if !job.busy { Button("แนบโปรเจกต์นี้", action: send).buttonStyle(.inkLarge).disabled(pick == nil) }
             }

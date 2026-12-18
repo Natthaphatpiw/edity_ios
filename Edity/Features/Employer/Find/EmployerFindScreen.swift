@@ -43,7 +43,7 @@ private struct CreatorBrowse: View {
     @State private var words = ""
     @State private var filter = CreatorFilter()
     @State private var sort = "recommended"
-    @State private var page = Loader<Paged<CreatorCard>> { try await API.get("/v1/market/creators") }
+    @State private var page = Pages<Paged<CreatorCard>>("/v1/market/creators")
     @State private var filtering = false
     @State private var reading = false
 
@@ -79,12 +79,12 @@ private struct CreatorBrowse: View {
         .task(id: ask) {
             let a = ask
             if page.value != nil { try? await Task.sleep(for: .milliseconds(280)); guard !Task.isCancelled else { return } }
-            page.fetch = { try await API.get("/v1/market/creators", a.filter.query(a.words, a.sort)) }
+            page.ask(a.filter.query(a.words, a.sort))
             reading = true
             await page.load()
             if !Task.isCancelled { reading = false }
         }
-        .sheet(isPresented: $filtering) { CreatorFilterSheet(filter: $filter, found: reading ? nil : page.value?.items.count) }
+        .sheet(isPresented: $filtering) { CreatorFilterSheet(filter: $filter, found: reading || page.value == nil ? nil : page.total) }
     }
 
     @ViewBuilder private func list(_ items: [CreatorCard]) -> some View {
@@ -99,7 +99,7 @@ private struct CreatorBrowse: View {
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
-                    Text("พบ \(items.count) คน").font(.app(.lead, .semibold)).foregroundStyle(.ink)
+                    Text("พบ \(Fmt.number(Double(page.total))) คน").font(.app(.lead, .semibold)).foregroundStyle(.ink)
                     Spacer()
                     Menu { Picker("เรียงลำดับ", selection: $sort) { ForEach(CreatorFilter.sorts, id: \.0) { Text($0.1).tag($0.0) } } } label: {
                         HStack(spacing: 6) { Text(CreatorFilter.sorts.first { $0.0 == sort }?.1 ?? "").font(.app(.small, .medium)); Image(systemName: "chevron.up.chevron.down").font(.system(size: 11, weight: .semibold)) }.foregroundStyle(.skyDeep).frame(minHeight: 44).contentShape(.rect)
@@ -110,6 +110,7 @@ private struct CreatorBrowse: View {
             }
             .padding(.horizontal, 4)
             CreatorListCard(creators: items).opacity(reading ? 0.6 : 1)
+            MoreRows(page)
         }
     }
 }

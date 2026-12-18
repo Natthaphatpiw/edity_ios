@@ -5,26 +5,35 @@ import SwiftUI
 @MainActor @Observable
 final class HireBoard {
     enum What: Hashable { case services, people }
-    enum Found { case services([ServiceCard], Int), people([CreatorCard], Int)
-        var total: Int { switch self { case .services(_, let n), .people(_, let n): n } } }
 
     var what = What.services
     var q = ""
     var filter = HireFilter()
-    let list = Loader<Found> { let p: Paged<ServiceCard> = try await API.get("/v1/market/services", ["sort": "recommended"]); return .services(p.items, Int(p.total)) }
+    let services = Pages<Paged<ServiceCard>>("/v1/market/services", ["sort": "recommended"])
+    let people = Pages<Paged<CreatorCard>>("/v1/market/creators", ["sort": "recommended"])
 
     struct Key: Hashable { let what: What; let q: String; let filter: HireFilter }
     var key: Key { Key(what: what, q: q.trimmingCharacters(in: .whitespaces), filter: filter) }
 
+    /// how many fit; nil while nothing is known yet
+    var found: Int? { what == .services ? services.value.map { Int($0.total) } : people.value.map { Int($0.total) } }
+
     func look() async {
-        let k = key
-        list.fetch = {
-            let query = k.filter.query(k.what).merging(["q": k.q]) { $1 }
-            if k.what == .services { let p: Paged<ServiceCard> = try await API.get("/v1/market/services", query); return .services(p.items, Int(p.total)) }
-            let p: Paged<CreatorCard> = try await API.get("/v1/market/creators", query)
-            return .people(p.items, Int(p.total))
-        }
-        await list.load()
+        ask()
+        if what == .services { await services.load() } else { await people.load() }
+    }
+    private func ask() {
+        let k = key, query = k.filter.query(k.what).merging(["q": k.q]) { $1 }
+        if k.what == .services { services.ask(query) } else { people.ask(query) }
+    }
+
+    /// the other side of the directory; its list reads itself as it appears
+    func turn(to w: What) {
+        what = w
+        // each side has its own ways to sort
+        filter.sort = "recommended"; filter.minFollowers = 0; filter.maxPrice = 0
+        ask()
+        if w == .services { services.reset() } else { people.reset() }
     }
 }
 

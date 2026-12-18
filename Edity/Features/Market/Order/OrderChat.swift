@@ -13,8 +13,10 @@ struct OrderChat: View {
     }
     private var lines: [Line] {
         let o = d.order
+        // while older messages are not here yet, neither is what happened before the first one that is
+        let from = desk.hasEarlier ? Fmt.date(o.messages.first?.at) ?? .distantPast : .distantPast
         // what happened at the same moment keeps its order: the step first, then what was said about it
-        let all = o.events.enumerated().map { Line.done($0.offset, $0.element) } + o.messages.map { Line.said($0) }
+        let all = o.events.enumerated().map { Line.done($0.offset, $0.element) }.filter { $0.at >= from } + o.messages.map { Line.said($0) }
         return all.enumerated().sorted { ($0.element.at, $0.offset) < ($1.element.at, $1.offset) }.map(\.element)
     }
     private var me: OrderParty { d.party == .creator || (desk.asCreator && d.actingAsDemoCreator) ? .creator : .buyer }
@@ -23,7 +25,7 @@ struct OrderChat: View {
         ScrollViewReader { page in
             ScrollView {
                 VStack(spacing: 12) {
-                    OrderSummary(d: d)
+                    if desk.hasEarlier { EarlierRow(desk: desk) } else { OrderSummary(d: d) }
                     if d.actingAsDemoCreator { Note("ครีเอเตอร์คนนี้เป็นโปรไฟล์ตัวอย่าง คุณกดแทนครีเอเตอร์ได้เพื่อลองดูทั้งเส้นทางของงาน ไม่มีการเก็บเงินจริง", .sky) }
                     ForEach(lines) { l in
                         switch l {
@@ -33,11 +35,12 @@ struct OrderChat: View {
                         }
                     }
                     if d.order.closed { ClosedChat(d: d) { await desk.look() } }
-                    else if d.order.messages.allSatisfy({ $0.from == .system }) { Text("ยังไม่มีข้อความ ทักไปคุยรายละเอียดได้เลย").font(.app(.small)).foregroundStyle(.ink2).padding(.vertical, 4) }
+                    else if !desk.hasEarlier, d.order.messages.allSatisfy({ $0.from == .system }) { Text("ยังไม่มีข้อความ ทักไปคุยรายละเอียดได้เลย").font(.app(.small)).foregroundStyle(.ink2).padding(.vertical, 4) }
                     OrderStepCard(desk: desk, d: d).padding(.top, 4)
                     Color.clear.frame(height: 1).id("end")
                 }
                 .frame(maxWidth: Metrics.column).padding(.horizontal, Metrics.gutter).padding(.top, 8).padding(.bottom, 12).frame(maxWidth: .infinity)
+                .background(alignment: .top) { HeldPlace(grewAbove: { desk.tookEarlier() }).frame(width: 1, height: 1).accessibilityHidden(true) }
             }
             .defaultScrollAnchor(.bottom).defaultScrollAnchor(.top, for: .alignment)
             .scrollDismissesKeyboard(.interactively)
@@ -45,6 +48,69 @@ struct OrderChat: View {
             .onChange(of: desk.said) { _, _ in withAnimation(.move) { page.scrollTo("end", anchor: .bottom) } }
         }
     }
+}
+
+/// Keeps what is in view where it is while older messages are put above it, also under a moving finger. SwiftUI lets go
+/// of its anchor once somebody has scrolled, and a correction through `ScrollPosition` comes a frame late and fights the
+/// finger. So the scroll view itself moves on by what its content grew, in the moment it grows.
+private struct HeldPlace: UIViewRepresentable {
+    /// true once for every page that was put above
+    let grewAbove: @MainActor () -> Bool
+
+    func makeUIView(context: Context) -> Watcher { Watcher() }
+    func updateUIView(_ view: Watcher, context: Context) { view.grewAbove = grewAbove }
+
+    final class Watcher: UIView {
+        var grewAbove: @MainActor () -> Bool = { false }
+        private var watch: NSKeyValueObservation?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            watch = nil
+            var up = superview
+            while let v = up, !(v is UIScrollView) { up = v.superview }
+            guard window != nil, let scroll = up as? UIScrollView else { return }
+            watch = scroll.observe(\.contentSize, options: [.old, .new]) { [weak self] scroll, change in
+                MainActor.assumeIsolated {
+                    guard let self, let old = change.oldValue?.height, let new = change.newValue?.height, new > old, self.grewAbove() else { return }
+                    scroll.contentOffset.y += new - old
+                }
+            }
+        }
+    }
+}
+
+/// Above the oldest message that is loaded: reads the ones before it as it comes into view.
+private struct EarlierRow: View {
+    let desk: OrderDesk
+    @State private var near = false
+    /// the room opens at its end; what is in view before it got there does not count
+    @State private var settled = false
+
+    var body: some View {
+        Group {
+            if case .failed(let text) = desk.earlier {
+                VStack(spacing: 10) {
+                    Text("โหลดข้อความก่อนหน้าไม่ได้ \(text)").font(.app(.small)).foregroundStyle(.ink2).multilineTextAlignment(.center)
+                    Button("ลองใหม่", action: read).buttonStyle(.line)
+                }
+            } else { HStack(spacing: 10) { ProgressView(); Text("กำลังโหลดข้อความก่อนหน้า").font(.app(.small)).foregroundStyle(.ink2) }.accessibilityElement(children: .combine) }
+        }
+        .padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 60)
+        .overlay(alignment: .top) { Color.clear.frame(height: 500).onScrollVisibilityChange(threshold: 0.001) { near = $0; if $0 { soon() } }.allowsHitTesting(false).accessibilityHidden(true) }
+        .task { try? await Task.sleep(for: .milliseconds(700)); settled = true; soon() }
+        .onChange(of: desk.d?.order.messages.first?.id) { soon() }
+    }
+
+    /// a page that has just come pushes this out of view, which takes a moment to be noticed; see `MoreRows`
+    private func soon() {
+        Task {
+            try? await Task.sleep(for: .milliseconds(120))
+            if near, settled, desk.earlier == .rest { await desk.lookEarlier() }
+        }
+    }
+
+    private func read() { Task { await desk.lookEarlier() } }
 }
 
 /// The deal in three lines, as the first thing in the conversation.

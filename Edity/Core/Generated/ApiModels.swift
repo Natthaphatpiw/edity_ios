@@ -847,6 +847,70 @@ struct UserStatus: LooseText {
     static let all: [UserStatus] = [.standard, .trial, .suspended]
 }
 
+struct AIJob: Codable, Hashable, Sendable, Identifiable {
+    var id: String = ""
+    /// a stage name ("plan", "revise"…), "upload" (the hand-off of a clip), "image" or "hooks"
+    var kind: String = ""
+    var status: String = ""
+    var runId: String?
+    var step: String?
+    var projectId: String?
+    var createdAt: String = ""
+    var updatedAt: String = ""
+    /// the result is kept until then
+    var expiresAt: String = ""
+    /// where the finished result is: GET this path, as often as needed, at no cost
+    var resultPath: String?
+    /// whole credits taken for it; 0 while it runs and when it failed
+    var credits: Double = 0
+    /// nothing was taken from the account (trial account, free preview)
+    var free: Bool = false
+    var error: String?
+    var errorStatus: Double?
+
+    enum CodingKeys: String, CodingKey { case id, kind, status, runId, step, projectId, createdAt, updatedAt, expiresAt, resultPath, credits, free, error, errorStatus }
+}
+
+extension AIJob {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.loose(.id) ?? ""
+        kind = c.loose(.kind) ?? ""
+        status = c.loose(.status) ?? ""
+        runId = c.loose(.runId)
+        step = c.loose(.step)
+        projectId = c.loose(.projectId)
+        createdAt = c.loose(.createdAt) ?? ""
+        updatedAt = c.loose(.updatedAt) ?? ""
+        expiresAt = c.loose(.expiresAt) ?? ""
+        resultPath = c.loose(.resultPath)
+        credits = c.loose(.credits) ?? 0
+        free = c.loose(.free) ?? false
+        error = c.loose(.error)
+        errorStatus = c.loose(.errorStatus)
+    }
+}
+
+struct AIJobList: Codable, Hashable, Sendable {
+    /// newest first
+    var jobs: [AIJob] = []
+    /// days a result is kept
+    var keepDays: Double = 0
+    /// pass as `before` for the next page; missing on the last one
+    var nextBefore: String?
+
+    enum CodingKeys: String, CodingKey { case jobs, keepDays, nextBefore }
+}
+
+extension AIJobList {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        jobs = c.loose(.jobs) ?? []
+        keepDays = c.loose(.keepDays) ?? 0
+        nextBefore = c.loose(.nextBefore)
+    }
+}
+
 struct AppCatalog: Codable, Hashable, Sendable {
     /// also the ETag: send it back as If-None-Match and an unchanged catalog answers 304
     var version: String = ""
@@ -1311,9 +1375,13 @@ struct BrandViewRadar: Codable, Hashable, Sendable {
     var inquiries30d: Double = 0
     var recentEvents: [BrandViewRadarRecentEvent]?
     var topTargets: [BrandViewRadarTopTarget]?
+    /// what waits for an answer first; the first page of GET /v1/mediakit/hub/inquiries
     var inquiries: [MediaInquiry] = []
+    var inquiriesPage: PageInfo = PageInfo()
+    /// how many wait for an answer
+    var inquiriesNew: Double = 0
 
-    enum CodingKeys: String, CodingKey { case isPro, views7d, views30d, rateCardClicks30d, clipClicks30d, inquiries30d, recentEvents, topTargets, inquiries }
+    enum CodingKeys: String, CodingKey { case isPro, views7d, views30d, rateCardClicks30d, clipClicks30d, inquiries30d, recentEvents, topTargets, inquiries, inquiriesPage, inquiriesNew }
 }
 
 extension BrandViewRadar {
@@ -1328,6 +1396,8 @@ extension BrandViewRadar {
         recentEvents = c.loose(.recentEvents)
         topTargets = c.loose(.topTargets)
         inquiries = c.loose(.inquiries) ?? []
+        inquiriesPage = c.loose(.inquiriesPage) ?? PageInfo()
+        inquiriesNew = c.loose(.inquiriesNew) ?? 0
     }
 }
 
@@ -3718,10 +3788,13 @@ struct FinanceSummary: Codable, Hashable, Sendable {
     var byMonth: [FinanceSummaryByMonth] = []
     var byBrand: [FinanceSummaryByBrand] = []
     var taxInfo: CreatorTaxInfo = CreatorTaxInfo()
-    /// what Edity owes or has paid this account
+    /// what Edity owes now and what it paid in `year`, newest first; the first page of GET /v1/hub/finance/payouts?year=
     var payouts: [Payout] = []
+    var payoutsPage: PageInfo = PageInfo()
+    /// what Edity paid into the account in `year`, after tax
+    var fromEdityThb: Double = 0
 
-    enum CodingKeys: String, CodingKey { case year, years, isPro, grossThb, whtThb, netThb, pendingThb, paidCount, pendingCount, items, overdue15, overdue30, byMonth, byBrand, taxInfo, payouts }
+    enum CodingKeys: String, CodingKey { case year, years, isPro, grossThb, whtThb, netThb, pendingThb, paidCount, pendingCount, items, overdue15, overdue30, byMonth, byBrand, taxInfo, payouts, payoutsPage, fromEdityThb }
 }
 
 extension FinanceSummary {
@@ -3743,6 +3816,8 @@ extension FinanceSummary {
         byBrand = c.loose(.byBrand) ?? []
         taxInfo = c.loose(.taxInfo) ?? CreatorTaxInfo()
         payouts = c.loose(.payouts) ?? []
+        payoutsPage = c.loose(.payoutsPage) ?? PageInfo()
+        fromEdityThb = c.loose(.fromEdityThb) ?? 0
     }
 }
 
@@ -4541,6 +4616,30 @@ extension Order {
     }
 }
 
+struct OrderCounts: Codable, Hashable, Sendable {
+    /// the next step is theirs
+    var waiting: Double = 0
+    /// running, and the next step is the other side's or Edity's
+    var moving: Double = 0
+    /// completed, cancelled or refunded, with nothing left to hand over
+    var done: Double = 0
+    var buying: Double = 0
+    var selling: Double = 0
+
+    enum CodingKeys: String, CodingKey { case waiting, moving, done, buying, selling }
+}
+
+extension OrderCounts {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        waiting = c.loose(.waiting) ?? 0
+        moving = c.loose(.moving) ?? 0
+        done = c.loose(.done) ?? 0
+        buying = c.loose(.buying) ?? 0
+        selling = c.loose(.selling) ?? 0
+    }
+}
+
 struct OrderDelivery: Codable, Hashable, Sendable {
     var at: String = ""
     var kind: String = ""
@@ -4653,6 +4752,27 @@ extension OrderReviewScores {
     }
 }
 
+struct OrdersPage: Codable, Hashable, Sendable {
+    var counts: OrderCounts = OrderCounts()
+    var items: [Order] = []
+    /// null when there is nothing after this page
+    var nextCursor: String?
+    /// how many there are in all, on every page
+    var total: Double = 0
+
+    enum CodingKeys: String, CodingKey { case counts, items, nextCursor, total }
+}
+
+extension OrdersPage {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        counts = c.loose(.counts) ?? OrderCounts()
+        items = c.loose(.items) ?? []
+        nextCursor = c.loose(.nextCursor)
+        total = c.loose(.total) ?? 0
+    }
+}
+
 struct OverlayClipInfo: Codable, Hashable, Sendable {
     /// one line a creator can read: what this clip shows (< 60 chars, no emoji)
     var description: String = ""
@@ -4683,6 +4803,23 @@ extension OverlayClipInfo {
         suggestedPlacement = c.loose(.suggestedPlacement) ?? ""
         suggestedMoment = c.loose(.suggestedMoment) ?? ""
         userPrompt = c.loose(.userPrompt)
+    }
+}
+
+struct PageInfo: Codable, Hashable, Sendable {
+    /// null when there is nothing after this page
+    var nextCursor: String?
+    /// how many there are in all, on every page
+    var total: Double = 0
+
+    enum CodingKeys: String, CodingKey { case nextCursor, total }
+}
+
+extension PageInfo {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        nextCursor = c.loose(.nextCursor)
+        total = c.loose(.total) ?? 0
     }
 }
 

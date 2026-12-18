@@ -87,11 +87,6 @@ struct SafetyTests {
         #expect(try !read(JobPost.self, #"{"id":"j1","status":"open",\#(gone)}"#).isOpen)
     }
 
-    @Test func aReviewTakenDownCountsInNoAverage() throws {
-        let all = try [read(OrderReview.self, #"{"id":"r1","rating":1,\#(gone)}"#), read(OrderReview.self, #"{"id":"r2","rating":5}"#)]
-        #expect(all.standing.map(\.id) == ["r2"])
-    }
-
     @MainActor @Test func anOrderWhoseSourceWentCanOnlyBeCalledOff() throws {
         let service = #"{"id":"o1","status":"awaiting_payment","serviceId":"s1","sourceRemoved":true}"#, job = #"{"id":"o1","status":"awaiting_payment","jobId":"j1","sourceRemoved":true}"#
         for (json, word, why) in [(service, "บริการ", Labels.sourceRemoved["service"]), (job, "ประกาศงาน", Labels.sourceRemoved["job"])] {

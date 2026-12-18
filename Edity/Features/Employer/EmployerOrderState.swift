@@ -38,12 +38,3 @@ extension Order {
 
     var employerTone: Tag.Tone { status == .completed ? .good : status == .disputed ? .bad : employerNext.mine ? .sky : .plain }
 }
-
-extension API {
-    /// the same account can also be the creator of other orders; those live in Creator Hub
-    static func ordersIBuy() async throws -> [Order] {
-        let page: Paged<Order> = try await get("/v1/market/orders")
-        let me = await Session.shared.user?.id
-        return page.items.filter { $0.buyerId == me }
-    }
-}

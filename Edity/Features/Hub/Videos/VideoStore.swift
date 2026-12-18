@@ -13,20 +13,31 @@ final class VideoStore {
     }
 
     @ObservationIgnored private let owner = Session.shared.user?.id
-    let clips = Loader<Paged<CreatorVideo>> { try await API.get("/v1/hub/videos") }
-    let links = Loader<Paged<ReviewLink>> { try await API.get("/v1/reviews/mine") }
+    let clips = Pages<Paged<CreatorVideo>>("/v1/hub/videos")
+    let links = Pages<Paged<ReviewLink>>("/v1/reviews/mine")
+    /// the links of one clip, for the clips that were opened
+    @ObservationIgnored private var ofClip: [String: Pages<Paged<ReviewLink>>] = [:]
     let plan = Loader<PlanState> { try await API.get("/v1/hub/plan") }
     let upload = ClipJob()
 
-    var items: [CreatorVideo] { clips.value?.items ?? [] }
-    func links(of id: String) -> [ReviewLink] { links.value?.items.filter { $0.videoId == id } ?? [] }
+    var items: [CreatorVideo] { clips.items }
+    func links(of id: String) -> Pages<Paged<ReviewLink>> {
+        if let l = ofClip[id] { return l }
+        let l = Pages<Paged<ReviewLink>>("/v1/reviews/mine", ["video": id])
+        ofClip[id] = l
+        return l
+    }
+    /// after a change to a link: every list of them that was read
+    func loadLinks() async {
+        for l in [links] + ofClip.values where l.value != nil { await l.load() }
+    }
     func reload() async { async let a: Void = clips.load(); async let b: Void = links.load(); async let c: Void = plan.load(); _ = await (a, b, c) }
 
     func add(_ v: CreatorVideo) {
-        if var p = clips.value { p.items.removeAll { $0.id == v.id }; p.items.insert(v, at: 0); clips.set(p) }
+        clips.change { $0.removeAll { $0.id == v.id }; $0.insert(v, at: 0) }
         Task { await plan.load() }
     }
-    func replace(_ v: CreatorVideo) { if var p = clips.value, let i = p.items.firstIndex(where: { $0.id == v.id }) { let had = p.items[i].hasProject; p.items[i] = v; p.items[i].hasProject = v.hasProject ?? had; clips.set(p) } }
+    func replace(_ v: CreatorVideo) { clips.change { if let i = $0.firstIndex(where: { $0.id == v.id }) { let had = $0[i].hasProject; $0[i] = v; $0[i].hasProject = v.hasProject ?? had } } }
 
     func rename(_ v: CreatorVideo, to title: String) async throws {
         let a: One = try await API.send("PATCH", "/v1/hub/videos/\(v.id)", ["title": title])
@@ -34,7 +45,7 @@ final class VideoStore {
     }
     func delete(_ v: CreatorVideo) async throws {
         try await API.tell("DELETE", "/v1/hub/videos/\(v.id)")
-        if var p = clips.value { p.items.removeAll { $0.id == v.id }; clips.set(p) }
+        clips.change { $0.removeAll { $0.id == v.id } }
         await plan.load()
     }
     /// a clip by its id, with its project
@@ -42,11 +53,11 @@ final class VideoStore {
 
     func delete(_ l: ReviewLink) async throws {
         try await API.tell("DELETE", "/v1/reviews/\(l.id)")
-        if var p = links.value { p.items.removeAll { $0.id == l.id }; links.set(p) }
+        for p in [links] + ofClip.values { p.change { $0.removeAll { $0.id == l.id } } }
     }
     func release(_ l: ReviewLink, _ on: Bool) async throws {
         try await API.tell("POST", "/v1/reviews/\(l.id)/release", ["released": on])
-        await links.load()
+        await loadLinks()
     }
     private struct One: Decodable { let video: CreatorVideo }
 

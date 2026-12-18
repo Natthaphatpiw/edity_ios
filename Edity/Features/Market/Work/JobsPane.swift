@@ -14,7 +14,7 @@ final class JobBoard {
     var q = ""
     var platform = ""
     var category = ""
-    let list = Loader<Paged<JobPost>> { try await API.get("/v1/market/jobs") }
+    let list = Pages<Paged<JobPost>>("/v1/market/jobs")
     private(set) var offered: [Offer] = []
 
     struct Key: Hashable { let q, platform, category: String }
@@ -24,7 +24,7 @@ final class JobBoard {
 
     func look() async {
         let k = key
-        list.fetch = { try await API.get("/v1/market/jobs", ["q": k.q, "platform": k.platform, "category": k.category]) }
+        list.ask(["q": k.q, "platform": k.platform, "category": k.category])
         await list.load()
     }
     func reload() async { async let a: Void = look(); async let b: Void = readMine(); _ = await (a, b) }
@@ -48,7 +48,9 @@ struct JobsPane: View {
                 if page.items.isEmpty {
                     EmptyNote(.megaphone, "ยังไม่มีประกาศที่ตรงเงื่อนไข", "ลองเลือกทุกหมวดหรือทุกช่องทาง ประกาศใหม่จะขึ้นที่หน้านี้", button: board.filtered ? "ล้างตัวกรอง" : nil) { board.clear() }
                 } else {
+                    HowMany(board.list.total, "ประกาศ")
                     LazyVStack(spacing: Metrics.gap) { ForEach(page.items) { JobCard(job: $0) } }
+                    MoreRows(board.list)
                 }
             } skeleton: { CardBones() }
         }

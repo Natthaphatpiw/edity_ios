@@ -62,7 +62,7 @@ struct ServiceScreen: View {
                 VStack(alignment: .leading, spacing: 14) { ForEach(s.faq, id: \.q) { f in VStack(alignment: .leading, spacing: 2) { Text(f.q).font(.app(.body, .medium)).foregroundStyle(.ink); Text(f.a).font(.app(.body)).foregroundStyle(.ink2) } } }
             }
         }
-        ReviewsCard(reviews: d.reviews, scores: true)
+        ReviewsCard(creator: c.id, reviews: Paged(d.reviews, d.reviewsPage), scores: d.reviewScores)
         WorkRecord(creator: c, person: true)
         let near = Array((d.more.isEmpty ? d.similar : d.more).prefix(4))
         if !near.isEmpty { Card(spacing: 4) { CardHead(d.more.isEmpty ? "บริการใกล้เคียง" : "บริการอื่นของ \(c.name)"); Rows(near) { ServiceRow(service: $0, named: d.more.isEmpty) } } }
@@ -78,6 +78,10 @@ struct ServicePage: Decodable {
     var service: ServiceCard
     var creator: CreatorProfile
     var reviews: [OrderReview]
+    /// `reviews` is the first page of them
+    var reviewsPage: PageInfo?
+    /// the averages over every review
+    var reviewScores: OrderReviewScores?
     var more: [ServiceCard]
     var similar: [ServiceCard]
     var mine: Bool?

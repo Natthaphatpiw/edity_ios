@@ -19,7 +19,11 @@ struct ShelfTemplate: Decodable, Identifiable, Sendable {
 
     private var sameTake: Bool { template.cover.contains(/\/tpl\/(capcut|cinema|full|glitch|meme|minimal|paper|podcast|punch|scrapbook|tutor)\./) }
     /// Edity's own first styles share one take: two or three others stand between them
-    static func mixed(_ all: [ShelfTemplate]) -> [ShelfTemplate] {
+    /// A page at a time, so what is on screen already stays where it is when the next page comes.
+    static func mixed(_ all: [ShelfTemplate], by page: Int = 24) -> [ShelfTemplate] {
+        stride(from: 0, to: all.count, by: page).flatMap { mixed(Array(all[$0..<min($0 + page, all.count)])) }
+    }
+    private static func mixed(_ all: [ShelfTemplate]) -> [ShelfTemplate] {
         var same = all.filter(\.sameTake)[...], rest = all.filter { !$0.sameTake }[...]
         guard !same.isEmpty, !rest.isEmpty else { return all }
         var out: [ShelfTemplate] = [], n = 0

@@ -7,6 +7,7 @@ struct FinanceScreen: View {
     @State private var book: Loader<FinanceSummary>
     @State private var open: Open?
     @State private var sharing: ShareThing?
+    @State private var packing = false
 
     private enum Open: Identifiable {
         case papers(PlannerItem), money(PlannerItem, paid: Bool), remind(PlannerItem), issuer
@@ -24,7 +25,7 @@ struct FinanceScreen: View {
         Screen("การเงินและภาษี", refresh: { await book.load() }) {
             Load(book) { f in content(f) } skeleton: { Card(.sky) { Bone(width: 90); Bone(width: 180, height: 34); Bone(height: 90) }; Card { RowSkeleton(rows: 4) } }
         } trailing: {
-            if let f = book.value { RoundButton("square.and.arrow.up", "ไฟล์ Excel ของปี \(Books.be(year))") { export(f) }.disabled(nothing(f)).opacity(nothing(f) ? 0.42 : 1) }
+            if let f = book.value { RoundButton("square.and.arrow.up", "ไฟล์ Excel ของปี \(Books.be(year))") { export(f) }.disabled(nothing(f) || packing).opacity(nothing(f) || packing ? 0.42 : 1) }
         }
         .sheet(item: $open) { sheet($0).inSheet() }
         .shares($sharing)
@@ -33,8 +34,7 @@ struct FinanceScreen: View {
 
     // MARK: moves
 
-    private func nothing(_ f: FinanceSummary) -> Bool { f.isPro && f.paidCount == 0 && fromEdity(f) == 0 }
-    private func fromEdity(_ f: FinanceSummary) -> Double { f.payouts.filter { $0.year == Int(f.year) }.reduce(0) { $0 + $1.toAccount } }
+    private func nothing(_ f: FinanceSummary) -> Bool { f.isPro && f.paidCount == 0 && f.fromEdityThb == 0 }
     private func toPro() { afterClosing({ open = nil }) { Router.shared.go(.hubPlan) } }
 
     private func pick(_ y: Int) {
@@ -48,7 +48,17 @@ struct FinanceScreen: View {
 
     private func export(_ f: FinanceSummary) {
         guard f.isPro else { return Router.shared.go(.hubPlan) }
-        do { sharing = ShareThing(try YearFile.make(f)) } catch { Toast.show("ทำไฟล์ไม่สำเร็จ ลองใหม่อีกครั้ง", .bad) }
+        guard !packing else { return }
+        packing = true
+        Task {
+            defer { packing = false }
+            do {
+                // the file holds every transfer of the year, also those not on screen yet
+                var whole = f
+                whole.payouts = try await EdityPayouts.pages(f).all()
+                sharing = ShareThing(try YearFile.make(whole))
+            } catch { Toast.show("ทำไฟล์ไม่สำเร็จ ลองใหม่อีกครั้ง", .bad) }
+        }
     }
 
     @ViewBuilder private func sheet(_ o: Open) -> some View {
@@ -69,8 +79,7 @@ struct FinanceScreen: View {
         let late = f.overdue30 + f.overdue15
         if !late.isEmpty { LateMoney(items: late, ask: { open = .remind($0) }, paid: { open = .money($0, paid: true) }) }
         jobs(f)
-        let payouts = EdityPayouts.rows(f)
-        if !payouts.isEmpty { EdityPayouts(payouts: payouts, year: Int(f.year), canBePaid: f.taxInfo.canBePaid) { open = .issuer } }
+        if !f.payouts.isEmpty { EdityPayouts(f) { open = .issuer } }
         if f.isPro {
             if !f.byMonth.isEmpty { MonthsCard(months: f.byMonth) }
             if !f.byBrand.isEmpty { ClientsCard(clients: f.byBrand) }
@@ -107,8 +116,7 @@ struct FinanceScreen: View {
                 figure("ถูกหัก ณ ที่จ่าย", f.whtThb, noDoc > 0 ? "ยังขาดใบ 50 ทวิ \(noDoc) งาน" : f.whtThb > 0 ? "มีใบ 50 ทวิ ครบ" : "ไม่มีรายการที่ถูกหัก")
             }
             .padding(.top, 6)
-            let e = fromEdity(f)
-            if e > 0 { Text("ยังไม่รวมเงินจาก Edity \(Fmt.baht(e)) ที่โอนในปีนี้ ดูรายการด้านล่าง ไฟล์ Excel รวมให้แล้ว").font(.app(.small)).foregroundStyle(.n700) }
+            if f.fromEdityThb > 0 { Text("ยังไม่รวมเงินจาก Edity \(Fmt.baht(f.fromEdityThb)) ที่โอนในปีนี้ ดูรายการด้านล่าง ไฟล์ Excel รวมให้แล้ว").font(.app(.small)).foregroundStyle(.n700) }
         }
     }
     private func figure(_ name: String, _ n: Double, _ note: String) -> some View {

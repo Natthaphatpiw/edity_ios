@@ -24,6 +24,10 @@ final class OrderDesk {
     var asCreator = false
     /// counts up when the conversation should jump to its end
     private(set) var said = 0
+    /// reading the messages before the oldest one on screen
+    private(set) var earlier = Pages<Paged<OrderMessage>>.Tail.rest
+    @ObservationIgnored private var log = ChatLog()
+    @ObservationIgnored private var putAbove = false
     @ObservationIgnored private var turn = 0
     @ObservationIgnored private var after: (@MainActor () -> Void)?
 
@@ -31,16 +35,49 @@ final class OrderDesk {
 
     init(_ id: String) {
         self.id = id
-        room = Loader { try await API.get("/v1/market/orders/\(id)") }
+        room = Loader { throw CancellationError() }
+        room.fetch = { [weak self] in
+            guard let self else { throw CancellationError() }
+            return merged(try await API.get("/v1/market/orders/\(id)\(Self.newest)"))
+        }
     }
 
     var d: OrderRoom? { room.value }
+    /// there is more before the first message on screen
+    var hasEarlier: Bool { _ = room.value; return log.older != nil }
+
+    /// the room and every answer to a button bring only the newest messages
+    private static let newest = "?messages=\(ChatLog.page)"
+    private func merged(_ r: OrderRoom) -> OrderRoom {
+        var r = r
+        log.newest(r.order.messages, r.messagesPage)
+        r.order.messages = log.messages
+        return r
+    }
+
+    /// whether the conversation has just grown at its beginning; true once for every page
+    func tookEarlier() -> Bool { defer { putAbove = false }; return putAbove }
+
+    /// the page of messages before the ones on screen
+    func lookEarlier() async {
+        guard let cursor = log.older, earlier != .busy else { return }
+        earlier = .busy
+        do {
+            let p: Paged<OrderMessage> = try await API.get("/v1/market/orders/\(id)/messages", ["limit": String(ChatLog.page), "cursor": cursor])
+            earlier = .rest
+            guard log.older == cursor, var r = room.value else { return }
+            log.earlier(p)
+            r.order.messages = log.messages
+            putAbove = true
+            room.set(r)
+        } catch { earlier = error.thai.map { .failed($0) } ?? .rest }
+    }
 
     /// the other side works in this room too: a quiet look that never overwrites something pressed meanwhile
     func look() async {
         let mine = turn
         do {
-            let r: OrderRoom = try await API.get("/v1/market/orders/\(id)")
+            let r: OrderRoom = try await API.get("/v1/market/orders/\(id)\(Self.newest)")
             guard mine == turn else { return }
             take(r)
         } catch { if mine == turn, let t = error.thai { stale = t } }
@@ -81,7 +118,7 @@ final class OrderDesk {
 
     private func send(_ path: String, _ body: JSONValue) async throws {
         turn += 1
-        let r: OrderRoom = try await API.send("POST", "/v1/market/orders/\(id)\(path)", body)
+        let r: OrderRoom = try await API.send("POST", "/v1/market/orders/\(id)\(path)\(Self.newest)", body)
         turn += 1
         take(r)
         said += 1
@@ -89,7 +126,7 @@ final class OrderDesk {
 
     private func take(_ r: OrderRoom) {
         stale = nil
-        withAnimation(.move) { room.set(r) }
+        withAnimation(.move) { room.set(merged(r)) }
     }
 
     // MARK: leaving a sheet

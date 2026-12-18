@@ -37,18 +37,18 @@ private struct TemplateShop: View {
     }
 
     @ViewBuilder private func grid(_ page: Paged<ShelfTemplate>) -> some View {
-        // without sales, what would have to be bought is not shown
-        let open = config.digitalSales ? page.items : page.items.filter { !$0.locked }, items = shelf.sort == "recommended" ? ShelfTemplate.mixed(open) : open
+        let items = shelf.sort == "recommended" ? ShelfTemplate.mixed(page.items, by: TemplateShelf.page) : page.items
         if items.isEmpty {
             EmptyNote(.templates, "ยังไม่มีเทมเพลตแบบนี้", "ลองให้ AI วางเทมเพลตจากไอเดียของคุณดู", button: "สร้างเทมเพลตด้วย AI") { TemplateMaker.shared.idea = shelf.words; Router.shared.go(.templateNew) }
         } else {
-            Text("\(config.digitalSales ? Int(page.total) : items.count) เทมเพลต").font(.app(.small)).monospacedDigit().foregroundStyle(.ink2).padding(.horizontal, 4)
+            Text("\(Fmt.number(page.total)) เทมเพลต").font(.app(.small)).monospacedDigit().foregroundStyle(.ink2).padding(.horizontal, 4)
             Group {
                 columns { ForEach(items.prefix(4)) { TemplateTile(template: $0.template, owned: $0.owned) } }
                 OwnSampleCard()
                 columns { ForEach(items.dropFirst(4)) { TemplateTile(template: $0.template, owned: $0.owned) } }
             }
-            .opacity(shelf.waiting ? 0.6 : 1)
+            .opacity(shelf.list.stale ? 0.6 : 1)
+            MoreRows(shelf.list)
         }
     }
     private func columns(@ViewBuilder _ content: () -> some View) -> some View { TileGrid(content: content) }
@@ -60,29 +60,25 @@ final class TemplateShelf {
     var words = ""
     var category = "all"
     var sort = "recommended"
-    private(set) var waiting = false
-    private(set) var list = Loader<Paged<ShelfTemplate>> { throw CancellationError() }
-    /// what the list on screen was asked with
-    @ObservationIgnored private var asked: String?
+    static let page = 24
+    let list: Pages<Paged<ShelfTemplate>>
 
-    var query: String { "\(sort)|\(category)|\(words.trimmingCharacters(in: .whitespaces))" }
+    /// without sales, what would have to be bought is not shown
+    var query: [String: String?] { Self.query(sort, category, words) }
+    private static func query(_ sort: String, _ category: String, _ words: String) -> [String: String?] {
+        ["sort": sort, "category": category == "all" ? nil : category, "q": words.trimmingCharacters(in: .whitespaces), "usable": AppConfig.shared.digitalSales ? nil : "1"]
+    }
     init(_ category: String) {
         self.category = category
-        list.fetch = { [weak self] in
-            guard let self else { throw CancellationError() }
-            asked = query
-            let q = words.trimmingCharacters(in: .whitespaces)
-            return try await API.get("/v1/templates", ["sort": sort, "category": category == "all" ? nil : category, "q": q.isEmpty ? nil : q])
-        }
+        list = Pages("/v1/templates", Self.query("recommended", category, ""), size: Self.page)
     }
     /// waits for the typing to rest; the first list is read by `Load`
     func changed() async {
-        guard let asked, asked != query else { return }
-        try? await Task.sleep(for: .milliseconds(280))
+        guard list.query != query else { return }
+        if list.value != nil { try? await Task.sleep(for: .milliseconds(280)) }
         guard !Task.isCancelled else { return }
-        waiting = true
+        list.ask(query)
         await list.load()
-        waiting = false
     }
 }
 

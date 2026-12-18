@@ -5,7 +5,7 @@ struct PackForm: View {
     let pack: StylePack?
     let saved: () async -> Void
     @State private var styles = Loader<CreatorMemory> { try await API.get("/v1/me/memory") }
-    @State private var clips: [CreatorVideo]?
+    @State private var clips = Pages<Paged<CreatorVideo>>("/v1/hub/videos")
     @State private var style = ""
     @State private var title: String
     @State private var about: String
@@ -52,9 +52,8 @@ struct PackForm: View {
         }
         .asksBeforeLeaving(changed)
         .task {
-            struct Clips: Decodable { var items: [CreatorVideo] }
             if pack == nil { await styles.load() }
-            clips = ((try? await API.get("/v1/hub/videos")) as Clips?)?.items ?? []
+            await clips.load()
         }
         .confirmationDialog(pack.map { $0.sales > 0 ? "หยุดแจกหรือขาย \($0.title)?" : "ลบ \($0.title)?" } ?? "", isPresented: $leaving, titleVisibility: .visible) {
             Button(pack.map { $0.sales > 0 } == true ? "หยุดแจกหรือขาย" : "ลบ", role: .destructive) { Task { await remove() } }
@@ -98,28 +97,32 @@ struct PackForm: View {
 private struct ClipStrip: View {
     let title: String
     let help: String?
-    let clips: [CreatorVideo]?
+    let clips: Pages<Paged<CreatorVideo>>
     @Binding var value: String
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) { Text(title).font(.app(.label, .medium)).foregroundStyle(.ink); if let help { Text(help).font(.app(.small)).foregroundStyle(.ink2) } }
-            if let clips {
-                if clips.isEmpty { Text("ยังไม่มีคลิปในคลังวิดีโอ").font(.app(.small)).foregroundStyle(.ink2) } else {
+            if clips.value != nil {
+                // the one that was picked earlier can be further down the library than what is loaded
+                let far = value.isEmpty || clips.items.contains { $0.url == value } ? [] : [CreatorVideo(id: "sample:\(value)", title: "คลิปที่เลือกไว้", url: value)]
+                if clips.items.isEmpty, far.isEmpty { Text("ยังไม่มีคลิปในคลังวิดีโอ").font(.app(.small)).foregroundStyle(.ink2) } else {
                     ScrollView(.horizontal) {
-                        HStack(spacing: 10) {
-                            ForEach(clips) { v in
+                        LazyHStack(spacing: 10) {
+                            ForEach(far + clips.items) { v in
                                 let on = value == v.url
                                 Button { Haptic.pick(); value = on ? "" : v.url } label: {
                                     ClipCover(v).frame(width: 76, height: 135).background(.ink).clipShape(.rect(cornerRadius: 14, style: .continuous)).overlay { if on { RoundedRectangle(cornerRadius: 17, style: .continuous).strokeBorder(.ink, lineWidth: 2).padding(-4) } }.overlay(alignment: .topTrailing) { if on { Tick().padding(6) } }
                                 }
                                 .buttonStyle(Press()).accessibilityLabel(v.title).accessibilityAddTraits(on ? .isSelected : [])
                             }
+                            MoreRows(clips, across: true)
                         }
                         .padding(.horizontal, Metrics.cardPadding).padding(.vertical, 5)
                     }
                     .scrollIndicators(.hidden).padding(.horizontal, -Metrics.cardPadding)
                 }
-            } else { HStack(spacing: 10) { ForEach(0..<4, id: \.self) { _ in Bone(height: 135, radius: 14).frame(width: 76) } } }
+            } else if case .failed(let t) = clips.phase { Trouble(text: t) { Task { await clips.load() } } }
+            else { HStack(spacing: 10) { ForEach(0..<4, id: \.self) { _ in Bone(height: 135, radius: 14).frame(width: 76) } } }
         }
     }
 }

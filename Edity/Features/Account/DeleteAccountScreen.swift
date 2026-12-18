@@ -49,8 +49,7 @@ struct DeleteAccountScreen: View {
 
     /// the server decides; this only shows beforehand what is still open
     private func look() async {
-        guard let page: Paged<Order> = try? await API.get("/v1/market/orders") else { return }
-        open = page.items.filter { !Self.closed.contains($0.status) }
+        if let rows = try? await Pages<OrdersPage>("/v1/market/orders", ["state": "open"]).all() { open = rows }
     }
 
     private func remove() async throws {

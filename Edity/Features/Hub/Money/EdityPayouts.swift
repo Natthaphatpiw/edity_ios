@@ -2,18 +2,23 @@ import SwiftUI
 
 /// What Edity itself owes or has paid: work hired on Edity, style packs, template royalties.
 struct EdityPayouts: View {
-    let payouts: [Payout]
-    let year: Int
-    let canBePaid: Bool
+    let summary: FinanceSummary
     let fill: () -> Void
+    @State private var list: Pages<Paged<Payout>>
 
-    static func rows(_ f: FinanceSummary) -> [Payout] { f.payouts.filter { $0.status == "pending" || $0.year == Int(f.year) } }
+    init(_ f: FinanceSummary, fill: @escaping () -> Void) { summary = f; self.fill = fill; _list = State(initialValue: Self.pages(f)) }
+
+    /// the summary brings the first page: what is still owed, and what was paid in its year
+    static func pages(_ f: FinanceSummary) -> Pages<Paged<Payout>> {
+        Pages("/v1/hub/finance/payouts", ["year": String(Int(f.year))], first: Paged(f.payouts, f.payoutsPage))
+    }
     private func state(_ p: Payout) -> String { (p.status == "paid" ? "โอนแล้ว" : p.status == "void" ? "ยกเลิก" : "รอ Edity โอน") + ((p.paidAt ?? "").isEmpty ? "" : " \(Fmt.thai(p.paidAt))") }
 
     var body: some View {
+        let payouts = list.items
         Card {
-            CardHead("เงินจาก Edity", sub: "งานที่จ้างผ่าน Edity และยอดขายของคุณบน Edity โอนในปี \(Books.be(year)) รวมรายการที่ยังรอโอน ไม่รวมในยอดด้านบน")
-            if !canBePaid, payouts.contains(where: { $0.status == "pending" }) {
+            CardHead("เงินจาก Edity \(Fmt.number(Double(list.total)))", sub: "งานที่จ้างผ่าน Edity และยอดขายของคุณบน Edity โอนในปี \(Books.be(Int(summary.year))) รวมรายการที่ยังรอโอน ไม่รวมในยอดด้านบน")
+            if !summary.taxInfo.canBePaid, payouts.contains(where: { $0.status == "pending" }) {
                 Note("ใส่พร้อมเพย์หรือเลขบัญชีก่อน Edity จึงโอนให้ได้", .warn)
                 Button("ไปใส่เลย", action: fill).buttonStyle(.line)
             }
@@ -29,6 +34,8 @@ struct EdityPayouts: View {
                 }
                 .padding(.vertical, 12)
             }
+            MoreRows(list, taps: true)
         }
+        .onChange(of: summary.payouts) { list = Self.pages(summary) }
     }
 }

@@ -7,6 +7,9 @@ struct VideoScreen: View {
     @Environment(\.dynamicTypeSize) private var type
     @State private var store = VideoStore.shared
     @State private var clip: Loader<CreatorVideo>
+    @State private var links: Pages<Paged<ReviewLink>>
+    /// the clip it was made from and every version made from that, wherever they are in the library
+    @State private var kin = Loader<[CreatorVideo]> { [] }
     @State private var profile = Loader<HubProfile> { try await API.get("/v1/hub/profile") }
     @State private var job = ClipJob()
     @State private var tool: Tool?
@@ -19,10 +22,11 @@ struct VideoScreen: View {
     init(id: String, orderId: String? = nil) {
         self.orderId = orderId
         _clip = State(initialValue: Loader { try await VideoStore.shared.read(id) })
+        _links = State(initialValue: VideoStore.shared.links(of: id))
     }
 
     var body: some View {
-        Screen(clip.value?.title ?? "คลิป", refresh: { await clip.load(); await store.reload() }) {
+        Screen(clip.value?.title ?? "คลิป", refresh: { await clip.load(); await store.reload(); await links.load(); await kin.load() }) {
             Load(clip) { v in content(v).onAppear { if orderId != nil, !offered { offered = true; tool = .review } } } skeleton: { Bone(height: 400, radius: 24); Card { RowSkeleton(rows: 3) } }
         } trailing: {
             if let v = clip.value { menu(v) }
@@ -33,10 +37,16 @@ struct VideoScreen: View {
             }
         }
         .task {
-            async let a: Void = store.clips.load(); async let b: Void = store.links.load(); async let c: Void = profile.load()
-            _ = await (a, b, c)
+            async let a: Void = links.load(); async let b: Void = profile.load()
+            _ = await (a, b)
         }
-        .sheet(item: $tool, onDismiss: { Task { await clip.load() } }) { t in
+        .task(id: clip.value?.parentVideoId ?? clip.value?.id) {
+            guard let v = clip.value else { return }
+            let root = v.parentVideoId ?? v.id
+            kin.fetch = { try await Pages<Paged<CreatorVideo>>("/v1/hub/videos", ["family": root]).all() }
+            await kin.load()
+        }
+        .sheet(item: $tool, onDismiss: { Task { await clip.load(); await kin.load() } }) { t in
             if let v = clip.value {
                 switch t {
                 case .review: ReviewLinkForm(video: v, orderId: orderId)
@@ -68,8 +78,7 @@ struct VideoScreen: View {
             if (profile.value?.creator?.portfolio ?? []).contains(where: { $0.videoUrl == v.url }) { Row(.star, "โชว์ในโปรไฟล์อยู่", sub: "นายจ้างกดเล่นได้ในหน้าโปรไฟล์", action: { Router.shared.go(.portfolio) }) }
             else { Row(.star, "โชว์ในโปรไฟล์", sub: "นายจ้างกดเล่นได้ในหน้าโปรไฟล์", action: { Router.shared.go(.portfolioWith(video: v.id)) }) }
         }
-        let links = store.links(of: v.id)
-        if !links.isEmpty { Card { CardHead("ลิงก์ตรวจงาน"); Rows(links) { ReviewLinkRow(link: $0, store: store) } } }
+        if !links.items.isEmpty { Card { CardHead("ลิงก์ตรวจงาน \(Fmt.number(Double(links.total)))"); Rows(links.items) { ReviewLinkRow(link: $0, store: store) }; MoreRows(links, taps: true) } }
         let kin = family(v)
         if !kin.isEmpty {
             Card {
@@ -89,8 +98,8 @@ struct VideoScreen: View {
 
     /// the clip this one was made from, and the others made from the same
     private func family(_ v: CreatorVideo) -> [CreatorVideo] {
-        let root = v.parentVideoId ?? v.id
-        return store.items.filter { $0.id == v.parentVideoId } + store.items.filter { $0.id != v.id && $0.parentVideoId == root }
+        let root = v.parentVideoId ?? v.id, all = kin.value ?? []
+        return all.filter { $0.id == v.parentVideoId } + all.filter { $0.id != v.id && $0.parentVideoId == root }
     }
 
     private func menu(_ v: CreatorVideo) -> some View {

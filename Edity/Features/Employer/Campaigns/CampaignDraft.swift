@@ -16,13 +16,17 @@ struct CampaignDetail: Decodable {
     }
 }
 
-struct PackShelf: Decodable {
-    var packs: [UgcPackDef] = [], orders: [UgcPackOrder] = []
-    enum CodingKeys: CodingKey { case packs, orders }
+struct PackShelf: ListPage {
+    var packs: [UgcPackDef] = [], items: [UgcPackOrder] = []
+    var nextCursor: String?
+    var total: Double = 0
+    enum CodingKeys: CodingKey { case packs, items, nextCursor, total }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         packs = c.loose(.packs) ?? []
-        orders = c.loose(.orders) ?? []
+        items = c.loose(.items) ?? []
+        nextCursor = c.loose(.nextCursor)
+        total = c.loose(.total) ?? Double(items.count)
     }
     func pack(_ o: UgcPackOrder?) -> UgcPackDef? { packs.first { $0.id == o?.packId } }
 }

@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The employer's campaigns: the ones running first, the finished ones below.
 struct CampaignsScreen: View {
-    @State private var list = Loader<Paged<Campaign>> { try await API.get("/v1/employer/campaigns") }
+    // the finished ones come last, so both groups stay whole while the list grows
+    @State private var list = Pages<CampaignsPage>("/v1/employer/campaigns")
 
     var body: some View {
         EmployerGate {
@@ -14,21 +15,37 @@ struct CampaignsScreen: View {
                         }
                     } else {
                         Text("เขียนบรีฟครั้งเดียว จ้างครีเอเตอร์หลายคน แล้วตามสถานะทุกคนในหน้าเดียว").font(.app(.small)).foregroundStyle(.n700).padding(.horizontal, 4)
-                        group("กำลังเดินอยู่", page.items.filter { $0.status != "completed" })
-                        group("จบแล้ว", page.items.filter { $0.status == "completed" })
+                        group("กำลังเดินอยู่", page.running, page.items.filter { $0.status != "completed" })
+                        group("จบแล้ว", page.total - page.running, page.items.filter { $0.status == "completed" })
+                        MoreRows(list)
                     }
                 } skeleton: { Card { RowSkeleton() } }
             } trailing: { RoundButton("plus", "สร้างแคมเปญ", ink: true) { Router.shared.go(.campaignNew(pack: nil)) } }
         }
     }
 
-    @ViewBuilder private func group(_ title: String, _ items: [Campaign]) -> some View {
+    @ViewBuilder private func group(_ title: String, _ n: Double, _ items: [Campaign]) -> some View {
         if !items.isEmpty {
             Card {
-                CardHead("\(title) \(items.count)")
+                CardHead("\(title) \(Fmt.number(n))")
                 Rows(items) { CampaignLine(campaign: $0) }.padding(.vertical, -6)
             }
         }
+    }
+}
+
+/// the employer's campaigns, with how many are still running
+struct CampaignsPage: ListPage {
+    var items: [Campaign] = []
+    var nextCursor: String?
+    var total: Double = 0, running: Double = 0
+    enum CodingKeys: CodingKey { case items, nextCursor, total, running }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        items = c.loose(.items) ?? []
+        nextCursor = c.loose(.nextCursor)
+        total = c.loose(.total) ?? Double(items.count)
+        running = c.loose(.running) ?? 0
     }
 }
 
