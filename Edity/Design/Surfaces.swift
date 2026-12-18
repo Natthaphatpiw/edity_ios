@@ -248,7 +248,7 @@ struct EmptyNote: View {
         }
         .multilineTextAlignment(.center)
         .padding(.horizontal, 20).padding(.vertical, 36)
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: Metrics.column).frame(maxWidth: .infinity)
     }
 }
 

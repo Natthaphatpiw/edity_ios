@@ -71,11 +71,13 @@ struct ChatPanes<List: View>: View {
         // the window is narrow again and the room is still held here: it has the screen for itself, like the page it is about to be
         let alone = two && !router.wide && room != nil
         HStack(spacing: 0) {
-            list.environment(\.barStands, two && room != nil).frame(width: two ? Self.width : nil).frame(width: alone ? 0 : nil, alignment: .leading).opacity(alone ? 0 : 1).allowsHitTesting(!alone).accessibilityHidden(alone)
+            list.environment(\.barStands, two).frame(width: two ? Self.width : nil).frame(width: alone ? 0 : nil, alignment: .leading).opacity(alone ? 0 : 1).allowsHitTesting(!alone).accessibilityHidden(alone)
             if two {
                 Group {
                     if let room { OrderScreen(id: room, pane: true).id(room) }
-                    else { Text("เลือกแชททางซ้ายเพื่ออ่านและตอบ").font(.app(.body)).foregroundStyle(.ink2).multilineTextAlignment(.center).padding(24).frame(maxWidth: .infinity, maxHeight: .infinity).background { SkyTop() } }
+                    else { Text("เลือกแชททางซ้ายเพื่ออ่านและตอบ").font(.app(.body)).foregroundStyle(.ink2).multilineTextAlignment(.center).padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
+                        // the ground of the list's bar goes on over this side
+                        .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 60).background { TopFade(on: true) } }.background { SkyTop() } }
                 }
                 .onScreenClose { router.back() }
             }

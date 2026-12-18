@@ -49,7 +49,7 @@ private struct TemplateShop: View {
             Text("\(Fmt.number(page.total)) เทมเพลต").font(.app(.small)).monospacedDigit().foregroundStyle(.ink2).padding(.horizontal, 4)
             // after two rows of a phone, after the first of a wide page
             let first = router.wide ? across : 4
-            Group {
+            VStack(alignment: .leading, spacing: Metrics.gap) {
                 columns { ForEach(items.prefix(first)) { TemplateTile(template: $0.template, owned: $0.owned) } }
                 OwnSampleCard().reading()
                 columns { ForEach(items.dropFirst(first)) { TemplateTile(template: $0.template, owned: $0.owned) } }

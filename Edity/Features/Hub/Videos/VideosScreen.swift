@@ -57,7 +57,7 @@ struct VideosScreen: View {
     private var clips: some View {
         Load(store.clips) { _ in
             if store.items.isEmpty {
-                Card { EmptyNote(.video, "ยังไม่มีคลิปในคลัง", "ตัดคลิปเสร็จแล้วกด “เก็บเข้าคลังวิดีโอ” หรืออัปโหลดคลิปที่มีอยู่แล้ว", button: "ตัดคลิปแรก") { Router.shared.openStudio(StudioStart(order: order)) } }
+                Card { EmptyNote(.video, "ยังไม่มีคลิปในคลัง", "ตัดคลิปเสร็จแล้วกด “เก็บเข้าคลังวิดีโอ” หรืออัปโหลดคลิปที่มีอยู่แล้ว", button: "ตัดคลิปแรก") { Router.shared.openStudio(StudioStart(order: order)) } }.reading()
             } else {
                 TileGrid(gap: 14) {
                     ForEach(store.items) { v in

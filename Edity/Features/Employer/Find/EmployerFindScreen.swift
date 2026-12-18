@@ -76,8 +76,8 @@ private struct CreatorBrowse: View {
         }
         Group {
             if let v = page.value { list(v.items) }
-            else if case .failed(let t) = page.phase { Card { Trouble(text: t) { Task { await page.load() } } } }
-            else { Card { RowSkeleton(rows: 5) }.accessibilityElement(children: .ignore).accessibilityLabel("กำลังโหลด") }
+            else if case .failed(let t) = page.phase { Card { Trouble(text: t) { Task { await page.load() } } }.reading() }
+            else { Card { RowSkeleton(rows: 5) }.reading().accessibilityElement(children: .ignore).accessibilityLabel("กำลังโหลด") }
         }
         .task(id: ask) {
             let a = ask
@@ -99,6 +99,7 @@ private struct CreatorBrowse: View {
                     EmptyNote(.search, "ไม่มีครีเอเตอร์ที่ตรงกับตัวกรองนี้", "ลองเอาตัวกรองออกบางข้อ หรือเล่างานให้ AI ช่วยหา", button: "ล้างตัวกรอง") { filter = CreatorFilter(); words = "" }
                 }
             }
+            .reading()
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
