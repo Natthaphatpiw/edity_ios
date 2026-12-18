@@ -483,17 +483,17 @@ struct PatchField: LooseText {
 struct PaymentKind: LooseText {
     let rawValue: String
     init(rawValue: String) { self.rawValue = rawValue }
+    static let stylePack = PaymentKind(rawValue: "style_pack")
     static let credits = PaymentKind(rawValue: "credits")
     static let proPlan = PaymentKind(rawValue: "pro_plan")
     static let employerPro = PaymentKind(rawValue: "employer_pro")
     static let agencyPlan = PaymentKind(rawValue: "agency_plan")
     static let ugcPack = PaymentKind(rawValue: "ugc_pack")
-    static let stylePack = PaymentKind(rawValue: "style_pack")
     static let order = PaymentKind(rawValue: "order")
     static let campaign = PaymentKind(rawValue: "campaign")
     static let jobFeatured = PaymentKind(rawValue: "job_featured")
     static let profileBoost = PaymentKind(rawValue: "profile_boost")
-    static let all: [PaymentKind] = [.credits, .proPlan, .employerPro, .agencyPlan, .ugcPack, .stylePack, .order, .campaign, .jobFeatured, .profileBoost]
+    static let all: [PaymentKind] = [.stylePack, .credits, .proPlan, .employerPro, .agencyPlan, .ugcPack, .order, .campaign, .jobFeatured, .profileBoost]
 }
 
 struct PaymentMode: LooseText {
@@ -588,11 +588,13 @@ struct PlannerStatus: LooseText {
 struct RemovableTarget: LooseText {
     let rawValue: String
     init(rawValue: String) { self.rawValue = rawValue }
+    static let template = RemovableTarget(rawValue: "template")
     static let job = RemovableTarget(rawValue: "job")
     static let message = RemovableTarget(rawValue: "message")
     static let service = RemovableTarget(rawValue: "service")
     static let review = RemovableTarget(rawValue: "review")
-    static let all: [RemovableTarget] = [.job, .message, .service, .review]
+    static let stylePack = RemovableTarget(rawValue: "style_pack")
+    static let all: [RemovableTarget] = [.template, .job, .message, .service, .review, .stylePack]
 }
 
 struct ReportOutcome: LooseText {
@@ -620,12 +622,14 @@ struct ReportReason: LooseText {
 struct ReportTarget: LooseText {
     let rawValue: String
     init(rawValue: String) { self.rawValue = rawValue }
+    static let template = ReportTarget(rawValue: "template")
     static let job = ReportTarget(rawValue: "job")
     static let user = ReportTarget(rawValue: "user")
     static let message = ReportTarget(rawValue: "message")
     static let service = ReportTarget(rawValue: "service")
     static let review = ReportTarget(rawValue: "review")
-    static let all: [ReportTarget] = [.job, .user, .message, .service, .review]
+    static let stylePack = ReportTarget(rawValue: "style_pack")
+    static let all: [ReportTarget] = [.template, .job, .user, .message, .service, .review, .stylePack]
 }
 
 struct ReviewAccessMode: LooseText {
@@ -1656,6 +1660,184 @@ extension CampaignMemberOrder {
     }
 }
 
+struct ChannelClip: Codable, Hashable, Sendable, Identifiable {
+    var id: String = ""
+    var title: String = ""
+    var url: String = ""
+    var thumb: String?
+    /// when it was posted
+    var postedAt: String?
+    var views: Double = 0
+    var likes: Double = 0
+    var comments: Double = 0
+    var shares: Double = 0
+    /// likes, comments and shares of every 100 views; missing without views
+    var engagementPct: Double?
+    var source: String = ""
+
+    enum CodingKeys: String, CodingKey { case id, title, url, thumb, postedAt, views, likes, comments, shares, engagementPct, source }
+}
+
+extension ChannelClip {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.loose(.id) ?? ""
+        title = c.loose(.title) ?? ""
+        url = c.loose(.url) ?? ""
+        thumb = c.loose(.thumb)
+        postedAt = c.loose(.postedAt)
+        views = c.loose(.views) ?? 0
+        likes = c.loose(.likes) ?? 0
+        comments = c.loose(.comments) ?? 0
+        shares = c.loose(.shares) ?? 0
+        engagementPct = c.loose(.engagementPct)
+        source = c.loose(.source) ?? ""
+    }
+}
+
+struct ChannelClipInput: Codable, Hashable, Sendable {
+    var url: String = ""
+    var title: String?
+    /// YYYY-MM-DD
+    var postedAt: String?
+    var views: Double?
+    var likes: Double?
+    var comments: Double?
+    var shares: Double?
+
+    enum CodingKeys: String, CodingKey { case url, title, postedAt, views, likes, comments, shares }
+}
+
+extension ChannelClipInput {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        url = c.loose(.url) ?? ""
+        title = c.loose(.title)
+        postedAt = c.loose(.postedAt)
+        views = c.loose(.views)
+        likes = c.loose(.likes)
+        comments = c.loose(.comments)
+        shares = c.loose(.shares)
+    }
+}
+
+struct ChannelConnect: Codable, Hashable, Sendable {
+    var url: String = ""
+
+    enum CodingKeys: String, CodingKey { case url }
+}
+
+extension ChannelConnect {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        url = c.loose(.url) ?? ""
+    }
+}
+
+struct ChannelDay: Codable, Hashable, Sendable {
+    /// YYYY-MM-DD, Thai time
+    var day: String = ""
+    var followers: Double?
+    /// likes of all clips together
+    var likes: Double?
+    var videos: Double?
+    /// manual: typed in by the creator. tiktok: read from TikTok with their permission
+    var source: String = ""
+
+    enum CodingKeys: String, CodingKey { case day, followers, likes, videos, source }
+}
+
+extension ChannelDay {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        day = c.loose(.day) ?? ""
+        followers = c.loose(.followers)
+        likes = c.loose(.likes)
+        videos = c.loose(.videos)
+        source = c.loose(.source) ?? ""
+    }
+}
+
+struct ChannelInput: Codable, Hashable, Sendable {
+    /// a profile link or a handle
+    var account: String?
+    var followers: Double?
+    var likes: Double?
+    var videos: Double?
+
+    enum CodingKeys: String, CodingKey { case account, followers, likes, videos }
+}
+
+extension ChannelInput {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        account = c.loose(.account)
+        followers = c.loose(.followers)
+        likes = c.loose(.likes)
+        videos = c.loose(.videos)
+    }
+}
+
+struct ChannelStats: Codable, Hashable, Sendable {
+    /// none: nothing given yet. manual: the creator types the numbers. tiktok: connected
+    var source: String = ""
+    /// this server has the keys to connect a TikTok account
+    var canConnect: Bool = false
+    /// without the @
+    var handle: String?
+    var url: String?
+    /// the newest numbers, whichever day they are from
+    var latest: ChannelDay?
+    /// one row for each day that has numbers, oldest first, a year at most
+    var days: [ChannelDay] = []
+    /// newest first, 50 at most
+    var clips: [ChannelClip] = []
+    /// of the clips above
+    var avgViews: Double?
+    var engagementPct: Double?
+    /// when TikTok was last read
+    var syncedAt: String?
+    /// TikTok no longer answers for this account: connect it again
+    var expired: Bool?
+    /// what the creator profile says about TikTok, to start the form with
+    var profile: ChannelStatsProfile?
+
+    enum CodingKeys: String, CodingKey { case source, canConnect, handle, url, latest, days, clips, avgViews, engagementPct, syncedAt, expired, profile }
+}
+
+extension ChannelStats {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        source = c.loose(.source) ?? ""
+        canConnect = c.loose(.canConnect) ?? false
+        handle = c.loose(.handle)
+        url = c.loose(.url)
+        latest = c.loose(.latest)
+        days = c.loose(.days) ?? []
+        clips = c.loose(.clips) ?? []
+        avgViews = c.loose(.avgViews)
+        engagementPct = c.loose(.engagementPct)
+        syncedAt = c.loose(.syncedAt)
+        expired = c.loose(.expired)
+        profile = c.loose(.profile)
+    }
+}
+
+struct ChannelStatsProfile: Codable, Hashable, Sendable {
+    var url: String?
+    var followers: Double?
+
+    enum CodingKeys: String, CodingKey { case url, followers }
+}
+
+extension ChannelStatsProfile {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        url = c.loose(.url)
+        followers = c.loose(.followers)
+    }
+}
+
 struct ChromaKey: Codable, Hashable, Sendable {
     var color: String = ""
     /// 0..1, how far from the key colour still counts as background
@@ -2151,8 +2333,10 @@ struct ClipTemplate: Codable, Hashable, Sendable, Identifiable {
     /// credit cost for Free users to unlock a paid template without Pro
     var creditPrice: Double?
     var createdAt: String = ""
+    /// the Edity team took it down: its author, and whoever opened it with credits before, still get it
+    var removedAt: String?
 
-    enum CodingKeys: String, CodingKey { case id, title, description, category, tags, aspectRatio, duration, slotCount, spec, cover, previewVideo, author, price, uses, saves, source, status, proUses, creditPrice, createdAt }
+    enum CodingKeys: String, CodingKey { case id, title, description, category, tags, aspectRatio, duration, slotCount, spec, cover, previewVideo, author, price, uses, saves, source, status, proUses, creditPrice, createdAt, removedAt }
 }
 
 extension ClipTemplate {
@@ -2178,6 +2362,7 @@ extension ClipTemplate {
         proUses = c.loose(.proUses)
         creditPrice = c.loose(.creditPrice)
         createdAt = c.loose(.createdAt) ?? ""
+        removedAt = c.loose(.removedAt)
     }
 }
 
@@ -2193,6 +2378,87 @@ extension ClipTransition {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         type = c.loose(.type) ?? ""
         duration = c.loose(.duration) ?? 0
+    }
+}
+
+struct CloudProject: Codable, Hashable, Sendable, Identifiable {
+    /// the project's own id
+    var id: String = ""
+    var name: String = ""
+    var aspectRatio: AspectRatio = ""
+    /// seconds
+    var duration: Double = 0
+    /// a small picture (data URL) for lists
+    var thumb: String?
+    /// goes up by one with every save
+    var version: Double = 0
+    /// the device that saved it last, e.g. "iPhone"
+    var device: String = ""
+    var keepFiles: Bool = false
+    /// the user's own files it uses, and how many of them are kept here
+    var files: Double = 0
+    var filesKept: Double = 0
+    var createdAt: String = ""
+    var updatedAt: String = ""
+
+    enum CodingKeys: String, CodingKey { case id, name, aspectRatio, duration, thumb, version, device, keepFiles, files, filesKept, createdAt, updatedAt }
+}
+
+extension CloudProject {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.loose(.id) ?? ""
+        name = c.loose(.name) ?? ""
+        aspectRatio = c.loose(.aspectRatio) ?? ""
+        duration = c.loose(.duration) ?? 0
+        thumb = c.loose(.thumb)
+        version = c.loose(.version) ?? 0
+        device = c.loose(.device) ?? ""
+        keepFiles = c.loose(.keepFiles) ?? false
+        files = c.loose(.files) ?? 0
+        filesKept = c.loose(.filesKept) ?? 0
+        createdAt = c.loose(.createdAt) ?? ""
+        updatedAt = c.loose(.updatedAt) ?? ""
+    }
+}
+
+struct CloudProjectDetail: Codable, Hashable, Sendable {
+    var project: CloudProject = CloudProject()
+    /// as it was saved: uploads have no `url`, no thumbnail and no AI upload in it
+    var data: Project = Project()
+    var files: [ProjectFile] = []
+
+    enum CodingKeys: String, CodingKey { case project, data, files }
+}
+
+extension CloudProjectDetail {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        project = c.loose(.project) ?? CloudProject()
+        data = c.loose(.data) ?? Project()
+        files = c.loose(.files) ?? []
+    }
+}
+
+struct CloudProjects: Codable, Hashable, Sendable {
+    /// how many the plan keeps
+    var max: Double = 0
+    var items: [CloudProject] = []
+    /// null when there is nothing after this page
+    var nextCursor: String?
+    /// how many there are in all, on every page
+    var total: Double = 0
+
+    enum CodingKeys: String, CodingKey { case max, items, nextCursor, total }
+}
+
+extension CloudProjects {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        max = c.loose(.max) ?? 0
+        items = c.loose(.items) ?? []
+        nextCursor = c.loose(.nextCursor)
+        total = c.loose(.total) ?? 0
     }
 }
 
@@ -3865,6 +4131,22 @@ extension FinanceSummaryByMonth {
     }
 }
 
+struct HandleCheck: Codable, Hashable, Sendable {
+    var ok: Bool = false
+    /// why not, in words to show beside the field
+    var message: String?
+
+    enum CodingKeys: String, CodingKey { case ok, message }
+}
+
+extension HandleCheck {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        ok = c.loose(.ok) ?? false
+        message = c.loose(.message)
+    }
+}
+
 struct HookPick: Codable, Hashable, Sendable {
     var label: String = ""
     /// why this moment stops the scroll
@@ -4078,6 +4360,12 @@ struct JobPost: Codable, Hashable, Sendable, Identifiable {
     var status: String = ""
     var proposalCount: Double = 0
     var createdAt: String = ""
+    /// pictures of the post, up to JOB_IMAGES_MAX, in the order the poster put them (POST /v1/uploads kind "image")
+    var images: [String] = []
+    /// who is hiring, for the head of the post
+    var employer: JobPostEmployer?
+    /// the signed-in creator already sent an offer
+    var applied: Bool?
     var dealType: DealType = ""
     /// a clip showing the kind of work wanted
     var referenceUrl: String?
@@ -4103,7 +4391,7 @@ struct JobPost: Codable, Hashable, Sendable, Identifiable {
     /// the Edity team took it down, whatever `status` says: only its owner still gets it, and nobody can be hired from it
     var removedAt: String?
 
-    enum CodingKeys: String, CodingKey { case id, ownerId, brandName, title, body, category, platforms, budgetMin, budgetMax, deliverables, followerMin, due, status, proposalCount, createdAt, dealType, referenceUrl, creatorsWanted, usageRights, sendsProduct, goal, smartBrief, evergreen, threeHooks, sparkAdsDays, editableHandoff, agreementText, featured, featuredUntil, campaignId, fixedPrice, removedAt }
+    enum CodingKeys: String, CodingKey { case id, ownerId, brandName, title, body, category, platforms, budgetMin, budgetMax, deliverables, followerMin, due, status, proposalCount, createdAt, images, employer, applied, dealType, referenceUrl, creatorsWanted, usageRights, sendsProduct, goal, smartBrief, evergreen, threeHooks, sparkAdsDays, editableHandoff, agreementText, featured, featuredUntil, campaignId, fixedPrice, removedAt }
 }
 
 extension JobPost {
@@ -4124,6 +4412,9 @@ extension JobPost {
         status = c.loose(.status) ?? ""
         proposalCount = c.loose(.proposalCount) ?? 0
         createdAt = c.loose(.createdAt) ?? ""
+        images = c.loose(.images) ?? []
+        employer = c.loose(.employer)
+        applied = c.loose(.applied)
         dealType = c.loose(.dealType) ?? ""
         referenceUrl = c.loose(.referenceUrl)
         creatorsWanted = c.loose(.creatorsWanted) ?? 0
@@ -4141,6 +4432,81 @@ extension JobPost {
         campaignId = c.loose(.campaignId)
         fixedPrice = c.loose(.fixedPrice)
         removedAt = c.loose(.removedAt)
+    }
+}
+
+struct JobPostEmployer: Codable, Hashable, Sendable, Identifiable {
+    var id: String = ""
+    var name: String = ""
+    var verified: Bool = false
+    var kind: EmployerKind = ""
+    var logo: String?
+
+    enum CodingKeys: String, CodingKey { case id, name, verified, kind, logo }
+}
+
+extension JobPostEmployer {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.loose(.id) ?? ""
+        name = c.loose(.name) ?? ""
+        verified = c.loose(.verified) ?? false
+        kind = c.loose(.kind) ?? ""
+        logo = c.loose(.logo)
+    }
+}
+
+struct JobTextDraft: Codable, Hashable, Sendable {
+    var title: String = ""
+    var body: String = ""
+    var category: MarketCategory?
+    var platforms: [SocialPlatform] = []
+    var deliverables: [String] = []
+    var budgetMin: Double?
+    var budgetMax: Double?
+    var creatorsWanted: Double?
+    var followerMin: Double?
+    /// YYYY-MM-DD
+    var due: String?
+    var dealType: DealType?
+    var sendsProduct: Bool?
+
+    enum CodingKeys: String, CodingKey { case title, body, category, platforms, deliverables, budgetMin, budgetMax, creatorsWanted, followerMin, due, dealType, sendsProduct }
+}
+
+extension JobTextDraft {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        title = c.loose(.title) ?? ""
+        body = c.loose(.body) ?? ""
+        category = c.loose(.category)
+        platforms = c.loose(.platforms) ?? []
+        deliverables = c.loose(.deliverables) ?? []
+        budgetMin = c.loose(.budgetMin)
+        budgetMax = c.loose(.budgetMax)
+        creatorsWanted = c.loose(.creatorsWanted)
+        followerMin = c.loose(.followerMin)
+        due = c.loose(.due)
+        dealType = c.loose(.dealType)
+        sendsProduct = c.loose(.sendsProduct)
+    }
+}
+
+struct KeepFileRequest: Codable, Hashable, Sendable {
+    var assetId: String = ""
+    /// the address the upload answered with
+    var url: String = ""
+    var name: String?
+
+    enum CodingKeys: String, CodingKey { case assetId, url, name }
+}
+
+extension KeepFileRequest {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        assetId = c.loose(.assetId) ?? ""
+        url = c.loose(.url) ?? ""
+        name = c.loose(.name)
     }
 }
 
@@ -4485,6 +4851,34 @@ extension MemoryEvent {
         at = c.loose(.at) ?? ""
         kind = c.loose(.kind) ?? ""
         text = c.loose(.text) ?? ""
+    }
+}
+
+struct Notice: Codable, Hashable, Sendable, Identifiable {
+    var id: String = ""
+    var at: String = ""
+    /// takedown: taken down. restore: put back after the owner had read that it was taken down
+    var kind: String = ""
+    var target: RemovableTarget = ""
+    /// what it was called
+    var title: String = ""
+    var reason: ReportReason?
+    /// where its owner finds it in the web app
+    var path: String?
+
+    enum CodingKeys: String, CodingKey { case id, at, kind, target, title, reason, path }
+}
+
+extension Notice {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.loose(.id) ?? ""
+        at = c.loose(.at) ?? ""
+        kind = c.loose(.kind) ?? ""
+        target = c.loose(.target) ?? ""
+        title = c.loose(.title) ?? ""
+        reason = c.loose(.reason)
+        path = c.loose(.path)
     }
 }
 
@@ -5010,8 +5404,10 @@ struct PlanInfo: Codable, Hashable, Sendable, Identifiable {
     var reviewLinksPerMonth: Double?
     /// AI script + compliance checks per month (-1 = unlimited)
     var scriptsPerMonth: Double?
+    /// editor projects kept in the account (/v1/projects)
+    var maxProjects: Double?
 
-    enum CodingKeys: String, CodingKey { case id, name, priceThb, monthlyCredits, storageBytes, maxVideoBytes, maxVideos, styleLimit, creatorFeePct, proAiDiscountPct, reviewLinksPerMonth, scriptsPerMonth }
+    enum CodingKeys: String, CodingKey { case id, name, priceThb, monthlyCredits, storageBytes, maxVideoBytes, maxVideos, styleLimit, creatorFeePct, proAiDiscountPct, reviewLinksPerMonth, scriptsPerMonth, maxProjects }
 }
 
 extension PlanInfo {
@@ -5029,6 +5425,7 @@ extension PlanInfo {
         proAiDiscountPct = c.loose(.proAiDiscountPct)
         reviewLinksPerMonth = c.loose(.reviewLinksPerMonth)
         scriptsPerMonth = c.loose(.scriptsPerMonth)
+        maxProjects = c.loose(.maxProjects)
     }
 }
 
@@ -5086,8 +5483,10 @@ extension PlannerCheck {
 struct PlannerData: Codable, Hashable, Sendable {
     var items: [PlannerItem] = []
     var orders: [PlannerOrder] = []
+    /// more orders than these: go on with GET /v1/hub/planner/orders?cursor= (Paged<PlannerOrder>)
+    var ordersPage: PageInfo?
 
-    enum CodingKeys: String, CodingKey { case items, orders }
+    enum CodingKeys: String, CodingKey { case items, orders, ordersPage }
 }
 
 extension PlannerData {
@@ -5095,6 +5494,7 @@ extension PlannerData {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         items = c.loose(.items) ?? []
         orders = c.loose(.orders) ?? []
+        ordersPage = c.loose(.ordersPage)
     }
 }
 
@@ -5354,6 +5754,7 @@ struct PlanState: Codable, Hashable, Sendable {
     var plan: PlanId = ""
     var until: String?
     var plans: [String: PlanInfo] = [:]
+    /// `usedBytes` is everything that counts: the video library, and `projectBytes` of files kept with projects
     var storage: PlanStateStorage = PlanStateStorage()
     /// when the next monthly credits arrive (paid plans)
     var nextCreditsAt: String?
@@ -5405,8 +5806,11 @@ struct PlanStateStorage: Codable, Hashable, Sendable {
     var limitBytes: Double = 0
     var videos: Double = 0
     var maxVideos: Double?
+    var projectBytes: Double?
+    var projects: Double?
+    var maxProjects: Double?
 
-    enum CodingKeys: String, CodingKey { case usedBytes, limitBytes, videos, maxVideos }
+    enum CodingKeys: String, CodingKey { case usedBytes, limitBytes, videos, maxVideos, projectBytes, projects, maxProjects }
 }
 
 extension PlanStateStorage {
@@ -5416,6 +5820,9 @@ extension PlanStateStorage {
         limitBytes = c.loose(.limitBytes) ?? 0
         videos = c.loose(.videos) ?? 0
         maxVideos = c.loose(.maxVideos)
+        projectBytes = c.loose(.projectBytes)
+        projects = c.loose(.projects)
+        maxProjects = c.loose(.maxProjects)
     }
 }
 
@@ -5538,6 +5945,28 @@ extension Project {
     }
 }
 
+struct ProjectFile: Codable, Hashable, Sendable {
+    var assetId: String = ""
+    var name: String = ""
+    var contentType: String = ""
+    var bytes: Double = 0
+    /// opens for 12 to 24 hours, reads by Range
+    var url: String = ""
+
+    enum CodingKeys: String, CodingKey { case assetId, name, contentType, bytes, url }
+}
+
+extension ProjectFile {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        assetId = c.loose(.assetId) ?? ""
+        name = c.loose(.name) ?? ""
+        contentType = c.loose(.contentType) ?? ""
+        bytes = c.loose(.bytes) ?? 0
+        url = c.loose(.url) ?? ""
+    }
+}
+
 struct PropKey: Codable, Hashable, Sendable {
     var t: Double = 0
     var v: Double = 0
@@ -5560,6 +5989,7 @@ struct Proposal: Codable, Hashable, Sendable, Identifiable {
     var jobId: String = ""
     var creatorId: String = ""
     var creator: ProposalCreator?
+    /// may be empty: the creator's profile goes along with every offer
     var message: String = ""
     var price: Double = 0
     var days: Double = 0
@@ -5588,13 +6018,17 @@ struct ProposalCreator: Codable, Hashable, Sendable, Identifiable {
     var id: String = ""
     var handle: String = ""
     var name: String = ""
+    var avatar: String?
+    /// one line under the name, e.g. "รีวิวสกินแคร์ผิวแพ้ง่าย พูดตรง"
+    var tagline: String = ""
     var platforms: [PlatformStat] = []
     var rating: Double = 0
     var reviewCount: Double = 0
+    var completedOrders: Double = 0
     var verified: Bool = false
     var level: CreatorLevel = ""
 
-    enum CodingKeys: String, CodingKey { case id, handle, name, platforms, rating, reviewCount, verified, level }
+    enum CodingKeys: String, CodingKey { case id, handle, name, avatar, tagline, platforms, rating, reviewCount, completedOrders, verified, level }
 }
 
 extension ProposalCreator {
@@ -5603,9 +6037,12 @@ extension ProposalCreator {
         id = c.loose(.id) ?? ""
         handle = c.loose(.handle) ?? ""
         name = c.loose(.name) ?? ""
+        avatar = c.loose(.avatar)
+        tagline = c.loose(.tagline) ?? ""
         platforms = c.loose(.platforms) ?? []
         rating = c.loose(.rating) ?? 0
         reviewCount = c.loose(.reviewCount) ?? 0
+        completedOrders = c.loose(.completedOrders) ?? 0
         verified = c.loose(.verified) ?? false
         level = c.loose(.level) ?? ""
     }
@@ -6049,6 +6486,22 @@ extension ReviseResult {
     }
 }
 
+struct SavedProject: Codable, Hashable, Sendable {
+    var project: CloudProject = CloudProject()
+    /// asset ids whose files are not kept here yet; empty when `keepFiles` is off
+    var missing: [String] = []
+
+    enum CodingKeys: String, CodingKey { case project, missing }
+}
+
+extension SavedProject {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        project = c.loose(.project) ?? CloudProject()
+        missing = c.loose(.missing) ?? []
+    }
+}
+
 struct SavedVideo: Codable, Hashable, Sendable {
     var video: CreatorVideo = CreatorVideo()
     /// Legacy servers may keep a video only. New servers reject snapshots over 3,500,000 UTF-8 bytes with 413.
@@ -6062,6 +6515,31 @@ extension SavedVideo {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         video = c.loose(.video) ?? CreatorVideo()
         projectSaved = c.loose(.projectSaved)
+    }
+}
+
+struct SaveProjectRequest: Codable, Hashable, Sendable {
+    /// 0 for one that was never saved here, otherwise the version this device had
+    var baseVersion: Double = 0
+    var data: Project = Project()
+    var device: String = ""
+    var thumb: String?
+    var keepFiles: Bool?
+    /// made new for every save: sending the same save again changes nothing
+    var saveId: String = ""
+
+    enum CodingKeys: String, CodingKey { case baseVersion, data, device, thumb, keepFiles, saveId }
+}
+
+extension SaveProjectRequest {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        baseVersion = c.loose(.baseVersion) ?? 0
+        data = c.loose(.data) ?? Project()
+        device = c.loose(.device) ?? ""
+        thumb = c.loose(.thumb)
+        keepFiles = c.loose(.keepFiles)
+        saveId = c.loose(.saveId) ?? ""
     }
 }
 
@@ -6620,8 +7098,10 @@ struct StylePack: Codable, Hashable, Sendable, Identifiable {
     var status: String = ""
     var createdAt: String = ""
     var owned: Bool?
+    /// the Edity team took it down: its author and whoever has it already still get it
+    var removedAt: String?
 
-    enum CodingKeys: String, CodingKey { case id, authorId, authorName, authorHandle, title, description, category, price, dna, summary, sampleBefore, sampleAfter, sales, status, createdAt, owned }
+    enum CodingKeys: String, CodingKey { case id, authorId, authorName, authorHandle, title, description, category, price, dna, summary, sampleBefore, sampleAfter, sales, status, createdAt, owned, removedAt }
 }
 
 extension StylePack {
@@ -6643,6 +7123,7 @@ extension StylePack {
         status = c.loose(.status) ?? ""
         createdAt = c.loose(.createdAt) ?? ""
         owned = c.loose(.owned)
+        removedAt = c.loose(.removedAt)
     }
 }
 
@@ -7298,8 +7779,10 @@ struct WaitingCounts: Codable, Hashable, Sendable {
     var invites: Double = 0
     /// new messages from the media kit
     var inquiries: Double = 0
+    /// what the Edity team told them and they have not read: GET /v1/me/notices
+    var notices: Double = 0
 
-    enum CodingKeys: String, CodingKey { case hub, employer, employerOrders, employerOffers, invites, inquiries }
+    enum CodingKeys: String, CodingKey { case hub, employer, employerOrders, employerOffers, invites, inquiries, notices }
 }
 
 extension WaitingCounts {
@@ -7311,6 +7794,7 @@ extension WaitingCounts {
         employerOffers = c.loose(.employerOffers) ?? 0
         invites = c.loose(.invites) ?? 0
         inquiries = c.loose(.inquiries) ?? 0
+        notices = c.loose(.notices) ?? 0
     }
 }
 
