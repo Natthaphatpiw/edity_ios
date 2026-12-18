@@ -250,7 +250,7 @@ final class ProjectSync {
         let shelf = try now(), m = open(id)
         m?.saveNow()
         guard let c = shelf.card(id) else { return }
-        let new = TimelineOps.id("prj"), name = c.name.replacingOccurrences(of: Self.tail, with: "").cut(90) + Self.tail
+        let new = TimelineOps.id("prj"), name = Project.named(c.name, Self.tail)
         guard shelf.split(id, to: new, name: name) else { return }
         if let m {
             m.become(new, name)

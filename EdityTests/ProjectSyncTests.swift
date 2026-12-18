@@ -543,6 +543,19 @@ struct ProjectSyncTests {
         }
     }
 
+    /// the account keeps a timeline with its keys in another order than they were sent
+    @Test func theOrderOfTheKeysIsNoChange() throws {
+        let p = project(files: ["ast_a", "ast_b"]), plain = JSONEncoder(), sorted = JSONEncoder()
+        sorted.outputFormatting = .sortedKeys
+        let one = try JSONDecoder().decode(Project.self, from: plain.encode(p)), other = try JSONDecoder().decode(Project.self, from: sorted.encode(p))
+        #expect(one.mark == other.mark && one.isSameWork(as: other) && one.mark == p.mark)
+    }
+
+    @Test func aCopySaysOnceWhyItIsOne() {
+        let twice = project("prj_one", "รีวิวลิป" + ProjectSync.tail + Project.kept).aside
+        #expect(twice.name == "รีวิวลิป" + Project.kept && Project.named(twice.name, ProjectSync.tail) == "รีวิวลิป" + ProjectSync.tail)
+    }
+
     @Test func aSnapshotOfAProjectThatIsOnlyInTheAccount() async throws {
         try await signedIn { a, shelf in
             a.put(project(), by: "เว็บบน Mac")

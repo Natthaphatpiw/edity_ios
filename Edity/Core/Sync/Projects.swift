@@ -324,7 +324,13 @@ extension Project {
 
     nonisolated static let kept = " (รุ่นที่บันทึกไว้)"
     /// A copy of a project from somewhere else, as a project of its own beside the stored one.
-    var aside: Project { var p = self; (p.id, p.name) = (TimelineOps.id("prj"), name.replacingOccurrences(of: Self.kept, with: "").cut(90) + Self.kept); return p }
+    var aside: Project { var p = self; (p.id, p.name) = (TimelineOps.id("prj"), Self.named(name, Self.kept)); return p }
+    /// a copy says once why it is one
+    static func named(_ name: String, _ why: String) -> String {
+        var n = name
+        while let t = [kept, ProjectSync.tail].first(where: { n.hasSuffix($0) }) { n.removeLast(t.count) }
+        return n.cut(90) + why
+    }
     /// the same work, whatever the project is called
     func isSameWork(as o: Project) -> Bool { var (a, b) = (timeline, o.timeline); (a.id, a.name) = ("", ""); (b.id, b.name) = ("", ""); return a == b }
 
