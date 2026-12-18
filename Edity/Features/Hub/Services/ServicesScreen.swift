@@ -28,7 +28,7 @@ struct ServicesScreen: View {
                     Card { EmptyNote(.store, "ยังไม่มีบริการ", "บริการคือสิ่งที่คุณรับทำเป็นประจำ เช่น รีวิวสินค้า 1 คลิป ตั้งราคาและวันส่งไว้ครั้งเดียว ไม่ต้องตอบคำถามเรื่องราคาซ้ำทุกครั้ง", button: "ลงบริการแรก") { Router.shared.go(.serviceEdit(nil)) } }.reading()
                     how.reading()
                 } else {
-                    CardGrid { ForEach(items) { s in OwnServiceCard(service: s, open: open, turn: { try await turn(s, on: $0) }, delete: { leaving = s }) } }
+                    if Router.shared.wide { CardGrid { cards } } else { VStack(spacing: Metrics.gap) { cards }.scrollTargetLayout() }
                     if items.count >= Self.most { Text("ลงบริการได้สูงสุด \(Self.most) รายการ ลบหรือรวมรายการที่ไม่ใช้ก่อนเพิ่มใหม่").font(.app(.small)).foregroundStyle(.ink2).padding(.horizontal, 4) }
                     how
                 }
@@ -58,6 +58,8 @@ struct ServicesScreen: View {
         put(now)
         do { let a: One = try await API.send("PUT", "/v1/hub/services/\(s.id)", on ? ["publish": true] : ["status": "paused"]); put(a.service) } catch { put(s); throw error }
     }
+
+    private var cards: some View { ForEach(items) { s in OwnServiceCard(service: s, open: open, turn: { try await turn(s, on: $0) }, delete: { leaving = s }) } }
 
     private var how: some View { Text("นายจ้างสั่งได้เลยแล้วจ่ายผ่าน Safe Pay Edity หักค่าบริการ \(pct(fee)) จากยอดที่คุณตั้งเมื่องานจบ").font(.app(.small)).foregroundStyle(.ink2).padding(.horizontal, 4) }
 
