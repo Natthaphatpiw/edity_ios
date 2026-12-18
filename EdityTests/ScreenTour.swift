@@ -29,6 +29,8 @@ import UIKit
         var api: String?
         var email: String?
         var passwordFile: String?
+        /// what the server is to say for some addresses, where the test data has too little to look at: "/v1/hub/channel": {…}
+        var answers: [String: JSONValue]?
         var stops: [Stop]
     }
 
@@ -56,6 +58,9 @@ import UIKit
             #expect(Session.shared.user?.email == email)
         } else if Session.shared.signedIn { await Session.shared.signOut() }
         await AppConfig.shared.load()
+        let said = (plan.answers ?? [:]).mapValues { String(decoding: (try? JSONEncoder().encode($0)) ?? Data(), as: UTF8.self) }
+        if !said.isEmpty { API.stand = { r in r.httpMethod == "GET" ? said[r.url?.path() ?? ""].map { (200, $0) } : nil } }
+        defer { API.stand = nil }
 
         var seen: [Seen] = []
         for stop in plan.stops {
