@@ -217,7 +217,7 @@ final class CutWork {
         do {
             if let was = try await before(name) { parts[key] = was["analysis"]; run.changed(); return nil }
             let file = try await AIFile.of(f, run: run.id, log: run), quiet = signals[f.id]?.silences(from: start, to: end) ?? []
-            parts[key] = try await stage("analyze", ["file": file.json, "assetName": .string(f.name), "start": .number(start), "end": .number(end), "duration": .number(f.duration), "silences": JSONValue(encoding: quiet)?.compact, "brief": now.brief, "fps": .number(f.duration <= 150 ? 1.5 : 1), "tier": .string(tier)], step: name)["analysis"]
+            parts[key] = try await stage("analyze", ["file": file.json, "assetName": .string(f.name), "start": .number(start), "end": .number(end), "duration": .number(f.duration), "silences": JSONValue(encoding: quiet)?.compact, "brief": now.brief, "tier": .string(tier)], step: name)["analysis"]
             run.changed()
             return nil
         } catch {
