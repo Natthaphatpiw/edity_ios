@@ -68,7 +68,8 @@ final class ExportFeed: FrameSources {
     func video(_ clip: Clip, _ asset: MediaAsset, at source: Double) -> PictureSource? {
         guard let file = files[asset.id] else { return nil }
         let run = runs[clip.id] ?? {
-            let r = Run(file, from: max(clip.from, clip.sourceTime(first)), side: Self.need(clip, file, side: side, frame: frame))
+            // a clip asked for past the end of its file (it is going out under a transition) still finds its last frame
+            let r = Run(file, from: min(max(clip.from, clip.sourceTime(first)), max(0, file.seconds - 0.25)), side: Self.need(clip, file, side: side, frame: frame))
             runs[clip.id] = r
             return r
         }()
@@ -84,7 +85,8 @@ final class ExportFeed: FrameSources {
 
     /// clips already over give their decoder back
     func close(before t: Double, _ p: Project) {
-        for id in runs.keys where (p.clip(id)?.end ?? 0) <= t { runs[id] = nil }
+        let cuts = Cuts(p)
+        for id in runs.keys where (p.clip(id).map(cuts.shownUntil) ?? 0) <= t { runs[id] = nil }
         textures.flush()
         stills.next()
     }

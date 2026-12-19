@@ -111,7 +111,8 @@ enum VideoExport {
         let t = min(max(0, time), max(0, project.length - 0.02))
         // only what is on screen then, so a long project does not open every file
         var p = project
-        p.clips = project.clips.filter { $0.start <= t && t < $0.end }
+        let cuts = Cuts(project)
+        p.clips = project.clips.filter { $0.start <= t && t < cuts.shownUntil($0) }
         let feed = await ExportFeed.open(p, kit, size: size, at: t)
         return await Task.detached {
             guard let buffer = kit.queue.makeCommandBuffer(), let canvas = renderer.draw(p, at: t, size: size, from: feed, into: buffer) else { return nil as CGImage? }

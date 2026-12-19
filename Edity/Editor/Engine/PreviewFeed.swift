@@ -26,7 +26,9 @@ final class PreviewFeed: FrameSources {
         stills.next()
         var all = true
         let hidden = Set(p.tracks.filter(\.hidden).map(\.id))
-        for c in p.clips where c.isVideo && !hidden.contains(c.trackId) && c.end > t && c.start <= t + (playing ? 1.2 : 0) {
+        // a clip going out stays on screen until the transition into the next clip is over
+        let cuts = Cuts(p)
+        for c in p.clips where c.isVideo && !hidden.contains(c.trackId) && cuts.shownUntil(c) > t && c.start <= t + (playing ? 1.2 : 0) {
             guard let a = p.asset(c.assetId) else { continue }
             let opened = files.withLock { $0[a.id] }
             switch opened {

@@ -1,6 +1,6 @@
 import Foundation
 
-/// What animations, motion and transitions do to one clip at one moment. `blur` is px at 1080.
+/// What animations and motion do to one clip at one moment. `blur` is px at 1080. A transition places whole layers instead: `CutMix`.
 struct MoveState: Equatable {
     var alpha = 1.0, rot = 0.0, dx = 0.0, dy = 0.0, scale = 1.0, scaleX = 1.0, scaleY = 1.0, blur = 0.0
     var wipe = 1.0, split = 1.0, flash = 0.0, dark = 0.0
@@ -14,7 +14,6 @@ struct MoveState: Equatable {
         if let a = c.animationIn, a.duration > 0 { animate(a.type, lt / a.duration, W, H, coming: true) }
         if let a = c.animationOut, a.duration > 0 { animate(a.type, (c.duration - lt) / a.duration, W, H, coming: false) }
         if let m = c.motion { move(m, lt, W, H) }
-        if c.isMedia, let tr = c.transition, tr.duration > 0 { enter(tr.type, lt / tr.duration, W, H) }
     }
 
     mutating func animate(_ type: AnimationType, _ p: Double, _ W: Double, _ H: Double, coming: Bool) {
@@ -156,27 +155,6 @@ struct MoveState: Equatable {
             dy += r(78.233, 1.7) * a * 0.004 * H * ramp
             rot += r(39.425, 3.1) * a * 2.8 * ramp
         case .spin: rot += (360 * cycles * t * max(0.3, a)).truncatingRemainder(dividingBy: 360)
-        default: break
-        }
-    }
-
-    /// belongs to the clip that comes in; the one before it is already gone
-    mutating func enter(_ type: TransitionType, _ p: Double, _ W: Double, _ H: Double) {
-        guard type != .none, p >= 0, p < 1 else { return }
-        let e = Ease.inOut(p), o = Ease.out(p)
-        switch type {
-        case .fade: alpha *= e
-        case .dipBlack: dark = max(dark, 1 - e)
-        case .flash: flash = max(flash, pow(1 - p, 2))
-        case .zoom:
-            scale *= 1 + 0.35 * (1 - o)
-            blur += (1 - p) * 14
-        case .slideLeft: dx += (1 - o) * W
-        case .slideUp: dy += (1 - o) * H
-        case .whip:
-            dx += (1 - o) * W * 0.5
-            blur += (1 - p) * 26
-        case .blur: blur += (1 - p) * 30
         default: break
         }
     }

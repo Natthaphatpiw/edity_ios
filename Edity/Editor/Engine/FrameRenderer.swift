@@ -45,12 +45,21 @@ final class FrameRenderer {
             let (ra, rb) = (rows[a.element.trackId] ?? 0, rows[b.element.trackId] ?? 0)
             return ra == rb ? a.offset < b.offset : ra > rb
         }
+        let cuts = Cuts(p)
+        func picture(_ c: Clip) -> PictureSource? {
+            guard let a = p.asset(c.assetId), let src = c.isVideo ? sources.video(c, a, at: c.sourceTime(time)) : sources.image(a) else { return nil }
+            held.append(contentsOf: src.hold)
+            return src
+        }
         for (_, c) in now {
             switch c.type {
             case "video", "image":
-                guard let a = p.asset(c.assetId), let src = c.isVideo ? sources.video(c, a, at: c.sourceTime(time)) : sources.image(a) else { continue }
-                held.append(contentsOf: src.hold)
-                media(p, c, src, onMain: c.trackId == main)
+                guard let src = picture(c) else { continue }
+                if let at = Cuts.progress(c, at: time), let type = c.transition?.type {
+                    // the clip going out is past its end: its footage goes on, or its last frame holds
+                    let a = cuts.out[c.id].flatMap { a in picture(a).map { (a, $0) } }
+                    cut(p, type, at, from: a, to: (c, src), onMain: c.trackId == main)
+                } else { media(p, c, src, onMain: c.trackId == main) }
             case "text": text(c)
             case "sticker": sticker(c)
             case "effect": effect(c)
@@ -179,10 +188,13 @@ final class FrameRenderer {
 
     // MARK: one video or picture
 
-    private func media(_ p: Project, _ c: Clip, _ src: PictureSource, onMain: Bool) {
-        let move = MoveState(c, at: t, W, H)
-        let place = Keyframes.place(c, at: t - c.start)
-        let zoom = ZoomKey.at(c.zoom, t - c.start)
+    /// `plain`: drawn on a layer of its own for a transition, so its blend mode waits until the layer is put down.
+    /// `at`: the moment its animation, keys and zoom are read at (a clip going out is past its end and holds its last pose).
+    private func media(_ p: Project, _ c: Clip, _ src: PictureSource, onMain: Bool, plain: Bool = false, at: Double? = nil) {
+        let te = at ?? t
+        let move = MoveState(c, at: te, W, H)
+        let place = Keyframes.place(c, at: te - c.start)
+        let zoom = ZoomKey.at(c.zoom, te - c.start)
         let frame: ImageFrame = onMain ? .none : c.frame ?? .none
         let framed = frame != .none
 
@@ -198,12 +210,12 @@ final class FrameRenderer {
         let w = sw * fit, h = sh * fit
         let rect = CGRect(x: -w / 2, y: -h / 2, width: w, height: h)
 
-        var plain = src.data
-        plain.crop = SIMD4(crop)
-        plain.size = SIMD4(w, h, 1 / 1080, src.size.width / src.size.height / 1080)
-        if c.flipH == true { plain.uvo.z = 1 }
-        if c.flipV == true { plain.uvo.w = 1 }
-        var pic = plain
+        var bare = src.data
+        bare.crop = SIMD4(crop)
+        bare.size = SIMD4(w, h, 1 / 1080, src.size.width / src.size.height / 1080)
+        if c.flipH == true { bare.uvo.z = 1 }
+        if c.flipV == true { bare.uvo.w = 1 }
+        var pic = bare
         let onScreen = min(sw, max(16, w * place.scale * move.scale * (zoom?.scale ?? 1)))
         PictureGrade.apply(c, framed: framed, at: t, size: CGSize(width: onScreen, height: onScreen * sh / sw), to: &pic)
         let staged = PictureGrade.isStaged(c)
@@ -213,7 +225,7 @@ final class FrameRenderer {
         if onMain, !c.covers, p.background == "blur" {
             let bw = sw * cover + 40 * k, bh = sh * cover + 40 * k
             let back = CGRect(x: (W - sw * cover) / 2 - 20 * k, y: (H - sh * cover) / 2 - 20 * k, width: bw, height: bh)
-            if let l = blurred(30 * k, around: back, { $0.quad(.picture, back, shape: ShapeData(.none), picture: staged ? pic : plain, textures: textures, soft: false) }) {
+            if let l = blurred(30 * k, around: back, { $0.quad(.picture, back, shape: ShapeData(.none), picture: staged ? pic : bare, textures: textures, soft: false) }) {
                 var s = ShapeData(.none)
                 s.opt.y = 0.75
                 sheet?.quad(.layer, l.rect, shape: s, textures: [l.texture], soft: false)
@@ -238,11 +250,66 @@ final class FrameRenderer {
         if abs(m.a * m.d - m.b * m.c) > 1e-9, alpha > 0 {
             let sigma = (c.look.blur + move.blur) * k
             let shot = Shot(clip: c, source: src, rect: rect, matrix: m, reveal: reveal, picture: pic, textures: textures, sigma: sigma > 0.3 ? sigma : 0, staged: staged)
-            lay(framed ? self.framed(shot, frame, unit: k / max(0.05, place.scale)) : [picture(shot, .box(rect))], alpha: alpha, blend: c.blending)
+            lay(framed ? self.framed(shot, frame, unit: k / max(0.05, place.scale)) : [picture(shot, .box(rect))], alpha: alpha, blend: plain ? .normal : c.blending)
         }
         if move.flash > 0 { sheet?.fill(.white, move.flash) }
         if move.dark > 0 { sheet?.fill(.black, move.dark) }
-        add(LayerBox(id: c.id, centre: centre, size: CGSize(width: min(w * s, W * 4), height: min(h * s, H * 4)), rotation: place.rotation))
+        if at == nil { add(LayerBox(id: c.id, centre: centre, size: CGSize(width: min(w * s, W * 4), height: min(h * s, H * 4)), rotation: place.rotation)) }
+    }
+
+    // MARK: a cut with a transition
+
+    /// What `paint` draws lands on an empty sheet of the whole frame instead of the frame.
+    private func apart(_ paint: () -> Void) -> MTLTexture? {
+        close()
+        guard let layer = pool.take(Int(W), Int(H)), let pen = Painter(kit, buffer, layer, clear: InkColour(r: 0, g: 0, b: 0, a: 0)) else { return nil }
+        let frame = canvas
+        (canvas, open) = (layer, pen)
+        paint()
+        close()
+        let made = canvas
+        canvas = frame
+        return made
+    }
+
+    /// A clip inside its transition: it, and the clip going out before it when there is one, are each drawn whole on a layer; the transition places the two.
+    private func cut(_ p: Project, _ type: TransitionType, _ at: Double, from a: (Clip, PictureSource)?, to b: (Clip, PictureSource), onMain: Bool) {
+        guard let lb = apart({ media(p, b.0, b.1, onMain: onMain, plain: true) }) else { return }
+        let la = a.flatMap { a in apart { media(p, a.0, a.1, onMain: onMain, plain: true, at: a.0.end - 1e-4) } }
+        // on the main row things turn around the middle of the frame, elsewhere around the clip coming in
+        let pose = onMain ? nil : Keyframes.place(b.0, at: t - b.0.start)
+        let pivot = CGPoint(x: (pose?.x ?? 0.5) * W, y: (pose?.y ?? 0.5) * H)
+        for step in CutMix.steps(type, at, hasA: la != nil, W, H, pivot: pivot) {
+            switch step {
+            case .a(let place): if let la, let a { put(la, place, nil, pivot, a.0.blending) }
+            case .b(let place, let only): put(lb, place, only, pivot, b.0.blending)
+            case .fill(let white, let alpha): if alpha > 0.002 { sheet?.fill(white ? .white : .black, alpha.clamped(0...1)) }
+            }
+        }
+        pool.give(lb)
+        pool.give(la)
+    }
+
+    private func put(_ layer: MTLTexture, _ place: CutMix.Place, _ only: CutMix.Reveal?, _ pivot: CGPoint, _ blend: BlendMode) {
+        let alpha = place.alpha.clamped(0...1)
+        guard alpha > 0.002 else { return }
+        let sigma = place.blur * k > 0.2 ? place.blur * k : 0
+        // a blurred frame goes soft and see-through at its edges; a little extra size hides that
+        let s = place.scale * (sigma > 0 ? 1 + sigma * 3 / min(W, H) : 1)
+        var m = CGAffineTransform(translationX: place.dx, y: place.dy)
+        if s != 1 || place.rot != 0 { m = m.translatedBy(x: pivot.x, y: pivot.y).rotated(by: place.rot * .pi / 180).scaledBy(x: s, y: s).translatedBy(x: -pivot.x, y: -pivot.y) }
+        var edge = ShapeData.Edge.none, part: CGRect?
+        switch only {
+        case .rect(let r): part = r
+        case .circle(let c, let r): edge = .circle(CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2), r)
+        case nil: break
+        }
+        let whole = frameRect
+        guard sigma > 0 else {
+            return lay([Step { $0.quad(.layer, whole, m, clip: .identity, shape: ShapeData(edge, reveal: part, alpha: $1), textures: [layer], soft: false) }], alpha: alpha, blend: blend)
+        }
+        guard let soft = blurred(sigma, around: m.box(whole), { $0.quad(.layer, whole, m, textures: [layer], soft: false) }) else { return }
+        lay([Step(paint: { $0.quad(.layer, soft.rect, shape: ShapeData(edge, reveal: part, alpha: $1), textures: [soft.texture], soft: false) }, scrap: soft.texture)], alpha: alpha, blend: blend)
     }
 
     /// everything the parts of one clip need to be drawn

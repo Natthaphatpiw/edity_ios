@@ -294,11 +294,26 @@ struct ImageStudioStyle: LooseText {
 struct KeyEase: LooseText {
     let rawValue: String
     init(rawValue: String) { self.rawValue = rawValue }
+    static let custom = KeyEase(rawValue: "custom")
     static let linear = KeyEase(rawValue: "linear")
     static let `in` = KeyEase(rawValue: "in")
     static let out = KeyEase(rawValue: "out")
     static let inOut = KeyEase(rawValue: "in-out")
-    static let all: [KeyEase] = [.linear, .`in`, .out, .inOut]
+    static let sineIn = KeyEase(rawValue: "sine-in")
+    static let sineOut = KeyEase(rawValue: "sine-out")
+    static let sineInOut = KeyEase(rawValue: "sine-in-out")
+    static let quadIn = KeyEase(rawValue: "quad-in")
+    static let quadOut = KeyEase(rawValue: "quad-out")
+    static let quadInOut = KeyEase(rawValue: "quad-in-out")
+    static let expoIn = KeyEase(rawValue: "expo-in")
+    static let expoOut = KeyEase(rawValue: "expo-out")
+    static let expoInOut = KeyEase(rawValue: "expo-in-out")
+    static let backIn = KeyEase(rawValue: "back-in")
+    static let backOut = KeyEase(rawValue: "back-out")
+    static let backInOut = KeyEase(rawValue: "back-in-out")
+    static let bounceOut = KeyEase(rawValue: "bounce-out")
+    static let elasticOut = KeyEase(rawValue: "elastic-out")
+    static let all: [KeyEase] = [.custom, .linear, .`in`, .out, .inOut, .sineIn, .sineOut, .sineInOut, .quadIn, .quadOut, .quadInOut, .expoIn, .expoOut, .expoInOut, .backIn, .backOut, .backInOut, .bounceOut, .elasticOut]
 }
 
 struct KeyProp: LooseText {
@@ -824,14 +839,25 @@ struct TransitionType: LooseText {
     init(rawValue: String) { self.rawValue = rawValue }
     static let none = TransitionType(rawValue: "none")
     static let zoom = TransitionType(rawValue: "zoom")
+    static let shake = TransitionType(rawValue: "shake")
     static let fade = TransitionType(rawValue: "fade")
     static let slideUp = TransitionType(rawValue: "slide-up")
+    static let slideDown = TransitionType(rawValue: "slide-down")
     static let slideLeft = TransitionType(rawValue: "slide-left")
+    static let slideRight = TransitionType(rawValue: "slide-right")
+    static let zoomOut = TransitionType(rawValue: "zoom-out")
+    static let spin = TransitionType(rawValue: "spin")
+    static let circle = TransitionType(rawValue: "circle")
     static let flash = TransitionType(rawValue: "flash")
     static let whip = TransitionType(rawValue: "whip")
     static let blur = TransitionType(rawValue: "blur")
     static let dipBlack = TransitionType(rawValue: "dip-black")
-    static let all: [TransitionType] = [.none, .zoom, .fade, .slideUp, .slideLeft, .flash, .whip, .blur, .dipBlack]
+    static let dipWhite = TransitionType(rawValue: "dip-white")
+    static let wipeLeft = TransitionType(rawValue: "wipe-left")
+    static let wipeRight = TransitionType(rawValue: "wipe-right")
+    static let wipeUp = TransitionType(rawValue: "wipe-up")
+    static let wipeDown = TransitionType(rawValue: "wipe-down")
+    static let all: [TransitionType] = [.none, .zoom, .shake, .fade, .slideUp, .slideDown, .slideLeft, .slideRight, .zoomOut, .spin, .circle, .flash, .whip, .blur, .dipBlack, .dipWhite, .wipeLeft, .wipeRight, .wipeUp, .wipeDown]
 }
 
 struct UgcPackId: LooseText {
@@ -3579,13 +3605,15 @@ struct EditScript: Codable, Hashable, Sendable {
     var sourceVolume: Double = 0
     var segments: [PlanSegment] = []
     var ops: [PlanOp] = []
+    /// texts burned into the footage that may not be in the cut; the compiler takes their time out (cut-text.ts)
+    var cutTexts: [EditScriptCutText]?
     var review: EditScriptReview?
     /// the user's pictures the plan leaves out, each with a reason the creator will read
     var skippedPictures: [EditScriptSkippedPicture]?
     /// secondary overlay video clips the plan leaves out, each with a reason
     var skippedOverlays: [EditScriptSkippedOverlay]?
 
-    enum CodingKeys: String, CodingKey { case version, summary, aspectRatio, filterPreset, sourceVolume, segments, ops, review, skippedPictures, skippedOverlays }
+    enum CodingKeys: String, CodingKey { case version, summary, aspectRatio, filterPreset, sourceVolume, segments, ops, cutTexts, review, skippedPictures, skippedOverlays }
 }
 
 extension EditScript {
@@ -3598,9 +3626,29 @@ extension EditScript {
         sourceVolume = c.loose(.sourceVolume) ?? 0
         segments = c.loose(.segments) ?? []
         ops = c.loose(.ops) ?? []
+        cutTexts = c.loose(.cutTexts)
         review = c.loose(.review)
         skippedPictures = c.loose(.skippedPictures)
         skippedOverlays = c.loose(.skippedOverlays)
+    }
+}
+
+struct EditScriptCutText: Codable, Hashable, Sendable {
+    var assetId: String = ""
+    var start: Double = 0
+    var end: Double = 0
+    var text: String = ""
+
+    enum CodingKeys: String, CodingKey { case assetId, start, end, text }
+}
+
+extension EditScriptCutText {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        assetId = c.loose(.assetId) ?? ""
+        start = c.loose(.start) ?? 0
+        end = c.loose(.end) ?? 0
+        text = c.loose(.text) ?? ""
     }
 }
 
@@ -5990,8 +6038,10 @@ struct PropKey: Codable, Hashable, Sendable {
     var t: Double = 0
     var v: Double = 0
     var ease: KeyEase?
+    /// only with `ease: "custom"`
+    var curve: [Double]?
 
-    enum CodingKeys: String, CodingKey { case t, v, ease }
+    enum CodingKeys: String, CodingKey { case t, v, ease, curve }
 }
 
 extension PropKey {
@@ -6000,6 +6050,7 @@ extension PropKey {
         t = c.loose(.t) ?? 0
         v = c.loose(.v) ?? 0
         ease = c.loose(.ease)
+        curve = c.loose(.curve)
     }
 }
 

@@ -17,21 +17,12 @@ enum Keyframes {
         }
     }
 
-    static func ease(_ e: KeyEase?, _ p: Double) -> Double {
-        switch e {
-        case .some(.in): p * p * p
-        case .some(.out): Ease.out(p)
-        case .some(.inOut): Ease.inOut(p)
-        default: p
-        }
-    }
-
     static func value(_ keys: [PropKey]?, at lt: Double, base: Double) -> Double {
         guard let keys, let first = keys.first, let last = keys.last else { return base }
         if lt <= first.t { return first.v }
         if lt >= last.t { return last.v }
         for (a, b) in zip(keys, keys.dropFirst()) where lt >= a.t && lt <= b.t {
-            return a.v + (b.v - a.v) * ease(a.ease, (lt - a.t) / max(1e-4, b.t - a.t))
+            return a.v + (b.v - a.v) * Ease.named(a.ease, curve: a.curve, (lt - a.t) / max(1e-4, b.t - a.t))
         }
         return last.v
     }
@@ -39,8 +30,9 @@ enum Keyframes {
     static func place(_ c: Clip, at lt: Double) -> LayerTransform {
         let tr = c.place
         guard let k = c.keys, !k.isEmpty else { return tr }
-        return LayerTransform(x: value(k["x"], at: lt, base: tr.x), y: value(k["y"], at: lt, base: tr.y), scale: value(k["scale"], at: lt, base: tr.scale),
-                              rotation: value(k["rotation"], at: lt, base: tr.rotation), opacity: value(k["opacity"], at: lt, base: tr.opacity))
+        // a graph that overshoots (back, bounce, elastic, a curve of one's own) must not flip the picture or pass full opacity
+        return LayerTransform(x: value(k["x"], at: lt, base: tr.x), y: value(k["y"], at: lt, base: tr.y), scale: max(0.01, value(k["scale"], at: lt, base: tr.scale)),
+                              rotation: value(k["rotation"], at: lt, base: tr.rotation), opacity: value(k["opacity"], at: lt, base: tr.opacity).clamped(0...1))
     }
 
     static func has(_ c: Clip, _ prop: String) -> Bool { !(c.keys?[prop] ?? []).isEmpty }
@@ -116,7 +108,7 @@ enum Keyframes {
             if has(n, prop) {
                 let list = n.keys?[prop] ?? []
                 let old = list.first { abs($0.t - lt) < near }
-                let key = PropKey(t: old?.t ?? max(0, lt), v: v.clamped(limits(prop)), ease: old?.ease)
+                let key = PropKey(t: old?.t ?? max(0, lt), v: v.clamped(limits(prop)), ease: old?.ease, curve: old?.curve)
                 n.keys = put(n.keys, prop, list.filter { $0 != old } + [key])
             } else { n = settle(n, prop, v) }
         }
@@ -140,6 +132,8 @@ enum Keyframes {
         guard var list = c.keys?[prop], !list.isEmpty else { return c }
         let i = list.lastIndex { $0.t <= lt + near } ?? 0
         list[i].ease = ease == .linear ? nil : ease
+        // the curve belongs to "custom" alone
+        if ease != .custom { list[i].curve = nil }
         var n = c
         n.keys = put(c.keys, prop, list)
         return n
@@ -171,12 +165,12 @@ enum Keyframes {
 
     static func shifted(_ keys: [String: [PropKey]]?, by: Double) -> [String: [PropKey]]? {
         guard abs(by) >= 1e-6 else { return keys }
-        return keys?.mapValues { $0.map { PropKey(t: $0.t + by, v: $0.v, ease: $0.ease) } }
+        return keys?.mapValues { $0.map { PropKey(t: $0.t + by, v: $0.v, ease: $0.ease, curve: $0.curve) } }
     }
 
     static func scaled(_ keys: [String: [PropKey]]?, by f: Double) -> [String: [PropKey]]? {
         guard abs(f - 1) >= 1e-6 else { return keys }
-        return keys?.mapValues { $0.map { PropKey(t: $0.t * f, v: $0.v, ease: $0.ease) } }
+        return keys?.mapValues { $0.map { PropKey(t: $0.t * f, v: $0.v, ease: $0.ease, curve: $0.curve) } }
     }
 }
 

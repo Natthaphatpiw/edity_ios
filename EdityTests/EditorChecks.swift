@@ -1,4 +1,5 @@
 @testable import Edity
+import CoreGraphics
 import Foundation
 
 /// The editor's numbers against the website's. Every function returns what is wrong; nothing = the same.
@@ -24,12 +25,25 @@ enum EditorChecks {
             var m = MoveState()
             switch words[0] {
             case "in", "out": m.animate(AnimationType(rawValue: words[2]), Double(words[1])!, 1080, 1920, coming: words[0] == "in")
-            case _ where part == "transitions": m.enter(TransitionType(rawValue: words[1]), Double(words[0])!, 1080, 1920)
+            case _ where part == "transitions": m = alone(TransitionType(rawValue: words[1]), Double(words[0])!)
             default: if let d = EditorCatalog.motion(LoopMotionType(rawValue: words[0])) { m.move(d, 1.3, 1080, 1920) }
             }
             for (name, value, rest) in fields(m) where far(value, want[name] ?? rest) { wrong.append("\(line): \(name) is \(value)") }
         }
         return wrong
+    }
+
+    /// A clip coming in with nothing going out before it, as the one state the older test values are written in.
+    private static func alone(_ type: TransitionType, _ p: Double) -> MoveState {
+        var m = MoveState()
+        for step in CutMix.steps(type, p, hasA: false, 1080, 1920, pivot: CGPoint(x: 540, y: 960)) {
+            switch step {
+            case .b(let b, _): (m.alpha, m.dx, m.dy, m.scale, m.blur) = (b.alpha, b.dx, b.dy, b.scale, b.blur)
+            case .fill(let white, let alpha): if white { m.flash = alpha } else { m.dark = alpha }
+            case .a: break
+            }
+        }
+        return m
     }
 
     private static func fields(_ m: MoveState) -> [(String, Double, Double)] {

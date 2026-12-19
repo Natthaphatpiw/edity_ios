@@ -42,10 +42,11 @@ final class SoundMix: @unchecked Sendable {
                 (fi, fo) = (fi * f, fo * f)
             }
             let keys = c.keys?["volume"].flatMap { $0.isEmpty ? nil : $0 }
-            voices.append(Voice(sound: s, start: c.start, end: c.end, from: c.from, rate: c.rate, loops: c.isAudio && c.loop == true, gain: min(2, c.gain), keys: keys, fadeIn: fi, fadeOut: fo, ducks: c.isAudio && c.duck == true))
+            voices.append(Voice(sound: s, start: c.start, end: c.end, from: c.from, rate: c.rate, loops: c.isAudio && c.loop == true, gain: min(2, c.gain), keys: keys, fadeIn: fi, fadeOut: fo, ducks: c.isAudio && c.duck == true && c.role != "voice"))
         }
         guard voices.contains(where: \.ducks) else { return }
-        let talking = Self.sounding(p).filter { $0.isVideo && p.asset($0.assetId)?.hasAudio == true }.map { ($0.start, $0.end) }.sorted { $0.0 < $1.0 }
+        // somebody speaks in every sounding video clip, and in a voice clip (a recording, or sound taken out of a video)
+        let talking = Self.sounding(p).filter { ($0.isVideo && p.asset($0.assetId)?.hasAudio == true) || ($0.isAudio && $0.role == "voice") }.map { ($0.start, $0.end) }.sorted { $0.0 < $1.0 }
         for (a, b) in talking {
             if let last = speech.last, a - last.1 < 0.45 { speech[speech.count - 1].1 = max(last.1, b) } else { speech.append((a, b)) }
         }

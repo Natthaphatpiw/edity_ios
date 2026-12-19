@@ -53,7 +53,16 @@ private struct KeySteps: View {
     let model: EditorModel
     let clip: Clip
     let prop: String, name: String
-    private static let eases: [(KeyEase, String)] = [(.linear, "สม่ำเสมอ"), (.in, "ออกตัวช้า"), (.out, "ช้าลงตอนถึง"), (.inOut, "ช้าทั้งต้นและปลาย")]
+    /// the website's graph picker, in its order
+    private static let groups: [(String, [(KeyEase, String)])] = [
+        ("พื้นฐาน", [(.linear, "สม่ำเสมอ"), (.sineInOut, "นุ่มทั้งต้นและปลาย"), (.quadInOut, "ช้า เร็ว ช้า"), (.inOut, "ช้า เร็วมาก ช้า"), (.expoInOut, "นิ่ง พุ่ง นิ่ง")]),
+        ("พุ่งแล้วค่อยหยุด", [(.sineOut, "ชะลอเบา ๆ"), (.quadOut, "ชะลอ"), (.out, "พุ่งแล้วชะลอ"), (.expoOut, "พุ่งแรงแล้วชะลอ")]),
+        ("ออกตัวช้าแล้วเร่ง", [(.sineIn, "เร่งเบา ๆ"), (.quadIn, "เร่ง"), (.in, "เร่งแรง"), (.expoIn, "นิ่งแล้วพุ่ง")]),
+        ("เด้ง", [(.backOut, "เลยเป้าแล้วเด้งกลับ"), (.backIn, "ถอยก่อนแล้วพุ่ง"), (.backInOut, "ถอย พุ่ง เด้งกลับ"), (.bounceOut, "กระดอนตอนถึง"), (.elasticOut, "สปริง")]),
+    ]
+    /// a curve drawn on the website is kept and shown; this app does not draw one yet
+    private static let own = "กำหนดเอง"
+    private static func label(_ e: KeyEase) -> String { e == .custom ? own : groups.flatMap(\.1).first { $0.0 == e }?.1 ?? "สม่ำเสมอ" }
 
     var body: some View {
         let lt = clip.inner(model.time), times = Keyframes.times(clip, [prop]), hidden = Keyframes.hidden(clip, prop)
@@ -64,9 +73,12 @@ private struct KeySteps: View {
                 Text("\(times.count) คีย์").font(.app(.small)).monospacedDigit().foregroundStyle(.ink2).fixedSize()
                 go("chevron.right", "ไปคีย์เฟรม\(name)ถัดไป", after)
                 Menu {
-                    Picker("จังหวะ", selection: Binding { ease } set: { e in model.change(clip.id) { $0 = Keyframes.setEase($0, prop, at: lt, e) } }) { ForEach(Self.eases, id: \.0) { Text($0.1).tag($0.0) } }
+                    Picker("จังหวะ", selection: Binding { ease } set: { e in model.change(clip.id) { $0 = Keyframes.setEase($0, prop, at: lt, e) } }) {
+                        if ease == .custom { Text(Self.own).tag(KeyEase.custom) }
+                        ForEach(Self.groups, id: \.0) { g in Section(g.0) { ForEach(g.1, id: \.0) { Text($0.1).tag($0.0) } } }
+                    }
                 } label: {
-                    Text(Self.eases.first { $0.0 == ease }?.1 ?? "").font(.app(.small, .medium)).foregroundStyle(.ink).lineLimit(1).frame(maxWidth: .infinity, minHeight: 36).background(.white, in: .capsule).frame(minHeight: Metrics.touch)
+                    Text(Self.label(ease)).font(.app(.small, .medium)).foregroundStyle(.ink).lineLimit(1).frame(maxWidth: .infinity, minHeight: 36).background(.white, in: .capsule).frame(minHeight: Metrics.touch)
                 }
                 .accessibilityLabel("จังหวะการเปลี่ยน\(name)จากคีย์นี้ไปคีย์ถัดไป")
                 Button("ล้างคีย์") { model.change(clip.id) { $0 = Keyframes.clear($0, prop, at: lt) } }.font(.app(.small, .medium)).foregroundStyle(.bad).padding(.horizontal, 10).frame(minHeight: Metrics.touch).buttonStyle(Press())
