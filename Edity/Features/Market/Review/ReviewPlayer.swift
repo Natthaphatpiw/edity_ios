@@ -12,6 +12,7 @@ struct ReviewPlayer: View {
             ZStack {
                 Color.ink
                 InlinePlayer(player: desk.player)
+                ClipWaiting(player: desk.player) { EmptyView() }
                 if desk.lost {
                     // the picture gets narrow when the words around it are large
                     ViewThatFits { lost; lost.dynamicTypeSize(...DynamicTypeSize.xLarge) }.frame(maxWidth: .infinity, maxHeight: .infinity).background(.ink)

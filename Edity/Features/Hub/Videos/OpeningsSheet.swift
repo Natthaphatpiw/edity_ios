@@ -125,14 +125,14 @@ private struct OpeningsFromClip<Top: View>: View {
     private func build() {
         let all = chosen
         job.run("กำลังเตรียมคลิป") { step in
-            let f = try await ClipVersions.footage(video, id: "body_\(video.id)")
+            let f = try await ClipVersions.footage(video, id: "body_\(video.id)") { step("กำลังโหลดคลิป", $0 * 0.1) }
             defer { ClipVersions.forget([f]) }
             // words only: on the editable project, when its footage is here, so titles do not pile up
             let editable = all.contains { !$0.moves } ? ClipVersions.editable(video) : nil
             let projects = try await ClipVersions.openings(f, all.map { .init(headline: $0.hook.headline, from: $0.hook.from, to: $0.hook.to, name: "\(video.title) แบบเปิด \($0.id + 1)") }, editable: editable)
             for (i, p) in projects.enumerated() {
                 let pick = all[i], n = Double(all.count)
-                let v = try await ClipVersions.keep(p, title: "\(video.title) แบบเปิด \(pick.id + 1)", label: "แบบเปิด: \(pick.hook.label)", of: video) { part, storing in step(storing ? "กำลังเก็บแบบที่ \(i + 1)" : "กำลังทำแบบที่ \(i + 1) จาก \(all.count)", (Double(i) + part) / n) }
+                let v = try await ClipVersions.keep(p, title: "\(video.title) แบบเปิด \(pick.id + 1)", label: "แบบเปิด: \(pick.hook.label)", of: video) { part, storing in step(storing ? "กำลังเก็บแบบที่ \(i + 1)" : "กำลังทำแบบที่ \(i + 1) จาก \(all.count)", 0.1 + 0.9 * (Double(i) + part) / n) }
                 VideoStore.shared.add(v)
                 made.append(v)
                 // done: pressing again after a stop only makes what is missing
@@ -256,12 +256,12 @@ private struct OpeningsFromTakes<Top: View>: View {
                 for t in all where spoken[t.file.id] == nil { step("กำลังฟังเสียงเทคเปิด", 0.04); spoken[t.file.id] = try await ClipHearing.speech(ClipHearing.key(of: t.file)) { t.file } }
                 await Session.shared.refresh()
             }
-            let body = try await ClipVersions.footage(video, id: "body_\(video.id)")
+            let body = try await ClipVersions.footage(video, id: "body_\(video.id)") { step("กำลังโหลดคลิป", 0.04 + $0 * 0.1) }
             defer { ClipVersions.forget([body]) }
             for (i, t) in all.enumerated() {
                 let name = "\(video.title) เทคเปิด \(t.number)", words = t.headline.trimmingCharacters(in: .whitespaces)
                 let p = try await ClipVersions.take(t.file, from: t.from, to: t.to, headline: words, lines: spoken[t.file.id] ?? [], body: body, bodyFrom: start, name: video.title)
-                let v = try await ClipVersions.keep(p, title: name, label: words.isEmpty ? "เทคเปิดที่ \(t.number)" : "เทคเปิด: \(words.prefix(40))", of: video) { part, storing in step(storing ? "กำลังเก็บแบบที่ \(i + 1)" : "กำลังทำแบบที่ \(i + 1) จาก \(all.count)", 0.08 + 0.92 * (Double(i) + part) / Double(all.count)) }
+                let v = try await ClipVersions.keep(p, title: name, label: words.isEmpty ? "เทคเปิดที่ \(t.number)" : "เทคเปิด: \(words.prefix(40))", of: video) { part, storing in step(storing ? "กำลังเก็บแบบที่ \(i + 1)" : "กำลังทำแบบที่ \(i + 1) จาก \(all.count)", 0.14 + 0.86 * (Double(i) + part) / Double(all.count)) }
                 VideoStore.shared.add(v)
                 made.append(v)
                 // closed before the end: only the missing ones are made the next time

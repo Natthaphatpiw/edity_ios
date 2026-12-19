@@ -49,7 +49,7 @@ private struct PasswordByEmail: View {
             Text(first ? "บัญชีนี้ยังไม่มีรหัสผ่าน ขอรหัสทางอีเมลเพื่อตั้งรหัสผ่านได้" : "ขอรหัสทางอีเมลเพื่อตั้งรหัสผ่านใหม่").font(.app(.body)).foregroundStyle(.ink)
             if sent {
                 Text("ส่งรหัสไปที่ \(email) แล้ว").font(.app(.small)).foregroundStyle(.ink2)
-                CodeBoxes(code: $code, problem: problem)
+                CodeBoxes(code: $code, problem: $problem)
                 PasswordInput("รหัสผ่านใหม่", text: $new, new: true)
                 ActionButton("ตั้งรหัสผ่านใหม่", busy: "กำลังบันทึก") {
                     problem = nil

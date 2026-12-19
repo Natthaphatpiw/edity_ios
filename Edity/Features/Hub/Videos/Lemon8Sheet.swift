@@ -76,12 +76,12 @@ struct Lemon8Sheet: View {
                 words = w; title = w.coverTitle
                 await Session.shared.refresh()
             }
-            step("กำลังจัดคลิปเป็น 3:4", 0.08)
             let f: MediaFile
-            if let footage { f = footage } else { f = try await ClipVersions.footage(video); footage = f }
+            if let footage { f = footage } else { f = try await ClipVersions.footage(video) { step("กำลังโหลดคลิป", 0.08 + $0 * 0.1) }; footage = f }
+            step("กำลังจัดคลิปเป็น 3:4", 0.18)
             let name = "\(video.title) Lemon8"
             let p = try await ClipVersions.lemon8(f, editable: ClipVersions.editable(video), name: name)
-            let v = try await ClipVersions.keep(p, title: name, label: "Lemon8 3:4", of: video) { part, storing in step(storing ? "กำลังเก็บเข้าคลัง" : "กำลังจัดคลิปเป็น 3:4", 0.08 + part * 0.92) }
+            let v = try await ClipVersions.keep(p, title: name, label: "Lemon8 3:4", of: video) { part, storing in step(storing ? "กำลังเก็บเข้าคลัง" : "กำลังจัดคลิปเป็น 3:4", 0.18 + part * 0.82) }
             VideoStore.shared.add(v)
             made = v
         }

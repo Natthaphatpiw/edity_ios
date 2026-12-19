@@ -72,6 +72,24 @@ import Testing
         #expect(Date.now.timeIntervalSince(start) < 5)
     }
 
+    /// TEST_RUNNER_EDITY_HUSH is the address of a file whose server goes silent once and keeps the line open
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["EDITY_HUSH"] != nil)) func aLineThatGoesSilentIsLeftForANewOne() async throws {
+        let from = try #require(URL(string: ProcessInfo.processInfo.environment["EDITY_HUSH"] ?? "")), start = Date.now
+        let got = try await FilePieces.fetch(from).file
+        defer { try? FileManager.default.removeItem(at: got) }
+        #expect(try Data(contentsOf: got).count == 20 << 20)
+        #expect(Date.now.timeIntervalSince(start) < 12)
+    }
+
+    /// the same server sends its first answer at 80 KB a second
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["EDITY_SLOW"] != nil)) func aLineThatStaysSlowIsLeftForANewOne() async throws {
+        let from = try #require(URL(string: ProcessInfo.processInfo.environment["EDITY_SLOW"] ?? "")), start = Date.now
+        let got = try await FilePieces.fetch(from).file
+        defer { try? FileManager.default.removeItem(at: got) }
+        #expect(try Data(contentsOf: got).count == 20 << 20)
+        #expect(Date.now.timeIntervalSince(start) < 12)
+    }
+
     @Test func whatIsNotAllowedSaysWhy() async throws {
         let (f, _) = try file(1 << 10)
         await #expect { try await Upload.file(f, as: .image, name: "a.exe", type: "application/zip") } throws: { $0.api?.status == 400 && $0.api?.message.isEmpty == false }

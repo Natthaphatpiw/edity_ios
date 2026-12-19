@@ -15,7 +15,10 @@ struct ClipPlayer: View {
             Color.ink
             if lost {
                 VStack(spacing: 10) { Text("เล่นคลิปนี้ไม่ได้").font(.app(.small)).foregroundStyle(.white); Button("ลองใหม่", action: start).buttonStyle(.line) }
-            } else if let player { VideoPlayer(player: player) } else {
+            } else if let player {
+                VideoPlayer(player: player)
+                ClipWaiting(player: player) { ClipCover(video) }.id(ObjectIdentifier(player))
+            } else {
                 ClipCover(video)
                 Button(action: start) { Image(systemName: "play.fill").font(.system(size: 24)).foregroundStyle(.ink).frame(width: 64, height: 64).background(.white, in: .circle).lift().frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(.rect) }
                     .buttonStyle(Press()).accessibilityLabel("เล่นคลิป \(video.title)")

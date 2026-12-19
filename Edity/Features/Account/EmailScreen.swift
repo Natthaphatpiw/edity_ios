@@ -13,7 +13,7 @@ struct EmailScreen: View {
             if let sentTo {
                 Card(spacing: 18) {
                     CardHead("ยืนยันอีเมลใหม่", sub: "ใส่รหัสที่ส่งไปที่ \(sentTo) เพื่อเปลี่ยนอีเมล")
-                    CodeBoxes(code: $code, problem: problem)
+                    CodeBoxes(code: $code, problem: $problem) { digits in Task { await confirm(digits) } }
                     if busy { ProgressView().frame(maxWidth: .infinity) }
                     Resend { try await AuthClient.requestEmailChange(to: sentTo) }
                     TextLink("ใช้อีเมลอื่น") { withAnimation(.move) { self.sentTo = nil; code = ""; problem = nil } }
@@ -32,15 +32,14 @@ struct EmailScreen: View {
             }
         }
         .onChange(of: email) { _, _ in if sentTo == nil { problem = nil } }
-        .onChange(of: code) { _, now in if !now.isEmpty { problem = nil }; if now.count == 6 { Task { await confirm() } } }
     }
 
-    private func confirm() async {
+    private func confirm(_ digits: String) async {
         guard let sentTo, !busy else { return }
         busy = true
         defer { busy = false }
         do {
-            try await AuthClient.changeEmail(to: sentTo, code: code)
+            try await AuthClient.changeEmail(to: sentTo, code: digits)
             await Session.shared.refresh()
             Toast.show("เปลี่ยนอีเมลแล้ว")
             Router.shared.back()

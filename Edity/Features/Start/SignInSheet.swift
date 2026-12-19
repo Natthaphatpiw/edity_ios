@@ -107,19 +107,19 @@ private struct CodeForm: View {
         Screen(kind == .verify ? "ยืนยันอีเมล" : "ใส่รหัส") {
             Standing { VStack(alignment: .leading, spacing: 18) {
                 Text("ส่งรหัสไปที่ \(email) แล้ว").font(.app(.body)).foregroundStyle(.ink2)
-                CodeBoxes(code: $code, problem: problem)
+                CodeBoxes(code: $code, problem: $problem) { digits in Task { await send(digits) } }
                 if busy { ProgressView().frame(maxWidth: .infinity) }
                 Resend { try await AuthClient.sendCode(to: email, for: kind) }
             } }
         }
-        .onChange(of: code) { _, now in problem = nil; if now.count == 6 { Task { await send() } } }
     }
 
-    private func send() async {
+    private func send(_ digits: String) async {
+        guard !busy else { return }
         busy = true
         defer { busy = false }
         do {
-            if kind == .verify { try await AuthClient.verify(email: email, code: code) } else { try await AuthClient.signIn(email: email, code: code) }
+            if kind == .verify { try await AuthClient.verify(email: email, code: digits) } else { try await AuthClient.signIn(email: email, code: digits) }
             Router.shared.signedIn()
         } catch { problem = error.thai; code = ""; Haptic.failed() }
     }
@@ -146,7 +146,7 @@ private struct NewPasswordForm: View {
         Screen("ตั้งรหัสผ่านใหม่") {
             Standing { VStack(alignment: .leading, spacing: 18) {
                 Text("ส่งรหัสไปที่ \(email) แล้ว").font(.app(.body)).foregroundStyle(.ink2)
-                CodeBoxes(code: $code, problem: nil)
+                CodeBoxes(code: $code, problem: .constant(nil))
                 PasswordInput("รหัสผ่านใหม่", text: $password, new: true)
                 ActionButton("ตั้งรหัสผ่านใหม่", busy: "กำลังบันทึก") {
                     try await AuthClient.resetPassword(email: email, code: code, password: password)
@@ -202,14 +202,27 @@ struct PasswordInput: View {
 /// six boxes over one hidden field, so the code from the email can be filled in by the keyboard
 struct CodeBoxes: View {
     @Binding var code: String
-    let problem: String?
+    @Binding var problem: String?
+    /// gets each full code once, from the field itself. `onChange` and `task(id:)` drop a change when two fall in one frame, and fast digits do: the sheet then waited for nothing
+    var full: (String) -> Void = { _ in }
     @FocusState private var typing: Bool
+
+    private func digits(_ s: String) -> String { String(s.filter(\.isNumber).prefix(6)) }
+    private var typed: Binding<String> {
+        Binding { code } set: { now in
+            let was = digits(code), d = digits(now)
+            code = now
+            guard d != was else { return }
+            problem = nil
+            if d.count == 6 { full(d) }
+        }
+    }
 
     var body: some View {
         Field("รหัส 6 หลักจากอีเมล", error: problem) {
             ZStack {
-                TextField("", text: $code).keyboardType(.numberPad).textContentType(.oneTimeCode).focused($typing).foregroundStyle(.clear).tint(.clear).accessibilityLabel("รหัส 6 หลักจากอีเมล")
-                    .onChange(of: code) { _, now in let d = String(now.filter(\.isNumber).prefix(6)); if d != now { code = d } }
+                TextField("", text: typed).keyboardType(.numberPad).textContentType(.oneTimeCode).focused($typing).foregroundStyle(.clear).tint(.clear).accessibilityLabel("รหัส 6 หลักจากอีเมล")
+                    .onChange(of: code) { _, now in if digits(now) != now { code = digits(now) } }
                 HStack(spacing: 8) {
                     ForEach(0..<6, id: \.self) { i in
                         Text(i < code.count ? String(Array(code)[i]) : "").font(.app(.title, .semibold)).foregroundStyle(.ink).frame(maxWidth: .infinity, minHeight: 58)

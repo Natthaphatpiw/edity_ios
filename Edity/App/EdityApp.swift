@@ -53,6 +53,8 @@ struct RootView: View {
         .tint(.ink)
         .fullScreenCover(item: $router.cover) { CoverView(cover: $0).environment(router).overlay(alignment: .top) { ToastView() }.routerSheets(overCover: true) }
         .routerSheets(overCover: false)
+        // the pages under a screen that covers them all stay there for the eye only
+        .accessibilityHidden(!welcomed || config.mustUpdate)
         .overlay { if !welcomed { WelcomeScreen { withAnimation(.easeInOut(duration: 0.3)) { welcomed = true } }.transition(.opacity) } }
         .overlay { if config.mustUpdate { UpdateScreen() } }
         .overlay(alignment: .top) { ToastView() }

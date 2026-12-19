@@ -76,7 +76,7 @@ struct ReviewLinkForm: View {
             var body: [String: JSONValue] = ["videoId": .string(video.id)]
             if protect {
                 // Pro leaves our name off everything a client sees
-                let copy = try await ClipVersions.protected(video, mark: Session.shared.isPro ? "ตัวอย่างตรวจงาน" : "ตัวอย่างตรวจงาน Edity") { p, sending in step(sending ? "กำลังอัปโหลดตัวอย่าง" : "กำลังใส่ลายน้ำ", sending ? 0.7 + p * 0.28 : p * 0.7) }
+                let copy = try await ClipVersions.protected(video, mark: Session.shared.isPro ? "ตัวอย่างตรวจงาน" : "ตัวอย่างตรวจงาน Edity") { step($0, $1) }
                 body["previewUrl"] = .string(copy)
             } else { body["unprotected"] = true }
             step("กำลังสร้างลิงก์", 0.99)

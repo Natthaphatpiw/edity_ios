@@ -4,6 +4,12 @@ import Foundation
 /// and what came is on disk, so it goes on from there. Nothing is held in memory.
 enum FilePieces {
     static let piece = 8 << 20
+    /// a connection that brings nothing for this long is left, and the piece is asked for on a new one: a stuck one took 7 to 22 seconds to come back where a new one mostly took 1 to 3.
+    /// Each try waits longer, for a server that is only slow to begin
+    static let quiet = 6.0
+    /// So is one that brings less than this many bytes a second over such a time. About one line in five between Bangkok and Singapore stays at 150 KB a second for as long as it lives:
+    /// 20 MB took 130 seconds on it and 23 on the next. Where every line is slow the wait doubles each time, up to a minute, so a slow network is not kept busy with new lines
+    static let slow = 256.0 * 1024
 
     /// a file of the account. What came is kept between tries, so the next time goes on from there too
     static func fetch(_ f: ProjectFile, into folder: URL, progress: @escaping @MainActor (Double) -> Void) async throws -> URL {
@@ -26,41 +32,44 @@ enum FilePieces {
     @discardableResult
     private static func read(_ from: URL, to part: URL, bytes: Int?, name: String, mobile: Bool, again: Int = 3, progress: (@MainActor (Double) -> Void)?) async throws -> String? {
         let what = name.isEmpty ? "โหลดไฟล์" : "โหลดไฟล์ \(name) "
-        var at = size(part), all = bytes, type: String?, tries = 0
+        var at = size(part), all = bytes, type: String?, tries = 0, patience = quiet
+        // the shared session keeps its lines, so a bad one is left by leaving the session; the next pieces stay on the new one
+        var line = API.session
+        func close() { if line !== API.session { line.finishTasksAndInvalidate() } }
+        defer { close() }
         while all.map({ at < $0 }) ?? true {
             try Task.checkCancellation()
             var r = URLRequest(url: from)
             r.setValue("bytes=\(at)-\(min(all ?? .max, at + piece) - 1)", forHTTPHeaderField: "Range")
             r.allowsExpensiveNetworkAccess = mobile
+            r.timeoutInterval = quiet * Double(tries + 1)
+            let coming = Arriving(to: part, at: at, bytes: all, patience: patience, progress)
             do {
-                let (got, answer) = try await API.session.download(for: r, delegate: progress.map { Arriving(from: at, bytes: bytes, $0) })
-                defer { try? FileManager.default.removeItem(at: got) }
-                let http = answer as? HTTPURLResponse
-                switch http?.statusCode ?? 0 {
-                case 206:
-                    all = all ?? whole(answer)
-                    guard all != nil else { throw URLError(.badServerResponse) }
-                    try add(got, to: part)
-                // a server that sends the whole file anyway
-                case 200:
-                    try? FileManager.default.removeItem(at: part)
-                    try FileManager.default.moveItem(at: got, to: part)
-                    if bytes == nil { all = size(part) }
-                case let status: throw APIError(status: status, message: what + "ไม่สำเร็จ ลองอีกครั้ง")
-                }
-                type = answer.mimeType ?? type
+                try await coming.run(r, on: line)
+                patience = coming.patience
+                (all, type) = (coming.all, coming.type ?? type)
                 let now = size(part)
-                guard now > at else { throw URLError(.zeroByteResource) }
+                guard now > at || now == all else { throw URLError(.zeroByteResource) }
                 (at, tries) = (now, 0)
-                let done = Double(at) / Double(max(1, all ?? at))
-                await progress?(min(1, done))
+                await progress?(min(1, Double(at) / Double(max(1, all ?? at))))
             } catch {
                 try Task.checkCancellation()
-                // a full disk can stop in the middle of a piece: what is there is right, so it goes on after it
-                at = size(part)
+                all = all ?? coming.all
+                // what came before it stopped is right and stays, so that was not a failure yet
+                let now = size(part)
+                if now > at { tries = 0 }
+                at = now
+                close()
+                line = URLSession(configuration: API.session.configuration)
+                patience = coming.patience
+                if coming.slow { continue }
                 tries += 1
+                let status: Int? = if case .refused(let s) = error as? Refused { s } else { nil }
                 // a link that ran out does not come back by asking again
-                guard tries <= again, error.api.map({ $0.status >= 500 }) ?? true else { throw error is URLError ? APIError(status: 0, message: what + "ไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง") : error }
+                guard tries <= again, (status ?? 500) >= 500 else {
+                    if let status { throw APIError(status: status, message: what + "ไม่สำเร็จ ลองอีกครั้ง") }
+                    throw error is URLError ? APIError(status: 0, message: what + "ไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง") : error
+                }
                 try await Task.sleep(for: .seconds(tries))
             }
         }
@@ -68,29 +77,66 @@ enum FilePieces {
         return type
     }
 
-    /// how long the file is of which this answer is a piece
-    private static func whole(_ r: URLResponse?) -> Int? { (r as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Range")?.split(separator: "/").last.flatMap { Int($0) } }
+    private enum Refused: Error { case refused(Int) }
 
-    /// tells how much is here while a piece is on its way
-    private final class Arriving: NSObject, URLSessionDownloadDelegate {
-        let from: Int, bytes: Int?, report: @MainActor (Double) -> Void
-        init(from: Int, bytes: Int?, _ report: @escaping @MainActor (Double) -> Void) { (self.from, self.bytes, self.report) = (from, bytes, report) }
-        func urlSession(_ s: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {}
-        func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didWriteData n: Int64, totalBytesWritten got: Int64, totalBytesExpectedToWrite all: Int64) {
-            let status = (t.response as? HTTPURLResponse)?.statusCode
-            guard status == 206 || status == 200, let whole = status == 200 ? Int(all) : bytes ?? FilePieces.whole(t.response), whole > 0 else { return }
-            let p = min(1, Double((status == 200 ? 0 : from) + Int(got)) / Double(whole)), report = report
+    /// One answer, written to the end of the file as it arrives: a line that drops costs only what had not come yet.
+    /// The session calls it on one queue, and `run` reads it when the answer is over.
+    private final class Arriving: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+        private let part: URL, report: (@MainActor (Double) -> Void)?
+        private var at: Int, out: FileHandle?, problem: Error?, over: CheckedContinuation<Void, Error>?
+        private var since = Date.now, then = 0, ranged = false
+        private(set) var all: Int?, type: String?, patience: Double, slow = false
+        init(to part: URL, at: Int, bytes: Int?, patience: Double, _ report: (@MainActor (Double) -> Void)?) { (self.part, self.at, all, self.patience, self.report) = (part, at, bytes, patience, report) }
+
+        func run(_ r: URLRequest, on line: URLSession) async throws {
+            let task = line.dataTask(with: r)
+            task.delegate = self
+            try await withTaskCancellationHandler { try await withCheckedThrowingContinuation { over = $0; task.resume() } } onCancel: { task.cancel() }
+        }
+
+        func urlSession(_ s: URLSession, dataTask: URLSessionDataTask, didReceive answer: URLResponse) async -> URLSession.ResponseDisposition {
+            do {
+                let http = answer as? HTTPURLResponse
+                switch http?.statusCode ?? 0 {
+                case 206: ranged = true; all = all ?? http?.value(forHTTPHeaderField: "Content-Range")?.split(separator: "/").last.flatMap { Int($0) }
+                // a server that sends the whole file anyway
+                case 200: at = 0; if answer.expectedContentLength > 0 { all = Int(answer.expectedContentLength) }
+                case let status: throw Refused.refused(status)
+                }
+                guard all != nil else { throw URLError(.badServerResponse) }
+                if !FileManager.default.fileExists(atPath: part.path) { try Data().write(to: part) }
+                out = try FileHandle(forWritingTo: part)
+                try out?.truncate(atOffset: UInt64(at))
+                try out?.seekToEnd()
+                type = answer.mimeType
+                (since, then) = (.now, at)
+                return .allow
+            } catch { problem = error; return .cancel }
+        }
+
+        func urlSession(_ s: URLSession, dataTask: URLSessionDataTask, didReceive d: Data) {
+            guard problem == nil else { return }
+            do { try out?.write(contentsOf: d) } catch { problem = error; dataTask.cancel(); return }
+            at += d.count
+            let took = Date.now.timeIntervalSince(since)
+            if took >= patience {
+                // a server that sends the whole file anyway would begin again
+                slow = ranged && Double(at - then) < FilePieces.slow * took
+                patience = slow ? min(60, patience * 2) : FilePieces.quiet
+                if slow { problem = URLError(.timedOut); dataTask.cancel(); return }
+                (since, then) = (.now, at)
+            }
+            guard let report, let all, all > 0 else { return }
+            let p = min(1, Double(at) / Double(all))
             Task { @MainActor in report(p) }
+        }
+
+        func urlSession(_ s: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+            try? out?.close()
+            if let e = problem ?? error { over?.resume(throwing: e) } else { over?.resume() }
+            over = nil
         }
     }
 
     private static func size(_ f: URL) -> Int { ((try? FileManager.default.attributesOfItem(atPath: f.path))?[.size] as? Int) ?? 0 }
-
-    private static func add(_ piece: URL, to whole: URL) throws {
-        if !FileManager.default.fileExists(atPath: whole.path) { return try FileManager.default.moveItem(at: piece, to: whole) }
-        let from = try FileHandle(forReadingFrom: piece), to = try FileHandle(forWritingTo: whole)
-        defer { try? from.close(); try? to.close() }
-        try to.seekToEnd()
-        while let d = try from.read(upToCount: 1 << 20), !d.isEmpty { try to.write(contentsOf: d) }
-    }
 }
